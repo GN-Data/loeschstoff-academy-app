@@ -5,7 +5,7 @@
 // damit sich Produktiv-App und Vorschau auf derselben Domain nicht gegenseitig die Caches loeschen.
 const CACHE_PREFIX = 'loeschstoff-academy-dev-v';
 // Nach jeder Aenderung an Skripten, Styles oder Daten hochzaehlen, damit installierte Apps die neue Version laden
-const CACHE_NAME = 'loeschstoff-academy-dev-v51';
+const CACHE_NAME = 'loeschstoff-academy-dev-v52';
 // Eigener Cache fuer PDFs ("Offline speichern" in js/app.js); passt nicht zum Praefix und bleibt bei Updates erhalten
 const PDF_CACHE_NAME = 'loeschstoff-academy-dev-pdfs-v1';
 // Dateien, die beim Installieren vorab gespeichert werden (neue Dateien hier ergaenzen)

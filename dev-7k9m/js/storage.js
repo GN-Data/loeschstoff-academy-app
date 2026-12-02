@@ -1,10 +1,11 @@
 /**
- * Storage & Data Layer – LÖSCHSTOFF ACADEMY
- * Verwaltet Profile, individuellen Lernfortschritt, Prüfungsstatistiken,
+ * Storage & Data Layer – LOeSCHSTOFF ACADEMY
+ * Verwaltet Profile, individuellen Lernfortschritt, Pruefungsstatistiken,
  * Einladungslinks & Zugangsberechtigungen, Admin- & Dev-Rollen,
- * Fragebögen sowie JSON-, CSV- und Excel-(.xlsx)-Import/Export.
+ * Frageboegen sowie JSON-, CSV- und Excel-(.xlsx)-Import/Export.
  */
 
+// Schluessel aller Eintraege im localStorage
 const STORAGE_KEYS = {
   PROFILES: 'fw_trainer_profiles_v1',
   ACTIVE_PROFILE: 'fw_trainer_active_profile_v1',
@@ -29,9 +30,10 @@ const STORAGE_KEYS = {
   NEW_CATALOGS: 'fw_trainer_new_catalogs_v1'
 };
 
-// So viele Tage bleibt „🆕 Neu“ nach dem ersten Üben bzw. der ersten Prüfung mit einem neuen Fragebogen stehen
+// So viele Tage bleibt „🆕 Neu“ nach dem ersten Ueben bzw. der ersten Pruefung mit einem neuen Fragebogen stehen
 const NEW_CATALOG_KEEP_DAYS = 3;
 
+// Standard-PINs nur als Salt-Hash, nie im Klartext; eigene PINs ersetzen sie
 const DEFAULT_PIN_HASHES = {
   DEV_SALT: 'la_dev_v1',
   DEV_HASH: '9f5ce726',
@@ -39,6 +41,7 @@ const DEFAULT_PIN_HASHES = {
   ADMIN_HASH: '5ff59941'
 };
 
+// Farben, die neue Profile der Reihe nach automatisch bekommen
 const AVATAR_COLORS = [
   '#D32F2F', '#1976D2', '#388E3C', '#F57C00', '#7B1FA2', '#00796B', '#C2185B', '#455A64'
 ];
@@ -57,7 +60,9 @@ const PROFILE_BACKUP_MAX_BYTES = 5 * 1024 * 1024;
 const PROFILE_BACKUP_INVALID_MSG = 'Diese Datei ist keine gültige Profil-Sicherung der LÖSCHSTOFF ACADEMY.';
 const PROFILE_BACKUP_MODIFIED_MSG = 'Diese Sicherungsdatei wurde verändert und kann nicht geladen werden.';
 
+// Datenschicht der App: liest und speichert alle Daten im localStorage des Geraets
 class AppStorage {
+  // Legt den leeren Zustand an und laedt danach alle gespeicherten Daten
   constructor() {
     this.catalogs = [];
     this.profiles = [];
@@ -70,6 +75,7 @@ class AppStorage {
     this.init();
   }
 
+  // Berechnet einen Inhalts-Hash (keine Verschluesselung), um Datenstaende zu vergleichen
   computeContentHash(value) {
     const str = typeof value === 'string' ? value : JSON.stringify(value);
     let h1 = 0x811c9dc5;
@@ -84,6 +90,7 @@ class AppStorage {
     return (h1 >>> 0).toString(16).padStart(8, '0') + (h2 >>> 0).toString(16).padStart(8, '0');
   }
 
+  // Liefert die Standard-Einstellungen aus data/defaultConfig.js mit Rueckfallwerten
   getDefaultAppConfig() {
     const raw = (typeof window !== 'undefined' && window.DEFAULT_APP_CONFIG) ? window.DEFAULT_APP_CONFIG : {};
     return {
@@ -94,12 +101,15 @@ class AppStorage {
     };
   }
 
+  // Liefert eine Kopie der Standard-Dokumente aus data/defaultDocuments.js
   getDefaultDocuments() {
     return (typeof window !== 'undefined' && Array.isArray(window.DEFAULT_DOCUMENTS) && window.DEFAULT_DOCUMENTS.length > 0)
       ? JSON.parse(JSON.stringify(window.DEFAULT_DOCUMENTS))
       : [];
   }
 
+  // Einmalige Bestands-Migration: entfernt alte Vollkopien von Einstellungen und Dokumenten,
+  // ein selbst gewaehltes Farbschema bleibt erhalten
   migrateLegacyStorage() {
     try {
       if (localStorage.getItem(STORAGE_KEYS.STORAGE_MIGRATION_VERSION) === '2') return;
@@ -127,6 +137,7 @@ class AppStorage {
     } catch (_) {}
   }
 
+  // Laedt das eigene Feuerwehr-Branding aus dem neutralen Einladungslink, falls vorhanden
   loadUserBranding() {
     this.userBranding = null;
     try {
@@ -147,6 +158,8 @@ class AppStorage {
     }
   }
 
+  // Baut die aktiven Einstellungen: Standard plus lokale Entwickler-Aenderungen,
+  // bei eigenem Branding mit dessen Name und Wappen
   loadAppConfig() {
     const defaultCfg = this.getDefaultAppConfig();
     const defaultHash = this.computeContentHash(defaultCfg);
@@ -156,6 +169,7 @@ class AppStorage {
       const savedDev = localStorage.getItem(STORAGE_KEYS.DEV_APP_CONFIG);
       if (savedDev) {
         const parsed = JSON.parse(savedDev);
+        // Lokale Aenderungen gelten nur, solange der Standard gleich geblieben ist; sonst greift der neue Standard
         if (parsed && parsed.baseHash === defaultHash && parsed.config && typeof parsed.config === 'object') {
           devMerged = Object.assign({}, defaultCfg, parsed.config);
         } else {
@@ -174,6 +188,7 @@ class AppStorage {
       theme: currentTheme
     };
 
+    // Eigenes Branding hat Vorrang vor dem Entwickler-Stand
     if (this.isCustomBrandingMode()) {
       this.appConfig = {
         logo: this.userBranding.logo || '',
@@ -186,6 +201,7 @@ class AppStorage {
     }
   }
 
+  // Laedt die Dokumente: lokale Entwickler-Aenderungen, solange der Standard gleich ist, sonst den Standard
   loadDocuments() {
     const defaultDocs = this.getDefaultDocuments();
     const defaultHash = this.computeContentHash(defaultDocs);
@@ -207,16 +223,17 @@ class AppStorage {
     this.documents = defaultDocs;
   }
 
+  // Laedt beim Start alle Daten in fester Reihenfolge
   init() {
     this.migrateLegacyStorage();
     this.loadUserBranding();
     this.loadAppConfig();
     this.loadDocuments();
 
-    // Load invites
+    // Einladungen laden
     this.invites = this.getInvites();
 
-    // Load profiles
+    // Profile laden und aktives Profil bestimmen
     try {
       const savedProfiles = localStorage.getItem(STORAGE_KEYS.PROFILES);
       this.profiles = savedProfiles ? JSON.parse(savedProfiles) : [];
@@ -232,10 +249,11 @@ class AppStorage {
       localStorage.setItem(STORAGE_KEYS.ACTIVE_PROFILE, this.activeProfileId);
     }
 
-    // Load catalogs (merge default + developer customizations)
+    // Frageboegen laden (Standard oder lokale Entwickler-Aenderungen)
     this.loadCatalogs();
   }
 
+  // Laedt die Frageboegen: lokale Entwickler-Aenderungen, solange der Standard gleich ist, sonst den Standard
   loadCatalogs() {
     const defaults = Array.isArray(window.DEFAULT_CATALOGS)
       ? JSON.parse(JSON.stringify(window.DEFAULT_CATALOGS))
@@ -264,8 +282,9 @@ class AppStorage {
     this.catalogs = defaults;
   }
 
+  // Laedt data/frageboegen.json nach, wenn die Datei erreichbar ist (Server oder GitHub Pages)
   async syncExternalJsonIfAvailable() {
-    // Falls noch keine lokalen Entwickler-Änderungen vorliegen, versuche data/frageboegen.json zu laden
+    // Falls noch keine lokalen Entwickler-Aenderungen vorliegen, versuche data/frageboegen.json zu laden
     if (localStorage.getItem(STORAGE_KEYS.CUSTOM_CATALOGS)) return;
     try {
       const res = await fetch('./data/frageboegen.json', { cache: 'no-cache' });
@@ -280,6 +299,7 @@ class AppStorage {
     }
   }
 
+  // Prueft, ob die App ueber den lokalen Entwicklungsserver (localhost) laeuft
   isLocalDevServerHost() {
     try {
       if (!location || !location.protocol || !location.protocol.startsWith('http')) return false;
@@ -290,6 +310,7 @@ class AppStorage {
     }
   }
 
+  // Speichert die Frageboegen lokal; am lokalen Server zusaetzlich in die Dateien unter data/
   saveCatalogs() {
     const defaults = Array.isArray(window.DEFAULT_CATALOGS) ? window.DEFAULT_CATALOGS : [];
     const payload = {
@@ -304,6 +325,7 @@ class AppStorage {
       }
       throw err;
     }
+    // Live-Speicherung ueber server.js; Fehler bewusst ignorieren (z. B. Server nicht gestartet)
     if (this.isLocalDevServerHost()) {
       fetch('/api/save-catalogs', {
         method: 'POST',
@@ -313,6 +335,7 @@ class AppStorage {
     }
   }
 
+  // Verwirft lokale Aenderungen an den Frageboegen und laedt den Standard
   resetCatalogsToDefault() {
     localStorage.removeItem(STORAGE_KEYS.CUSTOM_CATALOGS);
     this.catalogs = Array.isArray(window.DEFAULT_CATALOGS)
@@ -321,15 +344,18 @@ class AppStorage {
     return this.catalogs;
   }
 
+  // Liefert alle Frageboegen, auch gesperrte
   getCatalogs() {
     return this.catalogs;
   }
 
+  // Sucht einen Fragebogen ueber seine ID
   getCatalogById(id) {
     if (!id) return null;
     return this.catalogs.find(c => c.id === id) || null;
   }
 
+  // Ersetzt einen vorhandenen Fragebogen oder fuegt ihn neu hinzu und speichert
   upsertCatalog(catalog) {
     const idx = this.catalogs.findIndex(c => c.id === catalog.id);
     if (idx >= 0) {
@@ -341,21 +367,25 @@ class AppStorage {
     return catalog;
   }
 
+  // Loescht einen Fragebogen und speichert
   deleteCatalog(catalogId) {
     this.catalogs = this.catalogs.filter(c => c.id !== catalogId);
     this.saveCatalogs();
   }
 
-  // ==================== APP CONFIG, LOGO & CUSTOM BRANDING ====================
+  // ==================== EINSTELLUNGEN, LOGO & EIGENES BRANDING ====================
 
+  // Liefert die aktiven Einstellungen (bei eigenem Branding mit dessen Name und Wappen)
   getAppConfig() {
     return this.appConfig;
   }
 
+  // Liefert die Einstellungen im Entwickler-Stand (ohne eigenes Branding)
   getDevAppConfig() {
     return this.devAppConfig || this.getDefaultAppConfig();
   }
 
+  // Prueft, ob lokale Entwickler-Aenderungen an den Einstellungen gespeichert sind
   hasLocalAppConfigOverrides() {
     try {
       return Boolean(localStorage.getItem(STORAGE_KEYS.DEV_APP_CONFIG));
@@ -364,6 +394,7 @@ class AppStorage {
     }
   }
 
+  // Speichert geaenderte Einstellungen aus dem Entwickler-Bereich (mit baseHash des Standards)
   saveDevAppConfig(partialUpdates = {}) {
     const defaultCfg = this.getDefaultAppConfig();
     const baseConfig = this.devAppConfig || defaultCfg;
@@ -387,14 +418,17 @@ class AppStorage {
     return this.devAppConfig;
   }
 
+  // Setzt das App-Logo (leer = Standard-Logo)
   setAppLogo(logoDataUrl) {
     this.saveDevAppConfig({ logo: logoDataUrl || 'assets/app-logo.jpg' });
   }
 
+  // Setzt den Feuerwehr-Namen (leer = Standardname)
   setFeuerwehrName(name) {
     this.saveDevAppConfig({ feuerwehrName: (name || '').trim() || 'Freiwillige Feuerwehr' });
   }
 
+  // Verwirft lokale Aenderungen an den Einstellungen
   resetAppConfigToDefault() {
     try {
       localStorage.removeItem(STORAGE_KEYS.DEV_APP_CONFIG);
@@ -403,14 +437,17 @@ class AppStorage {
     return this.devAppConfig;
   }
 
+  // Liefert das eigene Branding oder null
   getUserBranding() {
     return this.userBranding;
   }
 
+  // Prueft, ob das Geraet mit eigenem Feuerwehr-Branding laeuft
   isCustomBrandingMode() {
     return Boolean(this.userBranding && this.userBranding.mode === 'custom');
   }
 
+  // Schaltet eigenes Branding ein; Name und Wappen folgen bei der Einrichtung
   enableCustomBrandingMode() {
     if (this.userBranding && this.userBranding.mode === 'custom') {
       return this.userBranding;
@@ -428,6 +465,7 @@ class AppStorage {
     return this.userBranding;
   }
 
+  // Aendert Name, Wappen oder Einrichtungsstand des eigenen Brandings; bei vollem Speicher bleibt der alte Stand
   setUserBranding(updates = {}) {
     const current = (this.userBranding && this.userBranding.mode === 'custom')
       ? this.userBranding
@@ -455,10 +493,12 @@ class AppStorage {
     return next;
   }
 
+  // Entfernt nur das eigene Wappen
   clearUserBrandingLogo() {
     return this.setUserBranding({ logo: '' });
   }
 
+  // Entfernt das eigene Branding komplett (zurueck zum Standard)
   clearUserBranding() {
     this.userBranding = null;
     try {
@@ -467,11 +507,13 @@ class AppStorage {
     this.loadAppConfig();
   }
 
+  // Prueft, ob das eigene Branding noch eingerichtet werden muss (Name fehlt oder Einrichtung offen)
   needsCustomBrandingSetup() {
     if (!this.isCustomBrandingMode()) return false;
     return !this.userBranding.setupComplete || !String(this.userBranding.feuerwehrName || '').trim();
   }
 
+  // Liefert das Farbschema des Geraets (hell, dunkel oder automatisch)
   getTheme() {
     try {
       const savedTheme = localStorage.getItem(STORAGE_KEYS.THEME);
@@ -482,6 +524,7 @@ class AppStorage {
     return this.getDefaultAppConfig().theme; // 'light' | 'dark' | 'auto'
   }
 
+  // Speichert das Farbschema des Geraets
   setTheme(mode) {
     if (!['light', 'dark', 'auto'].includes(mode)) mode = 'auto';
     try {
@@ -492,16 +535,19 @@ class AppStorage {
     return mode;
   }
 
-  // ==================== DOCUMENTS & PDFS ====================
+  // ==================== DOKUMENTE & PDFS ====================
 
+  // Liefert alle Dokumente
   getDocuments() {
     return this.documents || [];
   }
 
+  // Sucht ein Dokument ueber seine ID
   getDocumentById(docId) {
     return (this.documents || []).find(d => d.id === docId) || null;
   }
 
+  // Prueft, ob lokale Entwickler-Aenderungen an den Dokumenten gespeichert sind
   hasLocalDocumentOverrides() {
     try {
       return Boolean(localStorage.getItem(STORAGE_KEYS.DEV_DOCUMENTS));
@@ -510,6 +556,7 @@ class AppStorage {
     }
   }
 
+  // Speichert die Dokumente lokal (mit baseHash des Standards)
   saveDocuments() {
     const defaultDocs = this.getDefaultDocuments();
     try {
@@ -525,6 +572,7 @@ class AppStorage {
     }
   }
 
+  // Verwirft lokale Aenderungen an den Dokumenten
   resetDocumentsToDefault() {
     try {
       localStorage.removeItem(STORAGE_KEYS.DEV_DOCUMENTS);
@@ -533,6 +581,7 @@ class AppStorage {
     return this.documents;
   }
 
+  // Fuegt ein Dokument oben in der Liste hinzu
   addDocument(doc) {
     if (!doc.id) doc.id = 'doc_' + Date.now();
     this.documents.unshift(doc);
@@ -540,6 +589,7 @@ class AppStorage {
     return doc;
   }
 
+  // Aendert ein Dokument und setzt sein Datum auf heute
   updateDocument(docId, updates) {
     const idx = (this.documents || []).findIndex(d => d.id === docId);
     if (idx === -1) return null;
@@ -553,21 +603,25 @@ class AppStorage {
     return this.documents[idx];
   }
 
+  // Loescht ein Dokument
   deleteDocument(docId) {
     this.documents = this.documents.filter(d => d.id !== docId);
     this.saveDocuments();
   }
 
-  // ==================== PROFILES ====================
+  // ==================== PROFILE ====================
 
+  // Liefert alle Profile des Geraets
   getProfiles() {
     return this.profiles;
   }
 
+  // Liefert das aktive Profil oder null
   getActiveProfile() {
     return this.profiles.find(p => p.id === this.activeProfileId) || null;
   }
 
+  // Wechselt das aktive Profil
   setActiveProfile(profileId) {
     if (this.profiles.some(p => p.id === profileId)) {
       this.activeProfileId = profileId;
@@ -577,6 +631,7 @@ class AppStorage {
     return null;
   }
 
+  // Legt ein neues Profil an und macht es zum aktiven Profil
   createProfile(name, color = null) {
     const cleanName = (name || '').trim();
     if (!cleanName) return null;
@@ -588,7 +643,7 @@ class AppStorage {
       color: chosenColor,
       createdAt: new Date().toISOString(),
       progress: {}, // { [catalogId]: { [questionNumber]: { practicedCount, mistakeStreakNeeded, bookmarked, updatedAt } } }
-      history: []   // Array of completed exams & practice sessions
+      history: []   // Abgeschlossene Uebungen und Pruefungen, neueste zuerst
     };
 
     this.profiles.push(newProfile);
@@ -598,6 +653,7 @@ class AppStorage {
     return newProfile;
   }
 
+  // Aendert Name oder Farbe eines Profils
   updateProfile(profileId, updates) {
     const prof = this.profiles.find(p => p.id === profileId);
     if (!prof) return null;
@@ -607,7 +663,7 @@ class AppStorage {
     return prof;
   }
 
-  // Das letzte Profil bleibt immer erhalten (Profil ist Pflicht).
+  // Loescht ein Profil. Das letzte Profil bleibt immer erhalten (Profil ist Pflicht).
   deleteProfile(profileId) {
     if (this.profiles.length <= 1) return false;
     this.profiles = this.profiles.filter(p => p.id !== profileId);
@@ -623,11 +679,12 @@ class AppStorage {
     return true;
   }
 
+  // Speichert alle Profile; bei vollem Speicher werden alte Einzelauswertungen gekuerzt und erneut gespeichert
   saveProfiles() {
     try {
       localStorage.setItem(STORAGE_KEYS.PROFILES, JSON.stringify(this.profiles));
     } catch (err) {
-      // Bei vollem Speicher ältere Einzelauswertungen (items) ab dem 16. Eintrag kürzen
+      // Bei vollem Speicher aeltere Einzelauswertungen (items) ab dem 16. Eintrag kuerzen
       let trimmed = false;
       for (const prof of this.profiles) {
         if (Array.isArray(prof.history)) {
@@ -654,10 +711,13 @@ class AppStorage {
 
   // ==================== PROFIL SICHERN & WIEDERHERSTELLEN ====================
 
+  // Berechnet die Pruefsumme einer Sicherung, um nachtraeglich veraenderte Dateien zu erkennen
   computeProfileBackupChecksum(backupWithoutChecksum) {
     return this.computeContentHash(PROFILE_BACKUP_CHECKSUM_PREFIX + JSON.stringify(backupWithoutChecksum));
   }
 
+  // Erstellt die Sicherungsdatei eines Profils: Lernstand, Verlauf, freigeschaltete Boegen, ggf. Branding.
+  // Bewusst ohne Freischaltung, PINs, Einladungen und Geraete-Vermerk (AGENTS.md §7).
   buildProfileBackup(profileId) {
     const prof = this.profiles.find(p => p.id === profileId);
     if (!prof) return null;
@@ -682,6 +742,7 @@ class AppStorage {
     }
     backup.checksum = this.computeProfileBackupChecksum(backup);
 
+    // Dateiname ohne Umlaute und Sonderzeichen
     const safeName = String(prof.name || '')
       .replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue')
       .replace(/Ä/g, 'Ae').replace(/Ö/g, 'Oe').replace(/Ü/g, 'Ue').replace(/ß/g, 'ss')
@@ -696,10 +757,13 @@ class AppStorage {
     };
   }
 
+  // Liest eine Sicherungsdatei ein: Aufbau und Pruefsumme pruefen, danach Inhalte bereinigen
   parseProfileBackup(text) {
+    // Prueft, ob ein Wert ein einfaches Objekt ist (kein Array, nicht null)
     const isPlainObject = (v) => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
     const invalid = { success: false, error: PROFILE_BACKUP_INVALID_MSG };
 
+    // Aufbau pruefen
     if (typeof text !== 'string' || text.length > PROFILE_BACKUP_MAX_BYTES) return invalid;
     let raw;
     try {
@@ -713,13 +777,13 @@ class AppStorage {
     if (!isPlainObject(p) || typeof p.name !== 'string' || !p.name.trim()) return invalid;
     if (!isPlainObject(p.progress) || !Array.isArray(p.history)) return invalid;
 
-    // Prüfsumme vor dem Bereinigen prüfen (Feldreihenfolge wie in der Datei)
+    // Pruefsumme vor dem Bereinigen pruefen (Feldreihenfolge wie in der Datei)
     const { checksum, ...withoutChecksum } = raw;
     if (typeof checksum !== 'string' || checksum !== this.computeProfileBackupChecksum(withoutChecksum)) {
       return { success: false, error: PROFILE_BACKUP_MODIFIED_MSG };
     }
 
-    // Bereinigen
+    // Bereinigen: nur gueltige Eintraege, bekannte Farben und vorhandene gesperrte Boegen uebernehmen
     const progress = {};
     let practicedCount = 0;
     let bookmarkedCount = 0;
@@ -766,6 +830,7 @@ class AppStorage {
     };
   }
 
+  // Haengt bei gleichem Namen „(Backup)“ bzw. „(Backup 2)“ usw. an
   getUniqueBackupProfileName(name) {
     const taken = new Set(this.profiles.map(p => String(p.name || '').toLowerCase()));
     if (!taken.has(name.toLowerCase())) return name;
@@ -776,7 +841,7 @@ class AppStorage {
     return candidate;
   }
 
-  // Legt die Sicherung immer als zusätzliches Profil an; vorhandene Profile werden nie überschrieben.
+  // Legt die Sicherung immer als zusaetzliches Profil an; vorhandene Profile werden nie ueberschrieben.
   restoreProfileBackup(backup, { applyBranding = false } = {}) {
     const snapshot = JSON.stringify(this.profiles);
     const newProfile = {
@@ -792,6 +857,7 @@ class AppStorage {
     try {
       this.saveProfiles();
     } catch (_) {
+      // Speicher voll: Profile auf den Stand vor dem Einspielen zuruecksetzen
       this.profiles = JSON.parse(snapshot);
       return {
         success: false,
@@ -817,8 +883,9 @@ class AppStorage {
     return { success: true, profile: newProfile };
   }
 
-  // ==================== LEARNING PROGRESS & STATS ====================
+  // ==================== LERNSTAND & STATISTIK ====================
 
+  // Liefert den Lernstand-Eintrag einer Frage und legt ihn bei Bedarf mit Startwerten an
   getQuestionProgressEntry(profile, catalogId, questionNumber) {
     if (!profile.progress) profile.progress = {};
     if (!profile.progress[catalogId]) profile.progress[catalogId] = {};
@@ -831,8 +898,9 @@ class AppStorage {
     return entry;
   }
 
-  // Fehlerliste: Ein Fehler setzt mistakeStreakNeeded auf 2, jede richtige Antwort zählt 1 herunter.
-  // countAsPracticed erhöht practicedCount (Übung: erst bei „Weiter“; Prüfung: nur bei beantworteten Fragen).
+  // Speichert das Ergebnis einer beantworteten Frage im aktiven Profil.
+  // Fehlerliste: Ein Fehler setzt mistakeStreakNeeded auf 2, jede richtige Antwort zaehlt 1 herunter.
+  // countAsPracticed erhoeht practicedCount (Uebung: erst bei „Weiter“; Pruefung: nur bei beantworteten Fragen).
   recordQuestionResult(catalogId, questionNumber, { correct, countAsPracticed }) {
     const profile = this.getActiveProfile();
     if (!profile) return;
@@ -848,12 +916,14 @@ class AppStorage {
     this.saveProfiles();
   }
 
+  // Prueft, ob eine Frage auf der Merkliste steht
   isQuestionBookmarked(catalogId, questionNumber, profile = this.getActiveProfile()) {
     const entry = profile && profile.progress && profile.progress[catalogId]
       && profile.progress[catalogId][String(questionNumber)];
     return Boolean(entry && entry.bookmarked === true);
   }
 
+  // Setzt eine Frage auf die Merkliste oder nimmt sie herunter
   toggleQuestionBookmark(catalogId, questionNumber) {
     const profile = this.getActiveProfile();
     if (!profile) return false;
@@ -863,6 +933,8 @@ class AppStorage {
     return entry.bookmarked;
   }
 
+  // Speichert eine abgeschlossene Uebung oder Pruefung im Verlauf.
+  // Wegen des Speicherplatzes: ab Eintrag 21 ohne Einzelauswertung, hoechstens 100 Eintraege.
   recordSessionHistory(sessionSummary) {
     const profile = this.getActiveProfile();
     if (!profile) return;
@@ -887,6 +959,7 @@ class AppStorage {
     this.saveProfiles();
   }
 
+  // Setzt Lernstand und Verlauf eines Fragebogens zurueck, auf Wunsch bleibt die Merkliste erhalten
   resetProfileCatalogProgress(catalogId, { keepBookmarks = true } = {}) {
     const profile = this.getActiveProfile();
     if (!profile) return;
@@ -909,6 +982,7 @@ class AppStorage {
     this.saveProfiles();
   }
 
+  // Berechnet die Statistik eines Fragebogens: Lernstand, Uebungslisten und Pruefungsergebnisse
   getCatalogStatsForProfile(catalogId, profile = this.getActiveProfile()) {
     const catalog = this.getCatalogById(catalogId);
     if (!catalog) {
@@ -935,7 +1009,7 @@ class AppStorage {
     const totalQuestions = catalog.questions.length;
     const catProgress = (profile && profile.progress && profile.progress[catalogId]) || {};
 
-    // Die vier Übungslisten dürfen sich überschneiden; „gemeistert“ und „Fehlerfragen“ schließen sich aus.
+    // Die vier Uebungslisten duerfen sich ueberschneiden; „gemeistert“ und „Fehlerfragen“ schliessen sich aus.
     let masteredCount = 0;
     const wrongQuestionNumbers = [];
     const unseenQuestionNumbers = [];
@@ -957,6 +1031,7 @@ class AppStorage {
 
     const masteredPercent = totalQuestions > 0 ? Math.round((masteredCount / totalQuestions) * 100) : 0;
 
+    // Pruefungsstatistik aus dem Verlauf
     const history = (profile && Array.isArray(profile.history))
       ? profile.history.filter(h => h.catalogId === catalogId)
       : [];
@@ -989,8 +1064,9 @@ class AppStorage {
     };
   }
 
-  // ==================== ROLES & PINS (ENTWICKLER & ADMIN) ====================
+  // ==================== ROLLEN & PINS (ENTWICKLER & ADMIN) ====================
 
+  // Erzeugt fuer eine eigene PIN einen Eintrag mit zufaelligem Salt und Hash (nie Klartext)
   createHashedPinRecord(pin) {
     const cleanPin = String(pin || '').trim();
     const salt = Math.floor(0x1000 + Math.random() * 0xefff).toString(16).padStart(4, '0');
@@ -1000,6 +1076,7 @@ class AppStorage {
     };
   }
 
+  // Prueft eine PIN gegen die eigene gespeicherte PIN. null heisst: keine eigene PIN, es gilt die Standard-PIN.
   verifyStoredCustomPin(storageKey, cleanPin) {
     let raw = null;
     try {
@@ -1016,7 +1093,7 @@ class AppStorage {
       }
     } catch (_) {}
 
-    // Migration alter Klartext-Einträge auf Salt-Hash bei erfolgreichem Login
+    // Migration alter Klartext-Eintraege auf Salt-Hash bei erfolgreichem Login
     if (cleanPin === raw) {
       try {
         localStorage.setItem(storageKey, JSON.stringify(this.createHashedPinRecord(cleanPin)));
@@ -1026,6 +1103,7 @@ class AppStorage {
     return false;
   }
 
+  // Prueft die Entwickler-PIN (eigene PIN, sonst Standard-Hash)
   verifyDevPin(pin) {
     const cleanPin = String(pin || '').trim();
     if (!cleanPin) return false;
@@ -1034,16 +1112,19 @@ class AppStorage {
     return this.hashPinWithSalt(cleanPin, DEFAULT_PIN_HASHES.DEV_SALT) === DEFAULT_PIN_HASHES.DEV_HASH;
   }
 
+  // Speichert eine eigene Entwickler-PIN als Hash
   setDevPin(newPin) {
     const cleanPin = String(newPin || '').trim();
     if (!cleanPin) return;
     localStorage.setItem(STORAGE_KEYS.DEV_PIN, JSON.stringify(this.createHashedPinRecord(cleanPin)));
   }
 
+  // Entfernt die eigene Entwickler-PIN; danach gilt wieder die Standard-PIN
   resetDevPin() {
     localStorage.removeItem(STORAGE_KEYS.DEV_PIN);
   }
 
+  // Prueft die Admin-PIN (eigene PIN, sonst Standard-Hash)
   verifyAdminPin(pin) {
     const cleanPin = String(pin || '').trim();
     if (!cleanPin) return false;
@@ -1052,18 +1133,22 @@ class AppStorage {
     return this.hashPinWithSalt(cleanPin, DEFAULT_PIN_HASHES.ADMIN_SALT) === DEFAULT_PIN_HASHES.ADMIN_HASH;
   }
 
+  // Speichert eine eigene Admin-PIN als Hash
   setAdminPin(newPin) {
     const cleanPin = String(newPin || '').trim();
     if (!cleanPin) return;
     localStorage.setItem(STORAGE_KEYS.ADMIN_PIN, JSON.stringify(this.createHashedPinRecord(cleanPin)));
   }
 
+  // Entfernt die eigene Admin-PIN; danach gilt wieder die Standard-PIN
   resetAdminPin() {
     localStorage.removeItem(STORAGE_KEYS.ADMIN_PIN);
   }
 
-  // ==================== TOKEN CRYPTO (OHNE BACKEND / SERVER) ====================
+  // ==================== TOKENS (OHNE BACKEND / SERVER) ====================
 
+  // Berechnet den Hash aus PIN und Salt (FNV-1a, 8 Hex-Zeichen). Reicht fuer den Offline-Abgleich,
+  // ist aber keine starke Verschluesselung.
   hashPinWithSalt(pin, salt) {
     const str = String(pin).trim() + ':' + String(salt);
     let h = 0x811c9dc5;
@@ -1074,12 +1159,14 @@ class AppStorage {
     return (h >>> 0).toString(16).padStart(8, '0');
   }
 
+  // Erzeugt den Token fuer einen Einladungslink: 4 Zeichen Salt plus Hash der PIN
   generateInviteToken(pin) {
     const salt = Math.floor(1000 + Math.random() * 9000).toString(16).padStart(4, '0');
     const hash = this.hashPinWithSalt(pin, salt);
     return `${salt}${hash}`;
   }
 
+  // Prueft offline, ob eine PIN zum Token im Einladungslink passt
   verifyInviteToken(token, pin) {
     if (!token || token.length < 8) return false;
     const salt = token.slice(0, 4);
@@ -1087,6 +1174,7 @@ class AppStorage {
     return this.hashPinWithSalt(pin, salt) === expectedHash;
   }
 
+  // Erzeugt einen zufaelligen Freischaltcode
   generateRandomUnlockCode(length = 6) {
     // Ohne verwechselbare Zeichen (0/O/1/I)
     const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -1097,6 +1185,7 @@ class AppStorage {
     return code;
   }
 
+  // Erzeugt den Token fuer einen Freischaltlink: Salt plus Hash aus Fragebogen-ID und Code
   generateCatalogInviteToken(catalogId, code) {
     const cleanCode = String(code || '').trim().toUpperCase();
     const salt = Math.floor(0x1000 + Math.random() * 0xefff).toString(16).padStart(4, '0');
@@ -1104,6 +1193,7 @@ class AppStorage {
     return `${salt}${hash}`;
   }
 
+  // Prueft offline, ob ein Code zum Token im Freischaltlink dieses Fragebogens passt
   verifyCatalogInviteToken(catalogId, token, code) {
     if (!catalogId || !token || token.length < 8) return false;
     const cleanCode = String(code || '').trim().toUpperCase();
@@ -1113,8 +1203,9 @@ class AppStorage {
     return this.hashPinWithSalt(`${String(catalogId).trim()}|${cleanCode}`, salt) === expectedHash;
   }
 
-  // ==================== INVITES & ACCESS CONTROL ====================
+  // ==================== EINLADUNGEN & ZUGANG ====================
 
+  // Liefert die auf diesem Admin-Geraet erstellten Einladungslinks
   getInvites() {
     try {
       const saved = localStorage.getItem(STORAGE_KEYS.INVITES);
@@ -1126,6 +1217,7 @@ class AppStorage {
     return [];
   }
 
+  // Speichert die Einladungslinks
   saveInvites(invites) {
     this.invites = invites;
     localStorage.setItem(STORAGE_KEYS.INVITES, JSON.stringify(invites));
@@ -1137,7 +1229,7 @@ class AppStorage {
     return this.getInvites().find(i => (i.brandingMode === 'custom' ? 'custom' : 'standard') === mode) || null;
   }
 
-  // PIN wird immer zufällig erzeugt. Gibt es für die Art schon einen Link, wird dieser zurückgegeben.
+  // PIN wird immer zufaellig erzeugt. Gibt es fuer die Art schon einen Link, wird dieser zurueckgegeben.
   createInvite(brandingMode = 'standard') {
     const cleanBrandingMode = brandingMode === 'custom' ? 'custom' : 'standard';
     const existing = this.getInviteByMode(cleanBrandingMode);
@@ -1158,15 +1250,16 @@ class AppStorage {
     return newInvite;
   }
 
-  // Entfernt den Link dieser Art aus der Liste. Bereits verschickte Links bleiben gültig.
+  // Entfernt den Link dieser Art aus der Liste. Bereits verschickte Links bleiben gueltig.
   deleteInvite(brandingMode = 'standard') {
     const mode = brandingMode === 'custom' ? 'custom' : 'standard';
     const invites = this.getInvites().filter(i => (i.brandingMode === 'custom' ? 'custom' : 'standard') !== mode);
     this.saveInvites(invites);
   }
 
-  // ==================== LEHRGANGS-FREISCHALTUNG (EINZELNE FRAGEBÖGEN) ====================
+  // ==================== LEHRGANGS-FREISCHALTUNG (EINZELNE FRAGEBOeGEN) ====================
 
+  // Liefert die auf diesem Admin-Geraet erstellten Freischaltlinks
   getCatalogInvites() {
     try {
       const saved = localStorage.getItem(STORAGE_KEYS.CATALOG_INVITES);
@@ -1178,6 +1271,7 @@ class AppStorage {
     return [];
   }
 
+  // Speichert die Freischaltlinks
   saveCatalogInvites(invites) {
     localStorage.setItem(STORAGE_KEYS.CATALOG_INVITES, JSON.stringify(invites));
   }
@@ -1187,7 +1281,7 @@ class AppStorage {
     return this.getCatalogInvites().find(i => i.catalogId === catalogId) || null;
   }
 
-  // Code wird immer zufällig erzeugt. Gibt es für den Fragebogen schon einen Link, wird dieser zurückgegeben.
+  // Code wird immer zufaellig erzeugt. Gibt es fuer den Fragebogen schon einen Link, wird dieser zurueckgegeben.
   createCatalogInvite(catalogId) {
     const catalog = this.catalogs.find(c => c.id === catalogId);
     if (!catalog) return null;
@@ -1210,12 +1304,13 @@ class AppStorage {
     return newInvite;
   }
 
-  // Entfernt den Link dieses Fragebogens aus der Liste. Bereits verschickte Links bleiben gültig.
+  // Entfernt den Link dieses Fragebogens aus der Liste. Bereits verschickte Links bleiben gueltig.
   deleteCatalogInvite(catalogId) {
     const invites = this.getCatalogInvites().filter(i => i.catalogId !== catalogId);
     this.saveCatalogInvites(invites);
   }
 
+  // Liefert die IDs der auf diesem Geraet freigeschalteten Frageboegen
   getUnlockedCatalogIds() {
     try {
       const saved = localStorage.getItem(STORAGE_KEYS.UNLOCKED_CATALOGS);
@@ -1227,6 +1322,7 @@ class AppStorage {
     return [];
   }
 
+  // Prueft, ob ein Fragebogen sichtbar ist: offen, Admin-/Entwicklergeraet oder freigeschaltet
   isCatalogUnlocked(catalogId) {
     const catalog = this.catalogs.find(c => c.id === catalogId);
     if (!catalog) return false;
@@ -1235,11 +1331,12 @@ class AppStorage {
     return this.getUnlockedCatalogIds().includes(catalogId);
   }
 
+  // Liefert alle Frageboegen, die auf diesem Geraet sichtbar sind
   getVisibleCatalogs() {
     return this.catalogs.filter(c => this.isCatalogUnlocked(c.id));
   }
 
-  // Dauerhafter Vermerk „Admin- bzw. Entwicklergerät“ (eigener Schlüssel, nie in der Profilsicherung)
+  // Dauerhafter Vermerk „Admin- bzw. Entwicklergeraet“ (eigener Schluessel, nie in der Profilsicherung)
   getPrivilegedDeviceRole() {
     try {
       const raw = localStorage.getItem(STORAGE_KEYS.PRIVILEGED_DEVICE);
@@ -1251,11 +1348,12 @@ class AppStorage {
     return null;
   }
 
+  // Prueft, ob das Geraet als Admin- oder Entwicklergeraet vermerkt ist
   isPrivilegedDevice() {
     return this.getPrivilegedDeviceRole() !== null;
   }
 
-  // Nach erfolgreicher Admin- oder Entwickler-PIN: Gerät dauerhaft merken ('admin' stuft 'dev' nicht herunter)
+  // Nach erfolgreicher Admin- oder Entwickler-PIN: Geraet dauerhaft merken ('admin' stuft 'dev' nicht herunter)
   markPrivilegedDevice(role) {
     if (role !== 'admin' && role !== 'dev') return;
     const current = this.getPrivilegedDeviceRole();
@@ -1264,7 +1362,7 @@ class AppStorage {
     const visibleBefore = new Set(this.getVisibleCatalogs().map(c => c.id));
     localStorage.setItem(STORAGE_KEYS.PRIVILEGED_DEVICE, JSON.stringify({ role, since: new Date().toISOString() }));
 
-    // Nur die dadurch neu sichtbaren Bögen als gesehen speichern (offene Änderungen bleiben im Hinweis)
+    // Nur die dadurch neu sichtbaren Boegen als gesehen speichern (offene Aenderungen bleiben im Hinweis)
     if (localStorage.getItem(STORAGE_KEYS.CATALOG_SEEN_VERSIONS) !== null) {
       const newlyVisibleIds = this.getVisibleCatalogs()
         .filter(c => !visibleBefore.has(c.id))
@@ -1273,6 +1371,7 @@ class AppStorage {
     }
   }
 
+  // Schaltet einen Fragebogen auf diesem Geraet frei
   unlockCatalogLocally(catalogId) {
     const ids = this.getUnlockedCatalogIds();
     if (!ids.includes(catalogId)) {
@@ -1290,6 +1389,7 @@ class AppStorage {
     }
   }
 
+  // Berechnet den Inhalts-Hash eines Fragebogens fuer den Update-Hinweis
   getCatalogVersionSignature(catalog) {
     if (!catalog) return '';
     return this.computeContentHash({
@@ -1301,6 +1401,7 @@ class AppStorage {
     });
   }
 
+  // Liefert den zuletzt gesehenen Stand je Fragebogen
   getSeenCatalogVersions() {
     try {
       const raw = localStorage.getItem(STORAGE_KEYS.CATALOG_SEEN_VERSIONS);
@@ -1314,17 +1415,19 @@ class AppStorage {
     return {};
   }
 
+  // Speichert den zuletzt gesehenen Stand je Fragebogen
   saveSeenCatalogVersions(versionMap) {
     localStorage.setItem(STORAGE_KEYS.CATALOG_SEEN_VERSIONS, JSON.stringify(versionMap || {}));
   }
 
+  // Liefert sichtbare Frageboegen, die neu sind oder sich seit dem letzten Ansehen geaendert haben
   getUpdatedVisibleCatalogs() {
-    // Entwicklergeräte bekommen keinen Update-Hinweis
+    // Entwicklergeraete bekommen keinen Update-Hinweis
     if (this.getPrivilegedDeviceRole() === 'dev') return [];
     const visible = this.getVisibleCatalogs();
     const raw = localStorage.getItem(STORAGE_KEYS.CATALOG_SEEN_VERSIONS);
 
-    // Beim allerersten Start auf einem Gerät aktuellen Stand still als gesehen speichern
+    // Beim allerersten Start auf einem Geraet aktuellen Stand still als gesehen speichern
     if (raw === null) {
       const initialMap = {};
       for (const cat of visible) {
@@ -1338,7 +1441,7 @@ class AppStorage {
     return visible.filter(cat => seen[cat.id] !== this.getCatalogVersionSignature(cat));
   }
 
-  // Ausstehende Hinweise getrennt nach neuen (noch nie gesehenen) und inhaltlich geänderten Bögen
+  // Ausstehende Hinweise getrennt nach neuen (noch nie gesehenen) und inhaltlich geaenderten Boegen
   getCatalogUpdateGroups() {
     const pending = this.getUpdatedVisibleCatalogs();
     const seen = this.getSeenCatalogVersions();
@@ -1348,6 +1451,7 @@ class AppStorage {
     };
   }
 
+  // Liefert die Vermerke fuer „🆕 Neu“ ({ <catalogId>: { since, openedAt } })
   getNewCatalogMarks() {
     try {
       const raw = localStorage.getItem(STORAGE_KEYS.NEW_CATALOGS);
@@ -1359,11 +1463,12 @@ class AppStorage {
     return {};
   }
 
+  // Speichert die Vermerke fuer „🆕 Neu“
   saveNewCatalogMarks(marks) {
     localStorage.setItem(STORAGE_KEYS.NEW_CATALOGS, JSON.stringify(marks || {}));
   }
 
-  // IDs der Bögen mit „🆕 Neu“: neu erkannte werden vermerkt, abgelaufene und nicht mehr sichtbare entfernt
+  // IDs der Boegen mit „🆕 Neu“: neu erkannte werden vermerkt, abgelaufene und nicht mehr sichtbare entfernt
   getNewCatalogIds(now = new Date()) {
     if (this.getPrivilegedDeviceRole() === 'dev') return [];
     const marks = this.getNewCatalogMarks();
@@ -1386,7 +1491,7 @@ class AppStorage {
     return Object.keys(marks);
   }
 
-  // Erstes Üben bzw. erste Prüfung mit einem neuen Bogen: ab jetzt läuft die Frist für „🆕 Neu“
+  // Erstes Ueben bzw. erste Pruefung mit einem neuen Bogen: ab jetzt laeuft die Frist fuer „🆕 Neu“
   markCatalogOpened(catalogId, now = new Date()) {
     const marks = this.getNewCatalogMarks();
     if (marks[catalogId] && !marks[catalogId].openedAt) {
@@ -1395,6 +1500,7 @@ class AppStorage {
     }
   }
 
+  // Speichert den aktuellen Stand als gesehen: alle sichtbaren oder nur die genannten Frageboegen
   acknowledgeCatalogUpdates(catalogIds = null) {
     const visible = this.getVisibleCatalogs();
     const seen = this.getSeenCatalogVersions();
@@ -1408,6 +1514,7 @@ class AppStorage {
     this.saveSeenCatalogVersions(seen);
   }
 
+  // Schaltet einen Fragebogen per Code frei: zuerst ueber den Token im Link, sonst ueber lokal gespeicherte Codes
   unlockCatalogWithCode(catalogId, enteredCode, urlToken = '') {
     const cleanCode = String(enteredCode || '').trim().toUpperCase();
     if (!cleanCode) {
@@ -1419,13 +1526,13 @@ class AppStorage {
       return { success: false, error: 'Dieser Fragebogen wurde in der App nicht gefunden.' };
     }
 
-    // 1. Prüfung gegen den Token im Freischaltlink (mathematisch & offline)
+    // 1. Pruefung gegen den Token im Freischaltlink (mathematisch & offline)
     if (urlToken && this.verifyCatalogInviteToken(catalogId, urlToken, cleanCode)) {
       this.unlockCatalogLocally(catalogId);
       return { success: true, catalog };
     }
 
-    // 2. Prüfung gegen lokal auf dem Admin-Gerät gespeicherte Freischaltcodes
+    // 2. Pruefung gegen lokal auf dem Admin-Geraet gespeicherte Freischaltcodes
     const invites = this.getCatalogInvites();
     const matchingInvite = invites.find(inv => inv.catalogId === catalogId && inv.code === cleanCode);
     if (matchingInvite) {
@@ -1445,13 +1552,14 @@ class AppStorage {
     }
   }
 
+  // Merkt sich, dass der Hinweis „App installieren“ angezeigt wurde
   markInstallHintSeen() {
     try {
       localStorage.setItem(STORAGE_KEYS.INSTALL_HINT_SEEN, '1');
     } catch (_) {}
   }
 
-  // Merker: Einführung (Bedienungsanleitung) wurde bei der Ersteinrichtung schon geöffnet
+  // Merker: Einfuehrung (Bedienungsanleitung) wurde bei der Ersteinrichtung schon geoeffnet
   isIntroSeen() {
     try {
       return localStorage.getItem(STORAGE_KEYS.INTRO_SEEN) === '1';
@@ -1460,12 +1568,14 @@ class AppStorage {
     }
   }
 
+  // Merkt sich, dass die Einfuehrung geoeffnet wurde
   markIntroSeen() {
     try {
       localStorage.setItem(STORAGE_KEYS.INTRO_SEEN, '1');
     } catch (_) {}
   }
 
+  // Prueft, ob das Geraet fuer die App freigeschaltet ist
   isDeviceAuthorized() {
     try {
       const auth = localStorage.getItem(STORAGE_KEYS.AUTH_TOKEN);
@@ -1474,6 +1584,7 @@ class AppStorage {
     return false;
   }
 
+  // Liefert die gespeicherte Freischaltung (Rolle, Zeitpunkt) oder null
   getAuthInfo() {
     try {
       const auth = localStorage.getItem(STORAGE_KEYS.AUTH_TOKEN);
@@ -1482,6 +1593,8 @@ class AppStorage {
     return null;
   }
 
+  // Schaltet das Geraet mit einer PIN frei. Reihenfolge: Entwickler-PIN, Admin-PIN,
+  // Token im Einladungslink, lokal gespeicherte Einladungs-PINs
   authorizeDevice(enteredPin, urlToken = '', brandingMode = 'standard') {
     const cleanPin = String(enteredPin || '').trim();
     if (!cleanPin) {
@@ -1503,7 +1616,7 @@ class AppStorage {
       return { success: true, role: 'admin' };
     }
 
-    // 3. Prüfung gegen den Token im Einladungslink (mathematisch & offline ohne Backend!)
+    // 3. Pruefung gegen den Token im Einladungslink (mathematisch & offline ohne Backend!)
     if (urlToken && this.verifyInviteToken(urlToken, cleanPin)) {
       if (requestedMode === 'custom') {
         this.enableCustomBrandingMode();
@@ -1518,7 +1631,7 @@ class AppStorage {
       return { success: true, role: 'user', brandingMode: requestedMode };
     }
 
-    // 4. Prüfung gegen lokal auf dem Admin-Gerät gespeicherte Einladungs-PINs
+    // 4. Pruefung gegen lokal auf dem Admin-Geraet gespeicherte Einladungs-PINs
     const invites = this.getInvites();
     const matchingInvite = invites.find(inv => inv.pin === cleanPin);
     if (matchingInvite) {
@@ -1541,12 +1654,14 @@ class AppStorage {
     return { success: false, error: 'Falsche PIN! Bitte prüfe deine Eingabe oder wende dich an deinen Administrator.' };
   }
 
+  // Hebt die Freischaltung des Geraets auf
   revokeDeviceAuthorization() {
     localStorage.removeItem(STORAGE_KEYS.AUTH_TOKEN);
   }
 
-  // ==================== IMPORT / EXPORT HELPERS ====================
+  // ==================== IMPORT & EXPORT ====================
 
+  // Uebernimmt importierte Fragen in einen Fragebogen: ersetzen oder hinten anhaengen (fortlaufend nummeriert)
   mergeQuestionsIntoCatalog(catalog, importedQuestions, mode = 'replace') {
     if (!catalog || !Array.isArray(importedQuestions)) return null;
     if (!Array.isArray(catalog.questions)) catalog.questions = [];
@@ -1567,6 +1682,7 @@ class AppStorage {
       };
     }
 
+    // Ersetzen: vorhandene Nummern behalten, fehlende durchzaehlen
     catalog.questions = importedQuestions.map((q, idx) => ({
       ...q,
       number: Number(q.number) || (idx + 1)
@@ -1580,10 +1696,13 @@ class AppStorage {
     };
   }
 
+  // Liefert alle Frageboegen als formatiertes JSON
   exportCatalogsAsJson() {
     return JSON.stringify(this.catalogs, null, 2);
   }
 
+  // Importiert Frageboegen aus JSON: Felder bereinigen, leere Fragen verwerfen,
+  // dann ergaenzen (merge) oder alle Frageboegen ersetzen
   importCatalogsFromJsonString(jsonStr, merge = true) {
     const parsed = JSON.parse(jsonStr);
     const list = Array.isArray(parsed) ? parsed : [parsed];
@@ -1636,9 +1755,11 @@ class AppStorage {
     return validCatalogs;
   }
 
+  // Wandelt Tabellenzeilen (CSV oder Excel) in Fragen um
   parseRowsToQuestions(rows) {
     if (!rows || rows.length === 0) return [];
 
+    // Kopfzeile erkennen: erste Zelle keine Zahl und typische Spaltennamen
     const firstRowStr = rows[0].map(c => String(c || '').toLowerCase().trim());
     const firstCellIsNumber = /^\d+$/.test(firstRowStr[0] || '');
     const hasHeader = !firstCellIsNumber && firstRowStr.some(c =>
@@ -1658,7 +1779,9 @@ class AppStorage {
         }
       : null;
 
+    // Zuordnung ueber die Kopfzeile nur, wenn Fragespalte und mindestens zwei Antwortspalten gefunden wurden
     const useMappedHeader = Boolean(headerIndices && headerIndices.question >= 0 && headerIndices.answers.length >= 2);
+    // Prueft, ob ein Wert wie eine Loesungsangabe aussieht (z. B. "B", "A,C", "Antwort 2")
     const looksLikeAnswerSpec = (v) =>
       /^(?:(?:antwort|answer)\s*)?[a-f1-6](?:[\s,;/]+(?:(?:antwort|answer)\s*)?[a-f1-6])*$/i.test(String(v || '').trim());
     const dataRows = hasHeader ? rows.slice(1) : rows;
@@ -1675,6 +1798,9 @@ class AppStorage {
       let explanation = '';
       let image = '';
 
+      // Spalten zuordnen: per Kopfzeile, sonst nach Spaltenzahl (Nr + 6 Antworten, 4 Antworten mit oder ohne Nr, freie Form).
+      // 9 Spalten gelten nur als 6-Antworten-Format, wenn die letzte wie eine Loesung aussieht;
+      // sonst sind es Nr, Frage, 4 Antworten, Loesung, Erklaerung und Bild.
       if (useMappedHeader) {
         if (headerIndices.num >= 0 && /^\d+$/.test(cols[headerIndices.num] || '')) {
           number = parseInt(cols[headerIndices.num], 10);
@@ -1717,6 +1843,7 @@ class AppStorage {
 
       if (!questionText) continue;
 
+      // Richtige Antworten auswerten: Buchstaben (A, B), Nummern (1, 2) oder zusammengeschrieben (AB)
       const correctUpper = correctSpec.toUpperCase().trim();
       const correctTokens = correctUpper.split(/[,;\s/]+/).filter(Boolean);
       const compactLettersOnly = /^[A-F]+$/.test(correctUpper);
@@ -1738,6 +1865,7 @@ class AppStorage {
         });
       });
 
+      // Nur Fragen mit mindestens zwei Antworten; ohne erkannte Loesung gilt die erste Antwort als richtig
       if (answers.length >= 2) {
         if (!answers.some(a => a.isCorrect)) {
           answers[0].isCorrect = true;
@@ -1755,11 +1883,12 @@ class AppStorage {
     return questions;
   }
 
+  // Liest CSV-Text ein (BOM, Semikolon oder Komma, Anfuehrungszeichen, Zeilenumbrueche in Zellen) und wandelt ihn in Fragen um
   parseCsvToQuestions(csvText) {
     const cleanText = String(csvText || '').replace(/^\uFEFF/, '').replace(/\r\n/g, '\n').replace(/\r/g, '\n');
     if (!cleanText.trim()) return [];
 
-    // Trennzeichen aus der ersten Zeile (außerhalb von Anführungszeichen) bestimmen
+    // Trennzeichen aus der ersten Zeile (ausserhalb von Anfuehrungszeichen) bestimmen
     let firstLineSemicolons = 0;
     let firstLineCommas = 0;
     let scanQuotes = false;
@@ -1781,6 +1910,7 @@ class AppStorage {
     let current = '';
     let inQuotes = false;
 
+    // Zeichen fuer Zeichen in Zeilen und Zellen zerlegen; "" innerhalb von Anfuehrungszeichen steht fuer ein einzelnes "
     for (let i = 0; i < cleanText.length; i++) {
       const ch = cleanText[i];
       if (ch === '"') {
@@ -1814,11 +1944,13 @@ class AppStorage {
     return this.parseRowsToQuestions(rows);
   }
 
+  // Entpackt aus einer .xlsx-Datei (ZIP) nur die benoetigten XML-Dateien, ohne Zusatzbibliothek
   async extractZipXmlEntries(arrayBuffer) {
     const bytes = new Uint8Array(arrayBuffer);
     const view = new DataView(arrayBuffer);
     const entries = {};
 
+    // Eine Datei entpacken: nur Tabellenblaetter und Texte, unkomprimiert oder Deflate
     const readEntryData = async (fileName, compression, compData) => {
       if (fileName !== 'xl/sharedStrings.xml' && !fileName.startsWith('xl/worksheets/sheet')) return;
       if (compression === 0) {
@@ -1837,7 +1969,7 @@ class AppStorage {
       }
     };
 
-    // 1. Central Directory (zuverlässig auch bei Data-Descriptor-Flags / compressedSize === 0)
+    // 1. Central Directory (zuverlaessig auch bei Data-Descriptor-Flags / compressedSize === 0)
     let eocdOffset = -1;
     const minOffset = Math.max(0, bytes.length - 65557);
     for (let i = bytes.length - 22; i >= minOffset; i--) {
@@ -1890,9 +2022,11 @@ class AppStorage {
     return entries;
   }
 
+  // Liest eine Excel-Datei (.xlsx) ein und wandelt das erste Tabellenblatt in Fragen um
   async parseXlsxFileToQuestions(arrayBuffer) {
     const entries = await this.extractZipXmlEntries(arrayBuffer);
 
+    // Gemeinsame Texte (sharedStrings) laden; Zellen verweisen per Nummer darauf
     const parser = new DOMParser();
     const sharedStrings = [];
     if (entries['xl/sharedStrings.xml']) {
@@ -1908,6 +2042,7 @@ class AppStorage {
       }
     }
 
+    // Erstes Tabellenblatt suchen
     const sheetKey = Object.keys(entries).find(k => k.startsWith('xl/worksheets/sheet1')) ||
                      Object.keys(entries).find(k => k.startsWith('xl/worksheets/sheet'));
     if (!sheetKey) {
@@ -1918,6 +2053,7 @@ class AppStorage {
     const rowNodes = sheetDoc.getElementsByTagName('row');
     const rows = [];
 
+    // Wandelt Spaltenbuchstaben (A, B, ..., AA) in einen Index ab 0 um
     const colLettersToIndex = (cellRef) => {
       const match = String(cellRef || '').match(/[A-Z]+/);
       if (!match) return 0;
@@ -1929,6 +2065,7 @@ class AppStorage {
       return idx - 1;
     };
 
+    // Zeilen einlesen; fehlende Zellen auffuellen, damit die Spalten nicht verrutschen
     for (let r = 0; r < rowNodes.length; r++) {
       const cNodes = rowNodes[r].getElementsByTagName('c');
       const rowArr = [];
@@ -1961,6 +2098,7 @@ class AppStorage {
   }
 }
 
+// Fuer js/app.js global bereitstellen und die Datenschicht einmal anlegen
 window.AVATAR_COLORS = AVATAR_COLORS;
 window.PROFILE_PICKER_COLORS = PROFILE_PICKER_COLORS;
 window.PROFILE_BACKUP_MAX_BYTES = PROFILE_BACKUP_MAX_BYTES;
