@@ -11,74 +11,34 @@ if (typeof FeuerwehrApp !== 'undefined') {
   // Lädt die Dokumente als dokumente.json herunter.
   FeuerwehrApp.prototype.downloadDocumentsJson = function() {
     const jsonStr = this.storage.exportDocumentsAsJson();
-    const blob = new Blob([jsonStr], { type: 'application/json;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'dokumente.json';
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    URL.revokeObjectURL(url);
+    this.downloadTextFile(jsonStr, 'dokumente.json', 'application/json;charset=utf-8');
   };
 
   // Lädt die Einstellungen als einstellungen.json herunter.
   FeuerwehrApp.prototype.downloadConfigJson = function() {
     const jsonStr = this.storage.exportAppConfigAsJson();
-    const blob = new Blob([jsonStr], { type: 'application/json;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'einstellungen.json';
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    URL.revokeObjectURL(url);
+    this.downloadTextFile(jsonStr, 'einstellungen.json', 'application/json;charset=utf-8');
   };
 
   // Lädt die Dokumente als defaultDocuments.js herunter (für file:/// und GitHub Pages).
   FeuerwehrApp.prototype.downloadDefaultDocumentsJs = function() {
     const docs = this.storage.getDocuments();
     const jsContent = `/**\n * Standard-Dokumente & Dienstvorschriften für LÖSCHSTOFF ACADEMY\n */\n\nwindow.DEFAULT_DOCUMENTS = ${JSON.stringify(docs, null, 2)};\n`;
-    const blob = new Blob([jsContent], { type: 'application/javascript;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'defaultDocuments.js';
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    URL.revokeObjectURL(url);
+    this.downloadTextFile(jsContent, 'defaultDocuments.js', 'application/javascript;charset=utf-8');
   };
 
   // Lädt die Einstellungen als defaultConfig.js herunter (für file:/// und GitHub Pages).
   FeuerwehrApp.prototype.downloadDefaultConfigJs = function() {
     const cfg = this.storage.getDevAppConfig ? this.storage.getDevAppConfig() : this.storage.getAppConfig();
     const jsContent = `/**\n * Standard-App-Konfiguration für LÖSCHSTOFF ACADEMY\n */\n\nwindow.DEFAULT_APP_CONFIG = ${JSON.stringify(cfg, null, 2)};\n`;
-    const blob = new Blob([jsContent], { type: 'application/javascript;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'defaultConfig.js';
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    URL.revokeObjectURL(url);
+    this.downloadTextFile(jsContent, 'defaultConfig.js', 'application/javascript;charset=utf-8');
   };
 
   // Lädt die Fragebögen als defaultCatalogs.js herunter (für file:/// und GitHub Pages).
   FeuerwehrApp.prototype.downloadDefaultCatalogsJs = function() {
     const cats = this.storage.getCatalogs();
     const jsContent = `/**\n * Standard-Fragebögen für LÖSCHSTOFF ACADEMY\n */\n\nwindow.DEFAULT_CATALOGS = ${JSON.stringify(cats, null, 2)};\n`;
-    const blob = new Blob([jsContent], { type: 'application/javascript;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'defaultCatalogs.js';
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    URL.revokeObjectURL(url);
+    this.downloadTextFile(jsContent, 'defaultCatalogs.js', 'application/javascript;charset=utf-8');
   };
 
   // Öffnet das Info-Fenster, warum es .js- und .json-Exporte gibt.

@@ -37,7 +37,6 @@ class FeuerwehrApp {
     this.introPage = 0;
     this.introTouchStartPos = null;
     this.devEditingCatalogId = this.selectedCatalogId;
-    this.devEditingQuestionIdx = null; // null | 'new' | index
     this.devSearchQuery = '';
     this.devImportMode = 'replace'; // 'replace' | 'append'
     this.urlInviteToken = '';
@@ -321,6 +320,20 @@ class FeuerwehrApp {
     const slashIdx = clean.indexOf('/');
     // Relativer Pfad ohne Schema-Doppelpunkt vor dem ersten Slash
     return colonIdx === -1 || (slashIdx !== -1 && colonIdx > slashIdx);
+  }
+
+  // Lädt einen Text als Datei herunter (Exporte, CSV-Vorlage, Profilsicherung)
+  downloadTextFile(content, fileName, mimeType) {
+    const blob = new Blob([content], { type: mimeType });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = fileName;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    // Erst später freigeben: Manche Browser brechen den Download sonst ab
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
   // Liefert eine zufällig gemischte Kopie (Fisher-Yates)
@@ -1029,15 +1042,7 @@ class FeuerwehrApp {
     }
 
     // Teilen nicht möglich: als Download speichern
-    const blob = new Blob([result.json], { type: 'application/json;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = result.fileName;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    this.downloadTextFile(result.json, result.fileName, 'application/json;charset=utf-8');
   }
 
   // Zeigt eine Meldung zur Profilsicherung
@@ -3118,7 +3123,7 @@ class FeuerwehrApp {
         </div>
 
         <select class="form-select" style="width:100%; font-weight:700; margin-bottom:${editCat && editCat.requiresUnlock !== false ? '6px' : '14px'};"
-                onchange="app.devEditingCatalogId=this.value; app.devEditingQuestionIdx=null; app.render();">
+                onchange="app.devEditingCatalogId=this.value; app.render();">
           ${catalogs.map(c => `
             <option value="${this.escapeHtml(c.id)}" ${c.id === editCat?.id ? 'selected' : ''}>
               ${c.requiresUnlock !== false ? '🔒 ' : ''}${c.icon || '🚒'} ${this.escapeHtml(c.title)} (${c.questions.length} Fragen)
@@ -4178,18 +4183,10 @@ class FeuerwehrApp {
     }
   }
 
-  // Entwickler: lädt alle Fragebögen als fragebögen.json herunter
+  // Entwickler: lädt alle Fragebögen als frageboegen.json herunter
   downloadCatalogsJson() {
     const jsonStr = this.storage.exportCatalogsAsJson();
-    const blob = new Blob([jsonStr], { type: 'application/json;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'frageboegen.json';
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    URL.revokeObjectURL(url);
+    this.downloadTextFile(jsonStr, 'frageboegen.json', 'application/json;charset=utf-8');
   }
 
   // Entwickler: lädt eine CSV-Vorlage mit Beispielfragen herunter
@@ -4199,15 +4196,7 @@ class FeuerwehrApp {
       '1;Welche Notrufnummer gilt europaweit für die Feuerwehr?;112;110;116117;19222;A;Der Euronotruf 112 gilt in der gesamten EU.;',
       '2;Was gehört zur Mindest-PSA?;Feuerwehrschutzanzug;Feuerwehrhelm;Badelatschen;Sonnenbrille;A,B;Mehrere richtige Antworten werden mit Komma getrennt (z.B. A,B).;'
     ].join('\r\n');
-    const blob = new Blob([sample], { type: 'text/csv;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'vorlage_feuerwehr_fragen.csv';
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    URL.revokeObjectURL(url);
+    this.downloadTextFile(sample, 'vorlage_feuerwehr_fragen.csv', 'text/csv;charset=utf-8');
   }
 
   // ==================== ANSICHT: DOKUMENTE & LERNMATERIAL (PDF) ====================

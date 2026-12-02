@@ -282,7 +282,7 @@ class AppStorage {
     this.catalogs = defaults;
   }
 
-  // Lädt data/fragebögen.json nach, wenn die Datei erreichbar ist (Server oder GitHub Pages)
+  // Lädt data/frageboegen.json nach, wenn die Datei erreichbar ist (Server oder GitHub Pages)
   async syncExternalJsonIfAvailable() {
     // Falls noch keine lokalen Entwickler-Änderungen vorliegen, versuche data/frageboegen.json zu laden
     if (localStorage.getItem(STORAGE_KEYS.CUSTOM_CATALOGS)) return;
