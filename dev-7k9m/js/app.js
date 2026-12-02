@@ -4,28 +4,32 @@
  * Entwickelt von Nico Galicki
  */
 
+// Papierkorb-Symbol für Löschen-Buttons
 const TRASH_ICON_SVG = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>';
 
+// Oberfläche der App: zeichnet alle Ansichten als HTML und reagiert auf Eingaben.
+// Die Daten liegen in AppStorage (js/storage.js), erreichbar über this.storage.
 class FeuerwehrApp {
+  // Legt den Anfangszustand der Oberfläche fest und startet die App
   constructor() {
     this.storage = window.appStorage;
     this.currentTab = 'home'; // 'home' | 'docs' | 'stats' | 'profiles' | 'admin' | 'dev' | 'install'
     this.selectedCatalogId = (this.storage.getCatalogs()[0]?.id) || 'mta-zwischenpruefung';
 
-    // Practice configuration state
+    // Einstellungen für die Übung
     this.practiceModeType = 'all'; // 'all' | 'range' | 'mistakes'
     this.rangeFrom = 11;
     this.rangeTo = 23;
     this.targetedLists = { wrong: false, unseen: false, practicedOnce: false, bookmarked: false };
 
-    // Active quiz session state (Practice or Exam)
+    // Laufende Übung oder Prüfung
     this.session = null;
 
-    // Evaluation / Result view state
+    // Auswertung nach Übung oder Prüfung
     this.lastResult = null;
     this.resultFilter = 'all'; // 'all' | 'wrong' | 'correct'
 
-    // Role, Admin & Developer state
+    // Rollen, Admin- und Entwickler-Bereich, Einrichtung und Einführung
     this.adminUnlocked = false;
     this.devUnlocked = false;
     this.pendingProfileBackup = null;
@@ -58,13 +62,14 @@ class FeuerwehrApp {
     this.logoClickBlockedUntil = 0;
     this.logoZoomTimer = null;
 
-    // PWA deferred install prompt (Android / Chrome)
+    // Zurückgehaltener Installationsdialog des Browsers (Android / Chrome)
     this.deferredInstallPrompt = null;
     this.timerInterval = null;
 
     this.init();
   }
 
+  // Startet die App: Farbschema, Link-Parameter auswerten, Ereignisse anmelden, Daten laden, zeichnen
   async init() {
     this.applyTheme();
     if (window.matchMedia) {
@@ -95,6 +100,7 @@ class FeuerwehrApp {
         this.urlBrandingMode = 'custom';
       }
 
+      // Freischaltlink für einen einzelnen Fragebogen (?unlock=...&ctoken=...)
       const unlockCatId = urlParams.get('unlock');
       const unlockToken = urlParams.get('ctoken');
       if (unlockCatId && unlockToken) {
@@ -105,12 +111,14 @@ class FeuerwehrApp {
       }
     } catch (_) {}
 
+    // Installationsdialog des Browsers zurückhalten, damit er später per Button geöffnet werden kann
     window.addEventListener('beforeinstallprompt', (e) => {
       e.preventDefault();
       this.deferredInstallPrompt = e;
       this.render();
     });
 
+    // Prüfungs-Timer nach Rückkehr in die App nachziehen; Escape schließt Fenster (außer dem PIN-Fenster)
     if (typeof document !== 'undefined') {
       document.addEventListener('visibilitychange', () => {
         if (!document.hidden && this.session && this.session.mode === 'exam' && !this.session.finished && this.session.endTimestamp > 0) {
@@ -131,6 +139,7 @@ class FeuerwehrApp {
       this.requestPersistentStorage();
     }
 
+    // Fragebögen nachladen, danach gültigen Fragebogen auswählen
     await this.storage.syncExternalJsonIfAvailable();
     if (this.pendingCatalogUnlock && this.storage.isCatalogUnlocked(this.pendingCatalogUnlock.catalogId)) {
       this.selectedCatalogId = this.pendingCatalogUnlock.catalogId;
@@ -144,6 +153,7 @@ class FeuerwehrApp {
     this.render();
   }
 
+  // Setzt das Farbschema auf der Seite; bei "auto" nach der Einstellung des Geräts
   applyTheme() {
     const mode = this.storage.getTheme(); // 'light' | 'dark' | 'auto'
     let resolved = mode;
@@ -157,12 +167,14 @@ class FeuerwehrApp {
     return resolved;
   }
 
+  // Speichert ein Farbschema und zeichnet neu
   setTheme(mode) {
     this.storage.setTheme(mode);
     this.applyTheme();
     this.render();
   }
 
+  // Wechselt reihum zwischen automatisch, hell und dunkel
   cycleTheme() {
     const current = this.storage.getTheme();
     const order = ['auto', 'light', 'dark'];
@@ -170,6 +182,8 @@ class FeuerwehrApp {
     this.setTheme(next);
   }
 
+  // 5-Klick-Toggle auf das Logo: öffnet das PIN-Fenster oder sperrt Admin- und Entwicklerbereich wieder.
+  // Ein einzelner Klick zeigt das Logo groß.
   handleLogoSecretClick(e) {
     if (e) e.stopPropagation();
     // Nach dem 5. Klick 5 s Sperrzeit: versehentliche weitere Klicks bewirken nichts.
@@ -207,6 +221,7 @@ class FeuerwehrApp {
     }
   }
 
+  // Öffnet das neutrale PIN-Fenster für Admin- und Entwicklerbereich
   openPrivilegedPinModal() {
     const modalRoot = document.getElementById('modal-root');
     if (!modalRoot) return;
@@ -240,6 +255,7 @@ class FeuerwehrApp {
     setTimeout(() => document.getElementById('privileged-pin-input')?.focus(), 0);
   }
 
+  // Prüft die PIN aus dem PIN-Fenster, merkt das Gerät und öffnet den passenden Bereich
   submitPrivilegedPin() {
     const input = document.getElementById('privileged-pin-input');
     const pin = input?.value.trim();
@@ -271,6 +287,7 @@ class FeuerwehrApp {
     input?.focus();
   }
 
+  // Setzt nach Rückfrage lokal geänderte Admin- und Entwickler-PINs auf den Standard zurück
   resetPrivilegedPinsPrompt() {
     const confirmed = confirm('Soll eine lokal geänderte Zugangs-PIN wirklich auf den Standard zurückgesetzt werden?');
     if (!confirmed) return;
@@ -282,6 +299,7 @@ class FeuerwehrApp {
 
   // ==================== UTILITIES ====================
 
+  // Maskiert Sonderzeichen, damit Texte sicher in HTML eingesetzt werden können
   escapeHtml(str) {
     return String(str ?? '')
       .replace(/&/g, '&amp;')
@@ -291,6 +309,8 @@ class FeuerwehrApp {
       .replace(/'/g, '&#039;');
   }
 
+  // Prüft, ob eine Dokument-Adresse erlaubt ist: http(s), PDF als data: oder relativer Pfad.
+  // Wird von scripts/check.js aus dieser Datei herausgeschnitten und getestet; der Rumpf endet an der ersten Zeile "  }".
   isSafeDocumentUrl(url) {
     const clean = String(url || '').trim();
     if (!clean) return false;
@@ -303,6 +323,7 @@ class FeuerwehrApp {
     return colonIdx === -1 || (slashIdx !== -1 && colonIdx > slashIdx);
   }
 
+  // Liefert eine zufällig gemischte Kopie (Fisher-Yates)
   shuffleArray(arr) {
     const copy = [...arr];
     for (let i = copy.length - 1; i > 0; i--) {
@@ -312,6 +333,7 @@ class FeuerwehrApp {
     return copy;
   }
 
+  // Formatiert einen Zeitpunkt deutsch mit Datum und Uhrzeit
   formatDate(isoStr) {
     if (!isoStr) return '';
     try {
@@ -328,28 +350,32 @@ class FeuerwehrApp {
     }
   }
 
+  // Formatiert Sekunden als mm:ss
   formatSeconds(sec) {
     const m = Math.floor(sec / 60);
     const s = sec % 60;
     return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
   }
 
+  // Liefert die auf diesem Gerät sichtbaren Fragebögen
   getVisibleCatalogs() {
     return this.storage.getVisibleCatalogs();
   }
 
+  // Liefert den gewählten Fragebogen, sonst den ersten sichtbaren
   getSelectedCatalog() {
     const visible = this.getVisibleCatalogs();
     return visible.find(c => c.id === this.selectedCatalogId) || visible[0] || null;
   }
 
-  // Ohne Profil kommt man nicht bis hierher (Pflicht-Profil-Bildschirm); reine Absicherung.
+  // Liefert das aktive Profil. Ohne Profil kommt man nicht bis hierher (Pflicht-Profil-Bildschirm); reine Absicherung.
   ensureActiveProfile() {
     return this.storage.getActiveProfile();
   }
 
   // ==================== NAVIGATION ====================
 
+  // Wechselt den Bereich; eine laufende Übung oder Prüfung wird nach Rückfrage beendet
   switchTab(tab) {
     if (this.session && !this.session.finished) {
       const msg = this.session.mode === 'exam'
@@ -369,6 +395,7 @@ class FeuerwehrApp {
     this.render();
   }
 
+  // Wählt einen Fragebogen und passt den Fragenbereich an dessen Fragenzahl an
   selectCatalog(catalogId) {
     this.selectedCatalogId = catalogId;
     const cat = this.getSelectedCatalog();
@@ -382,6 +409,7 @@ class FeuerwehrApp {
 
   // ==================== ZUGANGSSCHUTZ / LOCK SCREEN (NUR 1 PIN-FELD) ====================
 
+  // Sperrbildschirm mit einem PIN-Feld; der Feuerwehr-Name erscheint nur bei normalem Einladungslink
   renderLockScreen() {
     const appConfig = this.storage.getAppConfig();
     const isNeutralLock = this.urlBrandingMode === 'custom' || this.storage.isCustomBrandingMode();
@@ -433,6 +461,7 @@ class FeuerwehrApp {
     `;
   }
 
+  // Prüft die PIN vom Sperrbildschirm und schaltet das Gerät frei
   submitLockPin() {
     const pin = document.getElementById('lock-pin-input')?.value.trim();
     if (!pin) {
@@ -442,6 +471,7 @@ class FeuerwehrApp {
     const res = this.storage.authorizeDevice(pin, this.urlInviteToken, this.urlBrandingMode);
     if (res.success) {
       this.requestPersistentStorage();
+      // Token aus der Adresszeile entfernen, damit er nicht in Verlauf oder Lesezeichen bleibt
       if (window.location && window.location.protocol.startsWith('http') && window.history && window.history.replaceState) {
         try {
           const u = new URL(window.location.href);
@@ -473,6 +503,8 @@ class FeuerwehrApp {
     }
   }
 
+  // Verkleinert ein Wappen auf höchstens 1024 px und komprimiert es (SVG bleibt unverändert).
+  // Liefert die kleinere Fassung, damit der localStorage nicht voll läuft.
   compressLogoImageFile(file, callback) {
     if (!file) return;
     const reader = new FileReader();
@@ -515,6 +547,7 @@ class FeuerwehrApp {
     reader.readAsDataURL(file);
   }
 
+  // Einrichtung nach neutralem Einladungslink, Schritt 1: Name und Wappen der eigenen Feuerwehr
   renderCustomBrandingSetupScreen() {
     const fwValue = this.onboardingFwName || this.storage.getUserBranding()?.feuerwehrName || '';
     const logoPreview = this.onboardingPendingLogo || this.storage.getUserBranding()?.logo || '';
@@ -582,6 +615,7 @@ class FeuerwehrApp {
     `;
   }
 
+  // Übernimmt ein Wappen in der Einrichtung; der eingetippte Name bleibt beim Neuzeichnen erhalten
   handleOnboardingLogoUpload(file) {
     const nameInput = document.getElementById('onboarding-fw-name');
     if (nameInput) this.onboardingFwName = nameInput.value;
@@ -591,6 +625,7 @@ class FeuerwehrApp {
     });
   }
 
+  // Entfernt das Wappen in der Einrichtung; der eingetippte Name bleibt erhalten
   clearOnboardingLogo() {
     const nameInput = document.getElementById('onboarding-fw-name');
     if (nameInput) this.onboardingFwName = nameInput.value;
@@ -598,6 +633,7 @@ class FeuerwehrApp {
     this.render();
   }
 
+  // Speichert Name und Wappen aus der Einrichtung und führt weiter zum Profil
   submitCustomBrandingSetup() {
     const nameInput = document.getElementById('onboarding-fw-name');
     const name = nameInput?.value.trim();
@@ -624,6 +660,7 @@ class FeuerwehrApp {
     }
   }
 
+  // Pflicht-Bildschirm für das erste Profil (Name und Farbe), wahlweise Sicherung einspielen
   renderMandatoryProfileSetupScreen() {
     const appConfig = this.storage.getAppConfig();
     const isCustom = this.storage.isCustomBrandingMode();
@@ -681,6 +718,7 @@ class FeuerwehrApp {
     `;
   }
 
+  // Legt das erste Profil an und startet Installationshinweis bzw. Einführung
   submitMandatoryProfileSetup() {
     const nameInput = document.getElementById('onboarding-profile-name');
     const name = nameInput?.value.trim();
@@ -706,6 +744,7 @@ class FeuerwehrApp {
     } catch (_) {}
   }
 
+  // Prüft, ob die App installiert läuft (Startbildschirm statt Browser-Tab)
   isRunningAsInstalledApp() {
     try {
       if (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) return true;
@@ -713,6 +752,7 @@ class FeuerwehrApp {
     return window.navigator.standalone === true;
   }
 
+  // Prüft, ob es ein iPhone oder iPad ist
   isIosDevice() {
     const ua = navigator.userAgent || '';
     if (/iPhone|iPad|iPod/.test(ua)) return true;
@@ -720,6 +760,7 @@ class FeuerwehrApp {
     return /Macintosh/.test(ua) && navigator.maxTouchPoints > 1;
   }
 
+  // Text des Installationshinweises (Profil sichern, privater Modus)
   renderInstallHintText() {
     return `
       <p style="margin:0 0 8px 0;">
@@ -739,6 +780,7 @@ class FeuerwehrApp {
     return '🕶️ Nicht im privaten Modus (Inkognito) öffnen: Dort lässt sich die App nicht installieren, und beim Schließen wird alles gelöscht.';
   }
 
+  // Warnung für iPhone: Daten werden nach 7 Tagen ohne Nutzung gelöscht, solange die App nicht installiert ist
   renderIosStorageWarning() {
     return '⚠️ Auf dem iPhone werden dein Profil und dein Lernstand automatisch gelöscht, wenn du die App 7 Tage nicht nutzt, solange sie nicht installiert ist.';
   }
@@ -754,6 +796,7 @@ class FeuerwehrApp {
     }
   }
 
+  // Zeigt den Hinweis "App installieren"; schließt nur über "Verstanden"
   showInstallHint() {
     const modalRoot = document.getElementById('modal-root');
     if (!modalRoot) return;
@@ -778,6 +821,7 @@ class FeuerwehrApp {
     `;
   }
 
+  // Schließt den Installationshinweis und öffnet danach einmalig die Einführung
   closeInstallHint() {
     this.storage.markInstallHintSeen();
     this.closeModal();
@@ -788,6 +832,7 @@ class FeuerwehrApp {
 
   // ==================== EINFÜHRUNG (BEDIENUNGSANLEITUNG) ====================
 
+  // Seiten der Einführung (Bedienungsanleitung)
   getIntroPages() {
     return [
       {
@@ -846,12 +891,14 @@ class FeuerwehrApp {
     ];
   }
 
+  // Öffnet die Einführung auf der ersten Seite und merkt sie als gesehen
   openIntro() {
     this.storage.markIntroSeen();
     this.introPage = 0;
     this.renderIntro();
   }
 
+  // Zeichnet die aktuelle Seite der Einführung; auf der letzten Seite mit Installieren-Button
   renderIntro() {
     const modalRoot = document.getElementById('modal-root');
     if (!modalRoot) return;
@@ -904,6 +951,7 @@ class FeuerwehrApp {
     `;
   }
 
+  // Blättert in der Einführung zu einer Seite
   goToIntroPage(index) {
     const count = this.getIntroPages().length;
     if (index < 0 || index >= count) return;
@@ -911,11 +959,13 @@ class FeuerwehrApp {
     this.renderIntro();
   }
 
+  // Merkt sich den Startpunkt einer Wischbewegung in der Einführung
   introTouchStart(event) {
     const touch = event.changedTouches && event.changedTouches[0];
     this.introTouchStartPos = touch ? { x: touch.clientX, y: touch.clientY } : null;
   }
 
+  // Blättert nach einer Wischbewegung vor oder zurück
   introTouchEnd(event) {
     const start = this.introTouchStartPos;
     const touch = event.changedTouches && event.changedTouches[0];
@@ -928,6 +978,7 @@ class FeuerwehrApp {
     this.goToIntroPage(this.introPage + (dx < 0 ? 1 : -1));
   }
 
+  // Schließt die Einführung, auf Wunsch mit Wechsel zu den Installationsinfos
   closeIntro(openInstallTab) {
     this.closeModal();
     if (openInstallTab) {
@@ -935,6 +986,7 @@ class FeuerwehrApp {
     }
   }
 
+  // Startet die Installation aus der Einführung und zeichnet sie danach neu
   async installFromIntro() {
     await this.triggerNativeInstall();
     if (document.querySelector('.intro-box')) {
@@ -944,6 +996,7 @@ class FeuerwehrApp {
 
   // ==================== PROFIL SICHERN & WIEDERHERSTELLEN ====================
 
+  // Hinweis mit Button "Sicherung einspielen" auf den Einrichtungs-Bildschirmen
   renderBackupImportHint() {
     return `
       <div style="background:var(--bg-subtle); border:1px solid var(--border-color); border-radius:12px; padding:14px; margin-bottom:18px; font-size:0.86rem; line-height:1.45; color:var(--text-main);">
@@ -958,6 +1011,7 @@ class FeuerwehrApp {
     `;
   }
 
+  // Sichert das aktive Profil als Datei: wenn möglich über Teilen, sonst als Download
   async saveProfileBackup() {
     const profile = this.storage.getActiveProfile();
     if (!profile) return;
@@ -974,6 +1028,7 @@ class FeuerwehrApp {
       if (err && err.name === 'AbortError') return;
     }
 
+    // Teilen nicht möglich: als Download speichern
     const blob = new Blob([result.json], { type: 'application/json;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -985,6 +1040,7 @@ class FeuerwehrApp {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
+  // Zeigt eine Meldung zur Profilsicherung
   showProfileBackupMessage(title, message) {
     const modalRoot = document.getElementById('modal-root');
     if (!modalRoot) return;
@@ -999,6 +1055,7 @@ class FeuerwehrApp {
     `;
   }
 
+  // Liest eine gewählte Sicherungsdatei ein und zeigt bei Erfolg die Vorschau
   handleProfileBackupFile(file, context) {
     if (!file) return;
     if (file.size > window.PROFILE_BACKUP_MAX_BYTES) {
@@ -1019,6 +1076,7 @@ class FeuerwehrApp {
     reader.readAsText(file);
   }
 
+  // Vorschau der Sicherung (Name, Lernstand, Fragebögen) vor dem Einspielen
   showProfileBackupPreview() {
     const modalRoot = document.getElementById('modal-root');
     const pending = this.pendingProfileBackup;
@@ -1047,11 +1105,13 @@ class FeuerwehrApp {
     `;
   }
 
+  // Bricht das Einspielen einer Sicherung ab
   cancelProfileBackupRestore() {
     this.pendingProfileBackup = null;
     this.closeModal();
   }
 
+  // Spielt die Sicherung als zusätzliches Profil ein; in der Einrichtung danach weiter wie beim neuen Profil
   confirmProfileBackupRestore() {
     const pending = this.pendingProfileBackup;
     this.pendingProfileBackup = null;
@@ -1075,8 +1135,9 @@ class FeuerwehrApp {
     }
   }
 
-  // ==================== START PRACTICE OR EXAM ====================
+  // ==================== ÜBUNG ODER PRÜFUNG STARTEN ====================
 
+  // Startet eine Übung: alle Fragen, ein Bereich oder vorgegebene Fragen (gezielt üben)
   startPractice(customQuestions = null, customLabel = null) {
     const profile = this.ensureActiveProfile();
     if (!profile) return;
@@ -1087,6 +1148,7 @@ class FeuerwehrApp {
       return;
     }
 
+    // Fragen auswählen
     let pool = [];
     let modeLabel = customLabel || 'Alle Fragen';
 
@@ -1109,6 +1171,7 @@ class FeuerwehrApp {
       modeLabel = `Alle Fragen (1–${catalog.questions.length})`;
     }
 
+    // Fragen und Antworten mischen und Sitzung anlegen
     this.storage.markCatalogOpened(catalog.id);
     pool = this.shuffleArray(pool);
 
@@ -1151,6 +1214,7 @@ class FeuerwehrApp {
 
   // ==================== GEZIELT ÜBEN: 4 LISTEN ====================
 
+  // Die vier Listen für "Gezielt üben" mit ihren Fragennummern
   getTargetedListDefs(stats) {
     return [
       { key: 'wrong', label: '✗ Fehlerfragen', hint: 'Falsch beantwortet, noch nicht 2-mal in Folge richtig', numbers: stats.wrongQuestionNumbers },
@@ -1160,6 +1224,7 @@ class FeuerwehrApp {
     ];
   }
 
+  // Liefert die Fragen aller angehakten Listen (ohne doppelte)
   getTargetedSelection(catalog, profile) {
     const stats = this.storage.getCatalogStatsForProfile(catalog.id, profile);
     const defs = this.getTargetedListDefs(stats);
@@ -1170,6 +1235,7 @@ class FeuerwehrApp {
     return { defs, questions: catalog.questions.filter(q => nums.has(q.number)) };
   }
 
+  // Öffnet das Fenster "Gezielt üben" mit den vier Listen zum Anhaken
   openTargetedPracticeModal({ resetSelection = false } = {}) {
     // Beim Öffnen ist keine Liste vorausgewählt; Häkchen gelten nur, solange das Fenster offen ist.
     if (resetSelection) {
@@ -1215,12 +1281,14 @@ class FeuerwehrApp {
     `;
   }
 
+  // Hakt eine Liste an oder ab und zeichnet das Fenster neu
   toggleTargetedList(key, checked) {
     if (!(key in this.targetedLists)) return;
     this.targetedLists[key] = Boolean(checked);
     this.openTargetedPracticeModal();
   }
 
+  // Startet die Übung mit den Fragen der angehakten Listen
   startTargetedPractice() {
     const profile = this.ensureActiveProfile();
     const catalog = this.getSelectedCatalog();
@@ -1232,6 +1300,7 @@ class FeuerwehrApp {
     this.startPractice(questions, `Gezielt: ${label}`);
   }
 
+  // Stern-Button für die Merkliste
   renderBookmarkButton(catalogId, questionNumber) {
     const on = this.storage.isQuestionBookmarked(catalogId, questionNumber);
     return `
@@ -1244,11 +1313,13 @@ class FeuerwehrApp {
     `;
   }
 
+  // Setzt eine Frage auf die Merkliste oder nimmt sie herunter
   toggleBookmark(catalogId, questionNumber) {
     this.storage.toggleQuestionBookmark(catalogId, Number(questionNumber));
     this.render();
   }
 
+  // Startet eine Prüfung mit zufälligen Fragen nach den Prüfungsbedingungen des Fragebogens
   startExam() {
     const profile = this.ensureActiveProfile();
     if (!profile) return;
@@ -1287,6 +1358,7 @@ class FeuerwehrApp {
       };
     });
 
+    // Sitzung anlegen; mit Zeitlimit läuft der Timer über den Endzeitpunkt
     this.stopTimer();
     const timeLimitSeconds = timeLimitMinutes > 0 ? timeLimitMinutes * 60 : 0;
     const now = Date.now();
@@ -1316,6 +1388,7 @@ class FeuerwehrApp {
     this.render();
   }
 
+  // Aktualisiert die Restzeit aus dem Endzeitpunkt (stimmt auch nach Pausen im Hintergrund) und wertet bei 0 aus
   syncExamTimer() {
     if (!this.session || this.session.mode !== 'exam' || this.session.finished) {
       this.stopTimer();
@@ -1335,6 +1408,7 @@ class FeuerwehrApp {
     }
   }
 
+  // Hält den Prüfungs-Timer an
   stopTimer() {
     if (this.timerInterval) {
       clearInterval(this.timerInterval);
@@ -1342,8 +1416,10 @@ class FeuerwehrApp {
     }
   }
 
-  // ==================== PRACTICE & EXAM INTERACTION ====================
+  // ==================== BEDIENUNG IN ÜBUNG UND PRÜFUNG ====================
 
+  // Antwort antippen. Übung: sofort auswerten, Frage ist fertig, wenn alle richtigen Antworten getippt sind.
+  // Prüfung: Antwort nur an- oder abwählen, ausgewertet wird erst bei der Abgabe.
   handleAnswerClick(answerIndex) {
     if (!this.session || this.session.finished) return;
     const currentItem = this.session.items[this.session.currentIndex];
@@ -1382,6 +1458,7 @@ class FeuerwehrApp {
     }
   }
 
+  // Weiter zur nächsten Frage; nach der letzten Frage folgt die Auswertung
   nextQuestion() {
     if (!this.session) return;
     const item = this.session.items[this.session.currentIndex];
@@ -1411,6 +1488,7 @@ class FeuerwehrApp {
     }
   }
 
+  // Zurück zur vorherigen Frage
   prevQuestion() {
     if (!this.session) return;
     if (this.session.currentIndex > 0) {
@@ -1420,6 +1498,7 @@ class FeuerwehrApp {
     }
   }
 
+  // Springt in der Prüfung direkt zu einer Frage
   jumpToQuestion(index) {
     if (!this.session || this.session.mode !== 'exam') return;
     if (index >= 0 && index < this.session.items.length) {
@@ -1428,6 +1507,7 @@ class FeuerwehrApp {
     }
   }
 
+  // Beendet die Übung: richtig ist eine Frage nur ohne Fehlversuch; Ergebnis im Verlauf speichern
   finishPractice() {
     if (!this.session) return;
     this.session.finished = true;
@@ -1479,6 +1559,8 @@ class FeuerwehrApp {
     this.render();
   }
 
+  // Gibt die Prüfung ab (nach Rückfrage, bei Zeitablauf ohne) und wertet aus.
+  // Richtig ist eine Frage nur, wenn genau die richtigen Antworten gewählt sind.
   finishExam(forceSubmit = false) {
     if (!this.session || this.session.mode !== 'exam') return;
 
@@ -1548,6 +1630,7 @@ class FeuerwehrApp {
     this.render();
   }
 
+  // Übt die falschen Fragen der gerade angezeigten Auswertung noch einmal
   retryWrongQuestionsFromResult() {
     if (!this.lastResult) return;
     const catalog = this.storage.getCatalogById(this.lastResult.catalogId);
@@ -1563,6 +1646,7 @@ class FeuerwehrApp {
     this.startPractice(wrongQuestions, `Wiederholung (${wrongQuestions.length} falsche Fragen)`);
   }
 
+  // Übt alle Fragen der Fehlerliste eines Fragebogens
   startWrongQuestionsPractice(catalogId = this.selectedCatalogId) {
     const profile = this.ensureActiveProfile();
     if (!profile) return;
@@ -1580,6 +1664,7 @@ class FeuerwehrApp {
     this.startPractice(wrongQuestions, `Problemfragen (${wrongQuestions.length} Fehler)`);
   }
 
+  // Fragt nach, ob der Lernstand eines Fragebogens zurückgesetzt werden soll (mit oder ohne Merkliste)
   confirmResetCatalogProgress(catalogId) {
     const profile = this.storage.getActiveProfile();
     const modalRoot = document.getElementById('modal-root');
@@ -1610,12 +1695,14 @@ class FeuerwehrApp {
     `;
   }
 
+  // Setzt den Lernstand eines Fragebogens zurück
   resetCatalogProgress(catalogId, clearBookmarks) {
     this.storage.resetProfileCatalogProgress(catalogId, { keepBookmarks: !clearBookmarks });
     this.closeModal();
     this.render();
   }
 
+  // Löscht ein Profil nach Rückfrage (das letzte Profil bleibt)
   confirmDeleteProfile(profileId) {
     const prof = this.storage.getProfiles().find(p => p.id === profileId);
     if (!prof || this.storage.getProfiles().length <= 1) return;
@@ -1624,6 +1711,7 @@ class FeuerwehrApp {
     this.render();
   }
 
+  // Löscht einen Fragebogen nach Rückfrage (Entwickler-Bereich)
   confirmDeleteCatalog(catalogId) {
     const cat = this.storage.getCatalogs().find(c => c.id === catalogId);
     if (!cat) return;
@@ -1633,6 +1721,7 @@ class FeuerwehrApp {
     this.render();
   }
 
+  // Löscht ein Dokument nach Rückfrage, samt Offline-Fassung
   confirmDeleteDocument(docId) {
     const doc = this.storage.getDocumentById(docId);
     if (!doc) return;
@@ -1644,8 +1733,9 @@ class FeuerwehrApp {
     this.render();
   }
 
-  // ==================== PROFILE MODAL (OHNE DIENSTGRAD) ====================
+  // ==================== FENSTER NEUES PROFIL (OHNE DIENSTGRAD) ====================
 
+  // Öffnet das Fenster "+ Neues Profil" mit zufällig vorgewählter Farbe
   openCreateProfileModal() {
     const modalRoot = document.getElementById('modal-root');
     if (!modalRoot) return;
@@ -1653,6 +1743,7 @@ class FeuerwehrApp {
     const AVATAR_COLORS = window.PROFILE_PICKER_COLORS;
     let selectedColor = AVATAR_COLORS[Math.floor(Math.random() * AVATAR_COLORS.length)];
 
+    // Zeichnet das Fenster; die gewählte Farbe liegt in window._pickedProfileColor für confirmCreateProfile
     const renderModal = () => {
       modalRoot.innerHTML = `
         <div class="modal-backdrop" onclick="if(event.target===this) app.closeModal()">
@@ -1691,6 +1782,7 @@ class FeuerwehrApp {
     renderModal();
   }
 
+  // Legt das Profil aus dem Fenster an
   confirmCreateProfile() {
     const nameInput = document.getElementById('new-profile-name');
     const name = nameInput?.value.trim();
@@ -1705,13 +1797,15 @@ class FeuerwehrApp {
     this.render();
   }
 
+  // Schließt das offene Fenster
   closeModal() {
     const modalRoot = document.getElementById('modal-root');
     if (modalRoot) modalRoot.innerHTML = '';
   }
 
-  // ==================== MAIN RENDER ROUTER ====================
+  // ==================== GRUNDGERÜST UND VERTEILUNG AUF DIE ANSICHTEN ====================
 
+  // Umschalter für das Farbschema (Auto, Hell, Dunkel)
   renderThemeSelectorBar() {
     const mode = this.storage.getTheme();
     return `
@@ -1732,17 +1826,20 @@ class FeuerwehrApp {
     `;
   }
 
+  // Zeichnet die ganze App neu. Reihenfolge: Sperrbildschirm, Einrichtung eigene Feuerwehr,
+  // erstes Profil, sonst Kopfzeile, aktuelle Ansicht und Navigation
   render() {
     this.applyTheme();
     const root = document.getElementById('app-root');
     if (!root) return;
 
-    // ZUGANGSKONTROLLE: Wenn das Gerät noch nicht autorisiert ist, Lock Screen anzeigen
+    // Zugangskontrolle: Gerät noch nicht freigeschaltet, dann Sperrbildschirm
     if (!this.storage.isDeviceAuthorized()) {
       root.innerHTML = this.renderLockScreen();
       return;
     }
 
+    // Admin und Entwickler überspringen die Einrichtung der eigenen Feuerwehr
     const authInfo = this.storage.getAuthInfo();
     const isPrivilegedSession = this.devUnlocked || this.adminUnlocked ||
       (authInfo && (authInfo.role === 'dev' || authInfo.role === 'admin'));
@@ -1757,6 +1854,7 @@ class FeuerwehrApp {
       return;
     }
 
+    // Grundgerüst mit Kopfzeile, Ansicht und Navigation
     const activeProfile = this.storage.getActiveProfile();
     const appConfig = this.storage.getAppConfig();
     const themeMode = this.storage.getTheme();
@@ -1805,6 +1903,7 @@ class FeuerwehrApp {
     this.showCatalogUpdatePopupIfNeeded();
   }
 
+  // Navigation unten; Admin und Entwickler nur, wenn freigeschaltet
   renderBottomNav() {
     const tabs = [
       { id: 'home', icon: '🎯', label: 'Üben & Prüfung' },
@@ -1836,6 +1935,7 @@ class FeuerwehrApp {
     `;
   }
 
+  // Wählt die Ansicht: laufende Sitzung, Auswertung oder der gewählte Bereich
   renderMainView() {
     if (this.session) {
       return this.renderQuizSessionView();
@@ -1863,6 +1963,7 @@ class FeuerwehrApp {
     }
   }
 
+  // Bestätigt das Popup zu neuen und aktualisierten Fragebögen ("Verstanden")
   dismissCatalogUpdateNotice() {
     this.storage.getNewCatalogIds(); // „Neu“ vor dem Bestätigen sicher vermerken
     this.storage.acknowledgeCatalogUpdates();
@@ -1885,6 +1986,7 @@ class FeuerwehrApp {
         ? (added.length === 1 ? '🆕 Neuer Fragebogen' : '🆕 Neue Fragebögen')
         : (changed.length === 1 ? '🔄 Fragebogen aktualisiert' : '🔄 Fragebögen aktualisiert'));
 
+    // Abschnitt des Popups mit Name, Anzahl Fragen und ggf. Stand
     const renderSection = (heading, list, metaFn) => list.length === 0 ? '' : `
       <div style="font-weight:800; font-size:0.9rem; margin:12px 0 4px 0;">${heading}</div>
       <ul style="margin:0; padding-left:18px; font-size:0.86rem; color:var(--text-muted); line-height:1.5;">
@@ -1919,8 +2021,9 @@ class FeuerwehrApp {
     `;
   }
 
-  // ==================== VIEW 1: HOME (ÜBEN & PRÜFUNG) ====================
+  // ==================== ANSICHT 1: START (ÜBEN & PRÜFUNG) ====================
 
+  // Startseite: Fragebogen wählen (mit Freischaltung per Code), Übungsart und Bereich, Prüfung starten
   renderHomeView() {
     const catalogs = this.getVisibleCatalogs();
     const newCatalogIds = this.storage.getNewCatalogIds();
@@ -1934,6 +2037,7 @@ class FeuerwehrApp {
       ? this.storage.getCatalogs().find(c => c.id === this.pendingCatalogUnlock.catalogId)
       : null;
 
+    // Kennzahlen für Fragenbereich und Fortschrittsbalken
     const maxQ = activeCatalog?.questions.length || 1;
     const minNum = activeCatalog && activeCatalog.questions.length
       ? Math.min(...activeCatalog.questions.map(q => q.number))
@@ -1949,6 +2053,7 @@ class FeuerwehrApp {
       ? Math.round((stats.wrongCount / stats.totalQuestions) * 100)
       : 0;
 
+    // Kopf mit Feuerwehr-Name und Wappen
     const appConfig = this.storage.getAppConfig();
     const isCustomBrand = this.storage.isCustomBrandingMode();
     const hasLogo = Boolean(appConfig.logo);
@@ -2223,8 +2328,10 @@ class FeuerwehrApp {
     `;
   }
 
-  // ==================== VIEW 2: QUIZ SESSION (PRACTICE & EXAM) ====================
+  // ==================== ANSICHT 2: LAUFENDE ÜBUNG ODER PRÜFUNG ====================
 
+  // Aktuelle Frage mit Antworten. Übung: sofortige Rückmeldung je Antwort.
+  // Prüfung: Fragenübersicht zum Springen, Timer und Abgabe.
   renderQuizSessionView() {
     const s = this.session;
     const item = s.items[s.currentIndex];
@@ -2396,8 +2503,9 @@ class FeuerwehrApp {
     `;
   }
 
-  // ==================== VIEW 3: EVALUATION / RESULT SCREEN ====================
+  // ==================== ANSICHT 3: AUSWERTUNG ====================
 
+  // Auswertung einer Übung oder Prüfung mit Filter (alle, falsche, richtige) und Antwortvergleich
   renderEvaluationView(res) {
     const letters = ['A', 'B', 'C', 'D', 'E', 'F'];
     const evalCatalog = this.storage.getCatalogById(res.catalogId);
@@ -2536,8 +2644,9 @@ class FeuerwehrApp {
     `;
   }
 
-  // ==================== VIEW 4: STATISTIK & FORTSCHRITT ====================
+  // ==================== ANSICHT 4: STATISTIK & FORTSCHRITT ====================
 
+  // Statistik des gewählten Fragebogens: Lernstand, Prüfungen und Verlauf
   renderStatsView() {
     const profile = this.storage.getActiveProfile();
     const catalogs = this.getVisibleCatalogs();
@@ -2662,6 +2771,7 @@ class FeuerwehrApp {
     `;
   }
 
+  // Öffnet eine frühere Übung oder Prüfung aus dem Verlauf in der Auswertung
   viewHistorySession(sessionId) {
     const profile = this.storage.getActiveProfile();
     if (!profile || !Array.isArray(profile.history)) return;
@@ -2674,8 +2784,9 @@ class FeuerwehrApp {
     }
   }
 
-  // ==================== VIEW 5: PROFILE VERWALTEN (OHNE DIENSTGRAD) ====================
+  // ==================== ANSICHT 5: PROFILE VERWALTEN (OHNE DIENSTGRAD) ====================
 
+  // Profile verwalten: wechseln, anlegen, löschen, sichern und Sicherung einspielen; eigenes Branding ändern
   renderProfilesView() {
     const profiles = this.storage.getProfiles();
     const active = this.storage.getActiveProfile();
@@ -2804,8 +2915,9 @@ class FeuerwehrApp {
     `;
   }
 
-  // ==================== VIEW 6: ADMIN-BEREICH (NUR EINLADUNGSLINKS & ADMIN-PIN) ====================
+  // ==================== ANSICHT 6: ADMIN-BEREICH (NUR EINLADUNGSLINKS & ADMIN-PIN) ====================
 
+  // Admin-Bereich: Einladungslinks, Freischaltlinks für gesperrte Fragebögen, Admin-PIN, Sperren
   renderAdminView() {
     if (!this.adminUnlocked && !this.devUnlocked) {
       return this.renderHomeView();
@@ -2896,8 +3008,9 @@ class FeuerwehrApp {
     `;
   }
 
-  // ==================== VIEW 7: ENTWICKLER-BEREICH (ROOT / CODE / EXPORT) ====================
+  // ==================== ANSICHT 7: ENTWICKLER-BEREICH (ROOT / CODE / EXPORT) ====================
 
+  // Entwickler-Bereich: Export-Toolbar, Branding, Fragebogen-Editor mit Import, Dokumente, Entwickler-PIN
   renderDeveloperView() {
     if (!this.devUnlocked) {
       return this.renderHomeView();
@@ -2909,6 +3022,7 @@ class FeuerwehrApp {
       this.devEditingCatalogId = editCat.id;
     }
 
+    // Gestaltung der Export-Buttons: .js dunkel (empfohlen), .json hell (Sicherung)
     const btnStyleJs = 'background:#1E293B; color:#FFFFFF; border:1px solid #334155; font-weight:700; font-size:0.8rem; padding:6px 10px; border-radius:6px; cursor:pointer; box-shadow:0 1px 3px rgba(0,0,0,0.15);';
     const btnStyleJson = 'background:#FFFFFF; color:#0F172A; border:1px solid #CBD5E1; font-weight:700; font-size:0.8rem; padding:6px 10px; border-radius:6px; cursor:pointer; box-shadow:0 1px 3px rgba(0,0,0,0.08);';
 
@@ -3191,8 +3305,9 @@ class FeuerwehrApp {
     `;
   }
 
-  // ==================== INVITE ACTIONS (ADMIN) ====================
+  // ==================== EINLADUNGSLINKS (ADMIN) ====================
 
+  // Zeile für einen Einladungslink (Standard oder neutral) mit Kopieren, Erstellen und Entfernen
   renderInviteRow(brandingMode) {
     const mode = brandingMode === 'custom' ? 'custom' : 'standard';
     const inv = this.storage.getInviteByMode(mode);
@@ -3242,12 +3357,14 @@ class FeuerwehrApp {
     `;
   }
 
+  // Erstellt den Einladungslink dieser Art und kopiert Link und PIN
   createInviteLink(brandingMode) {
     const invite = this.storage.createInvite(brandingMode);
     this.render();
     this.copyInviteWithPin(invite.token, invite.pin, invite.brandingMode);
   }
 
+  // Kopiert den vorhandenen Einladungslink, wahlweise mit PIN
   copyInvite(brandingMode, includePin = true) {
     const inv = this.storage.getInviteByMode(brandingMode);
     if (!inv) return;
@@ -3259,6 +3376,7 @@ class FeuerwehrApp {
     }
   }
 
+  // Liefert die Adresse der App für Links (lokal immer die GitHub-Pages-Adresse)
   getBaseAppUrl() {
     // Wenn lokal von der Festplatte getestet wird (file:/// oder localhost),
     // erzeugen wir direkt die echte GitHub-Pages-URL für die Kameraden:
@@ -3268,12 +3386,14 @@ class FeuerwehrApp {
     return window.location.href.split('?')[0].split('#')[0];
   }
 
+  // Baut den Einladungslink aus Token und Art
   buildInviteUrl(token, brandingMode = 'standard') {
     const baseUrl = this.getBaseAppUrl();
     const brandSuffix = brandingMode === 'custom' ? '&brand=custom' : '';
     return `${baseUrl}?token=${encodeURIComponent(token)}${brandSuffix}`;
   }
 
+  // Kopiert Link und PIN als fertigen Text; ohne Zwischenablage zum Abschreiben anzeigen
   copyInviteWithPin(token, pin, brandingMode = 'standard') {
     const url = this.buildInviteUrl(token, brandingMode);
     const modeNote = brandingMode === 'custom'
@@ -3292,6 +3412,7 @@ class FeuerwehrApp {
     }
   }
 
+  // Kopiert nur den Link (PIN wird getrennt weitergegeben)
   copyInviteOnlyLink(token, brandingMode = 'standard') {
     const url = this.buildInviteUrl(token, brandingMode);
 
@@ -3306,6 +3427,7 @@ class FeuerwehrApp {
     }
   }
 
+  // Entfernt den Einladungslink nach Rückfrage aus der Liste; verschickte Links bleiben gültig
   deleteInvite(brandingMode) {
     if (!confirm('Link aus der Liste entfernen? Bereits verschickte Links bleiben gültig. Danach kannst du einen neuen Link mit neuer PIN erstellen.')) return;
     this.storage.deleteInvite(brandingMode);
@@ -3314,6 +3436,7 @@ class FeuerwehrApp {
 
   // ==================== LEHRGANGS-FREISCHALTLINKS & TEILNEHMER-UNLOCK ====================
 
+  // Teilnehmer: schaltet den Fragebogen aus dem Freischaltlink mit dem eingegebenen Code frei
   submitCatalogUnlockCode() {
     if (!this.pendingCatalogUnlock) return;
     const code = document.getElementById('catalog-unlock-code-input')?.value.trim();
@@ -3326,6 +3449,7 @@ class FeuerwehrApp {
       this.selectedCatalogId = res.catalog.id;
       this.pendingCatalogUnlock = null;
       try {
+        // Freischalt-Parameter aus der Adresszeile entfernen
         const u = new URL(window.location.href);
         u.searchParams.delete('unlock');
         u.searchParams.delete('ctoken');
@@ -3338,6 +3462,7 @@ class FeuerwehrApp {
     }
   }
 
+  // Teilnehmer: bricht die Freischaltung ab und entfernt die Parameter aus der Adresszeile
   cancelCatalogUnlock() {
     this.pendingCatalogUnlock = null;
     try {
@@ -3349,6 +3474,7 @@ class FeuerwehrApp {
     this.render();
   }
 
+  // Admin: Zeile für den Freischaltlink eines gesperrten Fragebogens
   renderCatalogInviteRow(catalog) {
     const inv = this.storage.getCatalogInviteFor(catalog.id);
     const catId = this.escapeHtml(catalog.id);
@@ -3395,6 +3521,7 @@ class FeuerwehrApp {
     `;
   }
 
+  // Erstellt den Freischaltlink eines Fragebogens und kopiert Link und Code
   createCatalogInviteLink(catalogId) {
     const invite = this.storage.createCatalogInvite(catalogId);
     if (!invite) {
@@ -3406,6 +3533,7 @@ class FeuerwehrApp {
     this.copyCatalogInviteWithCode(invite.catalogId, invite.token, invite.code, cat?.title || invite.catalogTitle);
   }
 
+  // Kopiert den vorhandenen Freischaltlink, wahlweise mit Code
   copyCatalogInvite(catalogId, includeCode = true) {
     const inv = this.storage.getCatalogInviteFor(catalogId);
     if (!inv) return;
@@ -3418,6 +3546,7 @@ class FeuerwehrApp {
     }
   }
 
+  // Kopiert Freischaltlink und Code als fertigen Text; ohne Zwischenablage zum Abschreiben anzeigen
   copyCatalogInviteWithCode(catalogId, token, code, catalogTitle = '') {
     const baseUrl = this.getBaseAppUrl();
     const url = `${baseUrl}?unlock=${encodeURIComponent(catalogId)}&ctoken=${encodeURIComponent(token)}`;
@@ -3435,6 +3564,7 @@ class FeuerwehrApp {
     }
   }
 
+  // Kopiert nur den Freischaltlink (Code wird getrennt weitergegeben)
   copyCatalogInviteOnlyLink(catalogId, token) {
     const baseUrl = this.getBaseAppUrl();
     const url = `${baseUrl}?unlock=${encodeURIComponent(catalogId)}&ctoken=${encodeURIComponent(token)}`;
@@ -3450,12 +3580,14 @@ class FeuerwehrApp {
     }
   }
 
+  // Entfernt den Freischaltlink nach Rückfrage aus der Liste; verschickte Links bleiben gültig
   deleteCatalogInvite(catalogId) {
     if (!confirm('Link aus der Liste entfernen? Bereits verschickte Links bleiben gültig. Danach kannst du einen neuen Link mit neuem Code erstellen.')) return;
     this.storage.deleteCatalogInvite(catalogId);
     this.render();
   }
 
+  // "Sperren": blendet Admin- und Entwicklerbereich wieder aus
   lockAdminArea() {
     this.adminUnlocked = false;
     this.devUnlocked = false;
@@ -3467,6 +3599,7 @@ class FeuerwehrApp {
     }
   }
 
+  // Setzt die Admin-PIN nach Rückfrage auf den Standard zurück
   resetAdminPinPrompt() {
     const confirmed = confirm(
       'Soll die Admin-PIN wirklich auf die Standard-PIN zurückgesetzt werden?\n\n' +
@@ -3478,6 +3611,7 @@ class FeuerwehrApp {
     this.render();
   }
 
+  // Setzt die Entwickler-PIN nach Rückfrage auf den Standard zurück
   resetDevPinPrompt() {
     const confirmed = confirm(
       'Soll die Entwickler-PIN wirklich auf die Standard-PIN zurückgesetzt werden?\n\n' +
@@ -3489,6 +3623,7 @@ class FeuerwehrApp {
     this.render();
   }
 
+  // Speichert eine neue Admin-PIN (mindestens 4 Zeichen)
   saveNewAdminPin() {
     const input = document.getElementById('admin-new-pin');
     const newPin = input?.value.trim();
@@ -3501,6 +3636,7 @@ class FeuerwehrApp {
     this.render();
   }
 
+  // Speichert eine neue Entwickler-PIN (mindestens 4 Zeichen)
   saveNewDevPin() {
     const input = document.getElementById('dev-new-pin');
     const newPin = input?.value.trim();
@@ -3513,6 +3649,7 @@ class FeuerwehrApp {
     this.render();
   }
 
+  // Entwickler: setzt das Standard-Logo der App
   handleLogoUpload(file) {
     if (!file) return;
     this.compressLogoImageFile(file, (dataUrl) => {
@@ -3526,6 +3663,7 @@ class FeuerwehrApp {
     });
   }
 
+  // Entwickler: speichert den Standard-Feuerwehr-Namen
   saveFeuerwehrName() {
     const input = document.getElementById('admin-fw-name') || document.getElementById('dev-fw-name');
     const name = input?.value.trim() || 'Freiwillige Feuerwehr';
@@ -3538,6 +3676,7 @@ class FeuerwehrApp {
     this.render();
   }
 
+  // Eigenes Branding: setzt das Wappen der eigenen Feuerwehr
   handleUserBrandingLogoUpload(file) {
     if (!file || !this.storage.isCustomBrandingMode()) return;
     this.compressLogoImageFile(file, (dataUrl) => {
@@ -3550,6 +3689,7 @@ class FeuerwehrApp {
     });
   }
 
+  // Eigenes Branding: entfernt das Wappen nach Rückfrage
   removeUserBrandingLogo() {
     if (!this.storage.isCustomBrandingMode()) return;
     if (!confirm('Eigenes Feuerwehr-Wappen wieder entfernen?')) return;
@@ -3557,6 +3697,7 @@ class FeuerwehrApp {
     this.render();
   }
 
+  // Eigenes Branding: speichert den Namen der eigenen Feuerwehr
   saveUserBrandingName() {
     if (!this.storage.isCustomBrandingMode()) return;
     const input = document.getElementById('user-branding-fw-name');
@@ -3575,6 +3716,7 @@ class FeuerwehrApp {
     this.render();
   }
 
+  // Entwickler: speichert Titel, Sichtbarkeit und Prüfungsbedingungen des bearbeiteten Fragebogens
   saveCatalogConfig() {
     const cat = this.storage.getCatalogById(this.devEditingCatalogId);
     if (!cat) return;
@@ -3602,6 +3744,7 @@ class FeuerwehrApp {
     this.render();
   }
 
+  // Entwickler: öffnet das Fenster für einen neuen Fragebogen
   openNewCatalogModal() {
     const modalRoot = document.getElementById('modal-root');
     if (!modalRoot) return;
@@ -3644,6 +3787,7 @@ class FeuerwehrApp {
     `;
   }
 
+  // Entwickler: legt den neuen Fragebogen an (ohne Fragen, Zeitlimit 45 Minuten)
   confirmCreateCatalog() {
     const title = document.getElementById('new-cat-title')?.value.trim();
     if (!title) {
@@ -3678,6 +3822,8 @@ class FeuerwehrApp {
     this.render();
   }
 
+  // Entwickler: öffnet den Fragen-Editor für eine vorhandene oder neue Frage.
+  // Bearbeitet wird eine Kopie in window._editingQuestionData; gespeichert wird erst mit saveQuestionFromModal.
   openQuestionModal(questionIdx) {
     const cat = this.storage.getCatalogById(this.devEditingCatalogId);
     if (!cat) return;
@@ -3708,6 +3854,7 @@ class FeuerwehrApp {
     this.renderQuestionModalContent();
   }
 
+  // Zeichnet den Fragen-Editor (Fragetext, bis zu 6 Antworten, Erklärung, Bild)
   renderQuestionModalContent() {
     const modalRoot = document.getElementById('modal-root');
     if (!modalRoot || !window._editingQuestionData) return;
@@ -3800,6 +3947,7 @@ class FeuerwehrApp {
     `;
   }
 
+  // Prüft die Frage aus dem Editor (Text, mindestens 2 Antworten, eine richtig) und speichert sie sortiert
   saveQuestionFromModal() {
     const cat = this.storage.getCatalogById(this.devEditingCatalogId);
     const qData = window._editingQuestionData;
@@ -3842,6 +3990,7 @@ class FeuerwehrApp {
     this.render();
   }
 
+  // Zeigt ein Bild groß (Lightbox)
   openImageLightbox(src, title = 'Fragenbild') {
     if (!src) return;
     const modalRoot = document.getElementById('modal-root');
@@ -3863,6 +4012,7 @@ class FeuerwehrApp {
     `;
   }
 
+  // Entwickler: verkleinert ein Fragenbild auf höchstens 1000 px und übernimmt die kleinere Fassung
   handleQuestionImageFile(file) {
     if (!file || !window._editingQuestionData) return;
     const reader = new FileReader();
@@ -3906,6 +4056,7 @@ class FeuerwehrApp {
     reader.readAsDataURL(file);
   }
 
+  // Entwickler: löscht eine Frage nach Rückfrage
   deleteQuestionFromCatalog(idx) {
     const cat = this.storage.getCatalogById(this.devEditingCatalogId);
     if (!cat || !cat.questions[idx]) return;
@@ -3915,6 +4066,7 @@ class FeuerwehrApp {
     this.render();
   }
 
+  // Entwickler: Fragenliste des bearbeiteten Fragebogens, gefiltert nach Suche (Nummer oder Text)
   renderDevQuestionListHtml(editCat) {
     if (!editCat || !Array.isArray(editCat.questions)) {
       return `
@@ -3964,6 +4116,7 @@ class FeuerwehrApp {
     }).join('');
   }
 
+  // Entwickler: aktualisiert nur die Fragenliste bei der Suche (Eingabefeld behält den Fokus)
   updateDevSearch(query) {
     this.devSearchQuery = String(query ?? '');
     const listEl = document.getElementById('dev-question-list');
@@ -3973,6 +4126,8 @@ class FeuerwehrApp {
     listEl.innerHTML = this.renderDevQuestionListHtml(editCat);
   }
 
+  // Entwickler: Datei-Import. JSON ergänzt ganze Fragebögen; CSV und Excel ersetzen die Fragen
+  // des gewählten Fragebogens oder hängen sie an.
   async handleDeveloperFileUpload() {
     const fileInput = document.getElementById('dev-file-import');
     const file = fileInput?.files?.[0];
@@ -4023,6 +4178,7 @@ class FeuerwehrApp {
     }
   }
 
+  // Entwickler: lädt alle Fragebögen als fragebögen.json herunter
   downloadCatalogsJson() {
     const jsonStr = this.storage.exportCatalogsAsJson();
     const blob = new Blob([jsonStr], { type: 'application/json;charset=utf-8' });
@@ -4036,6 +4192,7 @@ class FeuerwehrApp {
     URL.revokeObjectURL(url);
   }
 
+  // Entwickler: lädt eine CSV-Vorlage mit Beispielfragen herunter
   downloadCsvTemplate() {
     const sample = [
       'Nummer;Frage;AntwortA;AntwortB;AntwortC;AntwortD;Richtig;Erklärung;Bild',
@@ -4053,8 +4210,9 @@ class FeuerwehrApp {
     URL.revokeObjectURL(url);
   }
 
-  // ==================== VIEW: DOKUMENTE & LERNMATERIAL (PDF) ====================
+  // ==================== ANSICHT: DOKUMENTE & LERNMATERIAL (PDF) ====================
 
+  // Prüft, ob PDFs offline gespeichert werden können (Cache des Browsers nur über https oder localhost)
   isOfflineCacheSupported() {
     return (
       typeof window !== 'undefined' &&
@@ -4063,15 +4221,18 @@ class FeuerwehrApp {
     );
   }
 
+  // Prüft, ob ein Dokument ein lokales PDF ist (kein data:, kein Web-Link)
   isLocalPdfDoc(doc) {
     const url = String(doc?.url || '').trim();
     return Boolean(url && !/^data:/i.test(url) && !/^https?:\/\//i.test(url) && /\.pdf($|\?)/i.test(url));
   }
 
+  // Macht aus einem relativen Dokumentpfad eine volle Adresse (Schlüssel im PDF-Cache)
   resolveDocAbsoluteUrl(docUrl) {
     return new URL(docUrl, window.location.href).href;
   }
 
+  // Liest, welche PDFs offline gespeichert sind, und zeichnet die Dokumente danach neu
   async refreshOfflineDocCacheStatus() {
     if (!this.isOfflineCacheSupported()) {
       this.offlineCacheLoaded = true;
@@ -4099,6 +4260,7 @@ class FeuerwehrApp {
     return String.fromCharCode(...head) === '%PDF-' ? buffer : null;
   }
 
+  // Baut den Cache-Eintrag für ein PDF; ETag und Last-Modified bleiben für spätere Update-Prüfungen erhalten
   buildPdfCacheResponse(buffer, sourceResponse) {
     const headers = new Headers({
       'Content-Type': 'application/pdf',
@@ -4111,6 +4273,7 @@ class FeuerwehrApp {
     return new Response(buffer, { status: 200, headers });
   }
 
+  // Vergleicht zwei Dateiinhalte Byte für Byte
   isSameBuffer(a, b) {
     if (a.byteLength !== b.byteLength) return false;
     const viewA = new Uint8Array(a);
@@ -4121,6 +4284,7 @@ class FeuerwehrApp {
     return true;
   }
 
+  // "Offline speichern": lädt ein PDF und legt es im PDF-Cache ab
   async saveDocOffline(docUrl) {
     if (!this.isOfflineCacheSupported() || !docUrl) return;
     const absUrl = this.resolveDocAbsoluteUrl(docUrl);
@@ -4158,6 +4322,7 @@ class FeuerwehrApp {
       if (etag) headers['If-None-Match'] = etag;
       else if (lastModified) headers['If-Modified-Since'] = lastModified;
 
+      // Ohne ETag und Last-Modified kann der Server nicht vergleichen: dann den Inhalt selbst vergleichen
       const response = await fetch(absUrl, { cache: 'no-store', headers });
       const buffer = await this.readValidPdfBuffer(response);
       if (!buffer) return;
@@ -4203,6 +4368,7 @@ class FeuerwehrApp {
     return false;
   }
 
+  // Öffnet ein offline gespeichertes PDF über eine temporäre Blob-Adresse in einem neuen Tab
   async openCachedDoc(absUrl) {
     try {
       const cache = await caches.open(this.offlinePdfCacheName);
@@ -4223,6 +4389,7 @@ class FeuerwehrApp {
     }
   }
 
+  // Hinweis, dass ein PDF ohne Netz nicht verfügbar ist, weil es nicht offline gespeichert wurde
   showDocNotOfflineModal() {
     const modalRoot = document.getElementById('modal-root');
     if (!modalRoot) return;
@@ -4242,6 +4409,7 @@ class FeuerwehrApp {
     `;
   }
 
+  // Entfernt die Offline-Fassung eines PDFs
   async removeDocOffline(docUrl) {
     if (!this.isOfflineCacheSupported() || !docUrl) return;
     const absUrl = this.resolveDocAbsoluteUrl(docUrl);
@@ -4255,6 +4423,7 @@ class FeuerwehrApp {
     this.render();
   }
 
+  // Lernmaterial: Liste der Dokumente mit Offline-Status; im Entwickler-Bereich mit Bearbeiten
   renderDocumentsView() {
     const docs = this.storage.getDocuments();
     const cacheSupported = this.isOfflineCacheSupported();
@@ -4351,6 +4520,8 @@ class FeuerwehrApp {
     `;
   }
 
+  // Entwickler: öffnet das Fenster zum Anlegen oder Bearbeiten eines Dokuments
+  // (Zwischenstand in window._newDocData, bearbeitete ID in window._editingDocId)
   openDocumentModal(docId = null) {
     const modalRoot = document.getElementById('modal-root');
     if (!modalRoot) return;
@@ -4440,6 +4611,7 @@ class FeuerwehrApp {
     `;
   }
 
+  // Entwickler: übernimmt eine hochgeladene PDF als data:-Adresse und zeigt Name und Größe im Linkfeld
   handleDocFileUpload(file) {
     if (!file) return;
     const titleInput = document.getElementById('doc-title-in');
@@ -4459,12 +4631,14 @@ class FeuerwehrApp {
     reader.readAsDataURL(file);
   }
 
+  // Entwickler: prüft Titel und Adresse und speichert das Dokument (neu oder bearbeitet)
   confirmSaveDocument() {
     const title = document.getElementById('doc-title-in')?.value.trim();
     const category = document.getElementById('doc-cat-in')?.value || 'Dokument';
     const description = document.getElementById('doc-desc-in')?.value.trim() || '';
     const manualUrlInput = document.getElementById('doc-url-in')?.value.trim() || '';
 
+    // Adresse bestimmen: hochgeladene Datei, sonst eingetippter Link, sonst bisherige Adresse
     let finalUrl = window._newDocData?.url || '';
     if (window._newDocData?.uploadedUrl) {
       finalUrl = window._newDocData.uploadedUrl;
@@ -4508,8 +4682,9 @@ class FeuerwehrApp {
     this.render();
   }
 
-  // ==================== VIEW 8: INSTALLATION (OHNE APP STORE) ====================
+  // ==================== ANSICHT 8: INSTALLATION (OHNE APP STORE) ====================
 
+  // App-Infos: Anleitung zur Installation auf Android und iPhone ohne App Store
   renderInstallView() {
     return `
       <div class="card">
@@ -4611,6 +4786,7 @@ class FeuerwehrApp {
     `;
   }
 
+  // Öffnet den zurückgehaltenen Installationsdialog des Browsers (Android / Chrome)
   async triggerNativeInstall() {
     if (!this.deferredInstallPrompt) return;
     this.deferredInstallPrompt.prompt();
@@ -4620,6 +4796,7 @@ class FeuerwehrApp {
   }
 }
 
+// Global bereitstellen (js/app-exports.js erweitert die Klasse) und nach dem Laden der Seite starten
 window.FeuerwehrApp = FeuerwehrApp;
 window.addEventListener('DOMContentLoaded', () => {
   window.app = new FeuerwehrApp();
