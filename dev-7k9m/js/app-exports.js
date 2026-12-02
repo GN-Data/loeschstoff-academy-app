@@ -1,12 +1,14 @@
 /**
- * Erweiterung: Separate Export- und Download-Funktionen für
- * 1) Fragebögen (data/defaultCatalogs.js bzw. data/frageboegen.json)
- * 2) Dokumente (data/defaultDocuments.js bzw. data/dokumente.json)
- * 3) Einstellungen / Branding (data/defaultConfig.js bzw. data/einstellungen.json)
- * Inklusive Info-Modal ("ℹ️ Hilfe zu .js vs .json").
+ * Erweiterung von FeuerwehrApp: Downloads der Export-Toolbar im Entwickler-Bereich
+ * 1) Frageboegen als data/defaultCatalogs.js (die .json-Fassung laedt js/app.js herunter)
+ * 2) Dokumente als data/defaultDocuments.js bzw. data/dokumente.json
+ * 3) Einstellungen / Branding als data/defaultConfig.js bzw. data/einstellungen.json
+ * Dazu das Info-Fenster hinter dem Button "Info", warum es .js- und .json-Exporte gibt.
  */
 
+// Nur erweitern, wenn js/app.js schon geladen ist (Reihenfolge in index.html)
 if (typeof FeuerwehrApp !== 'undefined') {
+  // Laedt die Dokumente als dokumente.json herunter.
   FeuerwehrApp.prototype.downloadDocumentsJson = function() {
     const jsonStr = this.storage.exportDocumentsAsJson();
     const blob = new Blob([jsonStr], { type: 'application/json;charset=utf-8' });
@@ -20,6 +22,7 @@ if (typeof FeuerwehrApp !== 'undefined') {
     URL.revokeObjectURL(url);
   };
 
+  // Laedt die Einstellungen als einstellungen.json herunter.
   FeuerwehrApp.prototype.downloadConfigJson = function() {
     const jsonStr = this.storage.exportAppConfigAsJson();
     const blob = new Blob([jsonStr], { type: 'application/json;charset=utf-8' });
@@ -33,6 +36,7 @@ if (typeof FeuerwehrApp !== 'undefined') {
     URL.revokeObjectURL(url);
   };
 
+  // Laedt die Dokumente als defaultDocuments.js herunter (fuer file:/// und GitHub Pages).
   FeuerwehrApp.prototype.downloadDefaultDocumentsJs = function() {
     const docs = this.storage.getDocuments();
     const jsContent = `/**\n * Standard-Dokumente & Dienstvorschriften für LÖSCHSTOFF ACADEMY\n */\n\nwindow.DEFAULT_DOCUMENTS = ${JSON.stringify(docs, null, 2)};\n`;
@@ -47,6 +51,7 @@ if (typeof FeuerwehrApp !== 'undefined') {
     URL.revokeObjectURL(url);
   };
 
+  // Laedt die Einstellungen als defaultConfig.js herunter (fuer file:/// und GitHub Pages).
   FeuerwehrApp.prototype.downloadDefaultConfigJs = function() {
     const cfg = this.storage.getDevAppConfig ? this.storage.getDevAppConfig() : this.storage.getAppConfig();
     const jsContent = `/**\n * Standard-App-Konfiguration für LÖSCHSTOFF ACADEMY\n */\n\nwindow.DEFAULT_APP_CONFIG = ${JSON.stringify(cfg, null, 2)};\n`;
@@ -61,6 +66,7 @@ if (typeof FeuerwehrApp !== 'undefined') {
     URL.revokeObjectURL(url);
   };
 
+  // Laedt die Frageboegen als defaultCatalogs.js herunter (fuer file:/// und GitHub Pages).
   FeuerwehrApp.prototype.downloadDefaultCatalogsJs = function() {
     const cats = this.storage.getCatalogs();
     const jsContent = `/**\n * Standard-Fragebögen für LÖSCHSTOFF ACADEMY\n */\n\nwindow.DEFAULT_CATALOGS = ${JSON.stringify(cats, null, 2)};\n`;
@@ -75,6 +81,7 @@ if (typeof FeuerwehrApp !== 'undefined') {
     URL.revokeObjectURL(url);
   };
 
+  // Oeffnet das Info-Fenster, warum es .js- und .json-Exporte gibt.
   FeuerwehrApp.prototype.openExportInfoModal = function() {
     const modalRoot = document.getElementById('modal-root');
     if (!modalRoot) return;

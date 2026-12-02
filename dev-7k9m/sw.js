@@ -1,6 +1,14 @@
+// Service Worker: haelt die App offline verfuegbar (Network-First, Cache als Rueckfall)
+// und liefert manuell offline gespeicherte PDFs aus.
+
+// Fuer die dev-Vorschau ersetzt .github/workflows/pages.yml die Cache-Namen durch eine Fassung mit "-dev",
+// damit sich Produktiv-App und Vorschau auf derselben Domain nicht gegenseitig die Caches loeschen.
 const CACHE_PREFIX = 'loeschstoff-academy-dev-v';
-const CACHE_NAME = 'loeschstoff-academy-dev-v50';
+// Nach jeder Aenderung an Skripten, Styles oder Daten hochzaehlen, damit installierte Apps die neue Version laden
+const CACHE_NAME = 'loeschstoff-academy-dev-v51';
+// Eigener Cache fuer PDFs ("Offline speichern" in js/app.js); passt nicht zum Praefix und bleibt bei Updates erhalten
 const PDF_CACHE_NAME = 'loeschstoff-academy-dev-pdfs-v1';
+// Dateien, die beim Installieren vorab gespeichert werden (neue Dateien hier ergaenzen)
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
@@ -22,10 +30,13 @@ const ASSETS_TO_CACHE = [
   './assets/apple-touch-icon.png'
 ];
 
+// Prueft, ob ein Cache veraltet ist: nur fruehere App-Caches mit eigenem Praefix, nie der aktuelle oder der PDF-Cache.
 function shouldDeleteCacheKey(key) {
   return typeof key === 'string' && key.startsWith(CACHE_PREFIX) && key !== CACHE_NAME;
 }
 
+// Installieren: App-Dateien vorab speichern. Eine fehlende Datei bricht die Installation bewusst nicht ab;
+// skipWaiting laesst die neue Version aktiv werden, ohne dass alle Tabs geschlossen werden muessen.
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) =>
@@ -37,6 +48,7 @@ self.addEventListener('install', (event) => {
   self.skipWaiting();
 });
 
+// Aktivieren: veraltete App-Caches loeschen und bereits offene Seiten uebernehmen.
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((keys) => {
@@ -50,6 +62,7 @@ self.addEventListener('activate', (event) => {
   self.clients.claim();
 });
 
+// Prueft, ob eine Anfrage ein PDF unter docs/ der eigenen Seite betrifft.
 function isLocalPdfRequest(requestUrl, baseOrigin) {
   try {
     const parsed = new URL(requestUrl);
@@ -61,6 +74,7 @@ function isLocalPdfRequest(requestUrl, baseOrigin) {
   }
 }
 
+// Wertet einen Range-Header wie "bytes=0-1023" aus. PDF-Betrachter laden grosse Dateien stueckweise.
 function parseByteRange(rangeHeader, totalLength) {
   if (!rangeHeader || typeof rangeHeader !== 'string' || !Number.isFinite(totalLength) || totalLength <= 0) {
     return { valid: false };
@@ -75,6 +89,7 @@ function parseByteRange(rangeHeader, totalLength) {
   let start;
   let end;
 
+  // Form "bytes=-500" bedeutet: die letzten 500 Bytes der Datei
   if (startStr === '') {
     const suffixLength = parseInt(endStr, 10);
     if (!Number.isFinite(suffixLength) || suffixLength <= 0) return { valid: false };
@@ -96,6 +111,8 @@ function parseByteRange(rangeHeader, totalLength) {
   };
 }
 
+// Liefert den angefragten Ausschnitt eines gespeicherten PDFs (206) oder 416 bei ungueltigem Bereich.
+// Noetig, weil der Cache nur ganze Dateien zurueckgibt.
 async function createRangeResponse(cachedResponse, rangeHeader) {
   const buffer = await cachedResponse.arrayBuffer();
   const total = buffer.byteLength;
@@ -151,6 +168,8 @@ async function handleLocalPdfFetch(request) {
   );
 }
 
+// Prueft, ob eine Antwort im App-Cache landen darf: nur erfolgreiche eigene Dateien,
+// keine API-Aufrufe und keine Adressen mit Token, Einladung oder Freischaltung.
 function shouldCacheNetworkResponse(requestUrl, baseOrigin, response) {
   if (!response || response.status !== 200) return false;
   try {
@@ -165,6 +184,8 @@ function shouldCacheNetworkResponse(requestUrl, baseOrigin, response) {
   }
 }
 
+// Sucht ohne Netz eine passende Antwort im App-Cache: erst genau, dann ohne Cache-Buster (?v=...),
+// bei Seitenaufrufen zuletzt index.html.
 async function matchCachedFallback(request) {
   const cache = await caches.open(CACHE_NAME);
   const exact = await cache.match(request);
@@ -180,6 +201,8 @@ async function matchCachedFallback(request) {
   return undefined;
 }
 
+// Alle Abrufe: PDFs gesondert, sonst Network-First. Erfolgreiche Antworten aktualisieren den Cache,
+// ohne Netz greift der Cache.
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
 
