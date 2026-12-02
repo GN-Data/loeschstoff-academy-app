@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>LÖSCHSTOFF ACADEMY – Wissen. Trainieren. Einsatzbereit.</title>
+  <meta name="description" content="LÖSCHSTOFF ACADEMY – Prüfungstrainer & Lern-App für Feuerwehr-Lehrgänge (Entwickelt von Nico Galicki)" />
+  <meta name="author" content="Nico Galicki" />
+
+  <!-- PWA & Mobile Meta Tags (Android & iOS Direkt-Installation ohne Store) -->
+  <meta name="theme-color" content="#12161A" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Löschstoff Academy" />
+
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/jpeg" href="assets/app-logo.jpg" />
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png" />
+
+  <link rel="stylesheet" href="css/styles.css?v=12" />
+  <meta name="robots" content="noindex, nofollow">
+</head>
+<body>
+  <div id="app-root"></div>
+  <div id="modal-root"></div>
+
+  <!-- Standard-Dateien (Konfiguration, Dokumente, Fragebögen) -->
+  <script src="data/defaultConfig.js?v=8"></script>
+  <script src="data/defaultDocuments.js?v=9"></script>
+  <script src="data/defaultCatalogs.js?v=10"></script>
+
+  <!-- App-Logik & Module -->
+  <script src="js/storage.js?v=25"></script>
+  <script src="js/storage-exports.js?v=9"></script>
+  <script src="js/app.js?v=46"></script>
+  <script src="js/app-exports.js?v=10"></script>
+
+  <!-- Service Worker für 100% Offline-Fähigkeit (nur für Live-/HTTPS-Versionen, nicht auf localhost) -->
+  <script>
+    if ('serviceWorker' in navigator) {
+      const isLocalHost = location.hostname === 'localhost' || location.hostname === '127.0.0.1' || location.hostname === '[::1]';
+      window.addEventListener('load', () => {
+        if (location.protocol === 'https:' && !isLocalHost) {
+          navigator.serviceWorker.register('./sw.js').catch(() => {});
+        } else if (isLocalHost) {
+          navigator.serviceWorker.getRegistrations().then((registrations) => {
+            registrations.forEach((reg) => reg.unregister().catch(() => {}));
+          }).catch(() => {});
+          if ('caches' in window) {
+            caches.keys().then((keys) => {
+              keys
+                .filter((key) => key.startsWith('loeschstoff-academy-'))
+                .forEach((key) => caches.delete(key).catch(() => {}));
+            }).catch(() => {});
+          }
+        }
+      });
+    }
+  </script>
+</body>
+</html>

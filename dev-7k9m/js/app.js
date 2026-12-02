@@ -1,0 +1,4626 @@
+/**
+ * LÖSCHSTOFF ACADEMY – Hauptanwendungslogik
+ * Wissen. Trainieren. Einsatzbereit.
+ * Entwickelt von Nico Galicki
+ */
+
+const TRASH_ICON_SVG = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>';
+
+class FeuerwehrApp {
+  constructor() {
+    this.storage = window.appStorage;
+    this.currentTab = 'home'; // 'home' | 'docs' | 'stats' | 'profiles' | 'admin' | 'dev' | 'install'
+    this.selectedCatalogId = (this.storage.getCatalogs()[0]?.id) || 'mta-zwischenpruefung';
+
+    // Practice configuration state
+    this.practiceModeType = 'all'; // 'all' | 'range' | 'mistakes'
+    this.rangeFrom = 11;
+    this.rangeTo = 23;
+    this.targetedLists = { wrong: false, unseen: false, practicedOnce: false, bookmarked: false };
+
+    // Active quiz session state (Practice or Exam)
+    this.session = null;
+
+    // Evaluation / Result view state
+    this.lastResult = null;
+    this.resultFilter = 'all'; // 'all' | 'wrong' | 'correct'
+
+    // Role, Admin & Developer state
+    this.adminUnlocked = false;
+    this.devUnlocked = false;
+    this.pendingProfileBackup = null;
+    this.installHintAfterBranding = false;
+    this.introPage = 0;
+    this.introTouchStartPos = null;
+    this.devEditingCatalogId = this.selectedCatalogId;
+    this.devEditingQuestionIdx = null; // null | 'new' | index
+    this.devSearchQuery = '';
+    this.devImportMode = 'replace'; // 'replace' | 'append'
+    this.urlInviteToken = '';
+    this.urlBrandingMode = 'standard'; // 'standard' | 'custom'
+    this.onboardingFwName = '';
+    this.onboardingPendingLogo = '';
+    this.onboardingProfileColor = '#DC2626';
+
+    // Offline-PDF-Cache (manuell pro Dokument gesteuert; eigener Präfix auf /dev-7k9m/)
+    const isDevPreview = typeof window !== 'undefined' &&
+      window.location &&
+      /(^|\/)dev-7k9m(\/|$)/.test(String(window.location.pathname || ''));
+    this.offlinePdfCacheName = isDevPreview
+      ? 'loeschstoff-academy-dev-pdfs-v1'
+      : 'loeschstoff-academy-pdfs-v1';
+    this.offlineDocUrls = new Set();
+    this.offlineBusyUrls = new Set();
+    this.offlineCacheLoaded = false;
+    this.pendingCatalogUnlock = null;
+    this.logoClickCounter = 0;
+    this.logoClickTimer = null;
+    this.logoClickBlockedUntil = 0;
+    this.logoZoomTimer = null;
+
+    // PWA deferred install prompt (Android / Chrome)
+    this.deferredInstallPrompt = null;
+    this.timerInterval = null;
+
+    this.init();
+  }
+
+  async init() {
+    this.applyTheme();
+    if (window.matchMedia) {
+      try {
+        window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+          if (this.storage.getTheme() === 'auto') {
+            this.applyTheme();
+          }
+        });
+      } catch (_) {}
+    }
+
+    // URL-Check für Einladungstoken, Entwickler- oder Admin-Modus
+    try {
+      const urlParams = new URLSearchParams(window.location.search);
+      const hash = window.location.hash || '';
+
+      // Token aus URL (?token=xyz oder ?invite=xyz oder #token=xyz)
+      let t = urlParams.get('token') || urlParams.get('invite');
+      if (!t && hash.startsWith('#token=')) t = hash.replace('#token=', '').split('&')[0];
+      if (!t && hash.startsWith('#invite=')) t = hash.replace('#invite=', '').split('&')[0];
+      if (t) {
+        this.urlInviteToken = t.trim();
+      }
+
+      const brandParam = (urlParams.get('brand') || '').trim().toLowerCase();
+      if (brandParam === 'custom' || hash.includes('brand=custom')) {
+        this.urlBrandingMode = 'custom';
+      }
+
+      const unlockCatId = urlParams.get('unlock');
+      const unlockToken = urlParams.get('ctoken');
+      if (unlockCatId && unlockToken) {
+        this.pendingCatalogUnlock = {
+          catalogId: unlockCatId.trim(),
+          token: unlockToken.trim()
+        };
+      }
+    } catch (_) {}
+
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      this.deferredInstallPrompt = e;
+      this.render();
+    });
+
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden && this.session && this.session.mode === 'exam' && !this.session.finished && this.session.endTimestamp > 0) {
+          this.syncExamTimer();
+        }
+      });
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          const mr = document.getElementById('modal-root');
+          if (mr && mr.innerHTML.trim() && !mr.querySelector('[data-lock-modal="1"]')) {
+            this.closeModal();
+          }
+        }
+      });
+    }
+
+    if (this.storage.isDeviceAuthorized()) {
+      this.requestPersistentStorage();
+    }
+
+    await this.storage.syncExternalJsonIfAvailable();
+    if (this.pendingCatalogUnlock && this.storage.isCatalogUnlocked(this.pendingCatalogUnlock.catalogId)) {
+      this.selectedCatalogId = this.pendingCatalogUnlock.catalogId;
+      this.pendingCatalogUnlock = null;
+    }
+    const visibleCatalogs = this.getVisibleCatalogs();
+    if (!visibleCatalogs.some(c => c.id === this.selectedCatalogId)) {
+      this.selectedCatalogId = visibleCatalogs[0]?.id || '';
+    }
+
+    this.render();
+  }
+
+  applyTheme() {
+    const mode = this.storage.getTheme(); // 'light' | 'dark' | 'auto'
+    let resolved = mode;
+    if (mode === 'auto') {
+      const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+      resolved = prefersDark ? 'dark' : 'light';
+    }
+    if (typeof document !== 'undefined' && document.documentElement) {
+      document.documentElement.setAttribute('data-theme', resolved);
+    }
+    return resolved;
+  }
+
+  setTheme(mode) {
+    this.storage.setTheme(mode);
+    this.applyTheme();
+    this.render();
+  }
+
+  cycleTheme() {
+    const current = this.storage.getTheme();
+    const order = ['auto', 'light', 'dark'];
+    const next = order[(order.indexOf(current) + 1) % order.length];
+    this.setTheme(next);
+  }
+
+  handleLogoSecretClick(e) {
+    if (e) e.stopPropagation();
+    // Nach dem 5. Klick 5 s Sperrzeit: versehentliche weitere Klicks bewirken nichts.
+    if (Date.now() < this.logoClickBlockedUntil) return;
+    const logoSrc = e && e.currentTarget ? e.currentTarget.src : '';
+    // Alle 5 Klicks müssen innerhalb von 3 s ab dem ersten Klick erfolgen.
+    if (this.logoClickCounter === 0) {
+      this.logoClickTimer = setTimeout(() => {
+        this.logoClickCounter = 0;
+      }, 3000);
+    }
+    this.logoClickCounter++;
+
+    // Ein einzelner Klick (kein zweiter innerhalb von 0,4 s) öffnet das Logo groß.
+    clearTimeout(this.logoZoomTimer);
+    if (this.logoClickCounter === 1) {
+      this.logoZoomTimer = setTimeout(() => {
+        const modalRoot = document.getElementById('modal-root');
+        // Nicht öffnen, solange ein anderes Fenster (z. B. das PIN-Fenster) offen ist.
+        if (this.logoClickCounter === 1 && !(modalRoot && modalRoot.innerHTML.trim())) {
+          this.openImageLightbox(logoSrc, 'LÖSCHSTOFF ACADEMY');
+        }
+      }, 400);
+    }
+
+    if (this.logoClickCounter >= 5) {
+      clearTimeout(this.logoClickTimer);
+      this.logoClickCounter = 0;
+      this.logoClickBlockedUntil = Date.now() + 5000;
+      if (this.adminUnlocked || this.devUnlocked) {
+        this.lockAdminArea();
+      } else {
+        this.openPrivilegedPinModal();
+      }
+    }
+  }
+
+  openPrivilegedPinModal() {
+    const modalRoot = document.getElementById('modal-root');
+    if (!modalRoot) return;
+    // Hintergrund-Klick schließt erst nach der 5-s-Sperrzeit (ein versehentlicher 6. Logo-Klick landet hier).
+    modalRoot.innerHTML = `
+      <div class="modal-backdrop" onclick="if(event.target===this && Date.now() >= app.logoClickBlockedUntil) app.closeModal()">
+        <div class="modal-box" style="max-width:420px; text-align:center;">
+          <div style="font-size:2.2rem; margin-bottom:6px;">🔒</div>
+          <h3 style="margin:0 0 6px 0; font-size:1.2rem;">Erweiterter Zugang</h3>
+          <p style="margin:0 0 16px 0; font-size:0.86rem; color:var(--text-muted);">
+            Bitte gib deine Zugangs-PIN ein.
+          </p>
+          <form onsubmit="event.preventDefault(); app.submitPrivilegedPin();">
+            <div class="input-group" style="text-align:left; margin-bottom:16px;">
+              <label for="privileged-pin-input">PIN eingeben</label>
+              <input type="password" id="privileged-pin-input" class="form-input" placeholder="PIN eingeben" autocomplete="off" required />
+            </div>
+            <div style="display:flex; gap:10px;">
+              <button type="button" class="btn btn-outline" style="flex:1" onclick="app.closeModal()">Abbrechen</button>
+              <button type="submit" class="btn btn-primary" style="flex:2">Entsperren</button>
+            </div>
+          </form>
+          <div style="margin-top:14px; text-align:center;">
+            <button type="button" class="btn btn-outline btn-sm" onclick="app.resetPrivilegedPinsPrompt()" style="font-size:0.75rem; color:var(--text-muted);">
+              PIN auf Standard zurücksetzen
+            </button>
+          </div>
+        </div>
+      </div>
+    `;
+    setTimeout(() => document.getElementById('privileged-pin-input')?.focus(), 0);
+  }
+
+  submitPrivilegedPin() {
+    const input = document.getElementById('privileged-pin-input');
+    const pin = input?.value.trim();
+    if (!pin) {
+      alert('Bitte gib eine PIN ein.');
+      input?.focus();
+      return;
+    }
+
+    if (this.storage.verifyDevPin(pin)) {
+      this.storage.markPrivilegedDevice('dev');
+      this.devUnlocked = true;
+      this.adminUnlocked = true;
+      this.closeModal();
+      this.switchTab('dev');
+      return;
+    }
+
+    if (this.storage.verifyAdminPin(pin)) {
+      this.storage.markPrivilegedDevice('admin');
+      this.adminUnlocked = true;
+      this.devUnlocked = false;
+      this.closeModal();
+      this.switchTab('admin');
+      return;
+    }
+
+    alert('Falsche PIN!');
+    input?.focus();
+  }
+
+  resetPrivilegedPinsPrompt() {
+    const confirmed = confirm('Soll eine lokal geänderte Zugangs-PIN wirklich auf den Standard zurückgesetzt werden?');
+    if (!confirmed) return;
+    this.storage.resetAdminPin();
+    this.storage.resetDevPin();
+    alert('Die Zugangs-PIN wurde auf den Standard zurückgesetzt.');
+    document.getElementById('privileged-pin-input')?.focus();
+  }
+
+  // ==================== UTILITIES ====================
+
+  escapeHtml(str) {
+    return String(str ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#039;');
+  }
+
+  isSafeDocumentUrl(url) {
+    const clean = String(url || '').trim();
+    if (!clean) return false;
+    if (clean.startsWith('//')) return false;
+    if (/^https?:\/\//i.test(clean)) return true;
+    if (/^data:application\/pdf(;base64)?,/i.test(clean)) return true;
+    const colonIdx = clean.indexOf(':');
+    const slashIdx = clean.indexOf('/');
+    // Relativer Pfad ohne Schema-Doppelpunkt vor dem ersten Slash
+    return colonIdx === -1 || (slashIdx !== -1 && colonIdx > slashIdx);
+  }
+
+  shuffleArray(arr) {
+    const copy = [...arr];
+    for (let i = copy.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [copy[i], copy[j]] = [copy[j], copy[i]];
+    }
+    return copy;
+  }
+
+  formatDate(isoStr) {
+    if (!isoStr) return '';
+    try {
+      const d = new Date(isoStr);
+      return d.toLocaleDateString('de-DE', {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit'
+      });
+    } catch (_) {
+      return isoStr;
+    }
+  }
+
+  formatSeconds(sec) {
+    const m = Math.floor(sec / 60);
+    const s = sec % 60;
+    return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+  }
+
+  getVisibleCatalogs() {
+    return this.storage.getVisibleCatalogs();
+  }
+
+  getSelectedCatalog() {
+    const visible = this.getVisibleCatalogs();
+    return visible.find(c => c.id === this.selectedCatalogId) || visible[0] || null;
+  }
+
+  // Ohne Profil kommt man nicht bis hierher (Pflicht-Profil-Bildschirm); reine Absicherung.
+  ensureActiveProfile() {
+    return this.storage.getActiveProfile();
+  }
+
+  // ==================== NAVIGATION ====================
+
+  switchTab(tab) {
+    if (this.session && !this.session.finished) {
+      const msg = this.session.mode === 'exam'
+        ? 'Möchtest du die laufende Prüfung wirklich abbrechen?'
+        : 'Möchtest du die laufende Übung wirklich beenden?';
+      if (!confirm(msg)) return;
+      this.stopTimer();
+      this.session = null;
+    }
+    this.lastResult = null;
+    this.currentTab = tab;
+    if (tab === 'docs') {
+      this.offlineCacheLoaded = false;
+      this.refreshOfflineDocs();
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    this.render();
+  }
+
+  selectCatalog(catalogId) {
+    this.selectedCatalogId = catalogId;
+    const cat = this.getSelectedCatalog();
+    if (cat && cat.questions.length > 0) {
+      const maxNum = Math.max(...cat.questions.map(q => q.number));
+      if (this.rangeFrom > maxNum) this.rangeFrom = 1;
+      if (this.rangeTo > maxNum) this.rangeTo = Math.min(23, maxNum);
+    }
+    this.render();
+  }
+
+  // ==================== ZUGANGSSCHUTZ / LOCK SCREEN (NUR 1 PIN-FELD) ====================
+
+  renderLockScreen() {
+    const appConfig = this.storage.getAppConfig();
+    const isNeutralLock = this.urlBrandingMode === 'custom' || this.storage.isCustomBrandingMode();
+    const hasToken = Boolean(this.urlInviteToken);
+    const showInternalFireDept = hasToken && !isNeutralLock;
+    const fwName = showInternalFireDept
+      ? (appConfig.feuerwehrName || 'Freiwillige Feuerwehr')
+      : '';
+
+    return `
+      <div style="min-height:100vh; display:flex; align-items:center; justify-content:center; padding:20px; background:linear-gradient(135deg, #0F172A 0%, #1E293B 100%);">
+        <div class="card" style="max-width:440px; width:100%; border:1px solid rgba(255,255,255,0.15); box-shadow:0 14px 40px rgba(0,0,0,0.55); text-align:center; padding:32px 24px;">
+          <img src="assets/app-logo.jpg" alt="LÖSCHSTOFF ACADEMY Logo"
+               style="width:84px; height:84px; border-radius:20px; object-fit:cover; margin:0 auto 14px auto; box-shadow:0 6px 20px rgba(198,40,40,0.35); border:2px solid var(--border-color); display:block;" />
+
+          ${showInternalFireDept ? `
+          <div style="font-size:0.75rem; font-weight:800; text-transform:uppercase; letter-spacing:0.08em; color:var(--accent-text); margin-bottom:4px;">
+            🚒 ${this.escapeHtml(fwName)}
+          </div>` : ''}
+          <h1 style="font-size:1.4rem; font-weight:900; margin:0 0 4px 0; letter-spacing:0.03em; color:var(--text-main);">
+            LÖSCHSTOFF <span style="color:var(--accent-text);">ACADEMY</span>
+          </h1>
+          <div style="font-size:0.72rem; font-weight:700; text-transform:uppercase; letter-spacing:0.08em; color:var(--text-muted); margin-bottom:18px;">
+            Wissen. Trainieren. Einsatzbereit.
+          </div>
+
+          <div style="background:var(--bg-subtle); border-radius:12px; padding:14px; text-align:left; font-size:0.86rem; line-height:1.45; color:var(--text-main); margin-bottom:20px; border:1px solid var(--border-color);">
+            ${hasToken
+              ? (isNeutralLock
+                  ? `🔒 <strong>Neutraler Einladungslink erkannt:</strong><br/>Bitte gib die 4-stellige Zugangs-PIN ein. Direkt danach richtest du deine eigene Feuerwehr und dein Benutzerprofil ein (funktioniert danach auch komplett offline).`
+                  : `🔒 <strong>Einladungslink erkannt:</strong><br/>Bitte gib die 4-stellige Zugangs-PIN ein, um die App auf diesem Gerät dauerhaft freizuschalten (funktioniert danach auch komplett offline).`)
+              : `🔒 <strong>Geschützter App-Zugang:</strong><br/>Bitte gib deine Zugangs-PIN ein:`}
+          </div>
+
+          <form onsubmit="event.preventDefault(); app.submitLockPin();">
+            <div class="input-group" style="text-align:left; margin-bottom:18px;">
+              <label style="text-align:center; display:block; font-weight:700;">PIN eingeben</label>
+              <input type="password" id="lock-pin-input" class="form-input"
+                     placeholder="PIN"
+                     autocomplete="off" maxlength="10" style="font-weight:900; font-size:1.3rem; text-align:center; letter-spacing:0.25em; padding:12px;" required autofocus />
+            </div>
+
+            <button type="submit" class="btn btn-primary btn-block" style="padding:13px; font-size:1rem; font-weight:800;">
+              🔓 App freischalten & starten
+            </button>
+          </form>
+        </div>
+      </div>
+    `;
+  }
+
+  submitLockPin() {
+    const pin = document.getElementById('lock-pin-input')?.value.trim();
+    if (!pin) {
+      alert('Bitte gib eine PIN ein.');
+      return;
+    }
+    const res = this.storage.authorizeDevice(pin, this.urlInviteToken, this.urlBrandingMode);
+    if (res.success) {
+      this.requestPersistentStorage();
+      if (window.location && window.location.protocol.startsWith('http') && window.history && window.history.replaceState) {
+        try {
+          const u = new URL(window.location.href);
+          u.searchParams.delete('token');
+          u.searchParams.delete('invite');
+          u.searchParams.delete('brand');
+          window.history.replaceState({}, '', u.toString());
+        } catch (_) {}
+      }
+      if (res.role === 'dev' || res.role === 'admin') {
+        this.storage.markPrivilegedDevice(res.role);
+      }
+      if (res.role === 'dev') {
+        this.devUnlocked = true;
+        this.adminUnlocked = true;
+        this.currentTab = 'dev';
+      } else if (res.role === 'admin') {
+        this.adminUnlocked = true;
+        this.devUnlocked = false;
+        this.currentTab = 'admin';
+      }
+      // Wie beim Teilnehmer: Meldung nur, wenn kein Einrichtungs-Bildschirm folgt
+      if (!this.storage.needsCustomBrandingSetup() && this.storage.getProfiles().length > 0) {
+        alert('Erfolgreich freigeschaltet! Willkommen bei der LÖSCHSTOFF ACADEMY.');
+      }
+      this.render();
+    } else {
+      alert(res.error || 'Falsche PIN!');
+    }
+  }
+
+  compressLogoImageFile(file, callback) {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const originalDataUrl = e.target.result;
+      if (file.type === 'image/svg+xml') {
+        callback(originalDataUrl);
+        return;
+      }
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const maxDim = 1024;
+          let width = img.naturalWidth || img.width;
+          let height = img.naturalHeight || img.height;
+          if (width > maxDim || height > maxDim) {
+            const ratio = Math.min(maxDim / width, maxDim / height);
+            width = Math.max(1, Math.round(width * ratio));
+            height = Math.max(1, Math.round(height * ratio));
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, width, height);
+
+          const isPng = file.type === 'image/png';
+          const compressed = isPng
+            ? canvas.toDataURL('image/png')
+            : canvas.toDataURL('image/jpeg', 0.85);
+
+          callback(compressed.length < originalDataUrl.length ? compressed : originalDataUrl);
+        } catch (_) {
+          callback(originalDataUrl);
+        }
+      };
+      img.onerror = () => callback(originalDataUrl);
+      img.src = originalDataUrl;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  renderCustomBrandingSetupScreen() {
+    const fwValue = this.onboardingFwName || this.storage.getUserBranding()?.feuerwehrName || '';
+    const logoPreview = this.onboardingPendingLogo || this.storage.getUserBranding()?.logo || '';
+
+    return `
+      <div style="min-height:100vh; display:flex; align-items:center; justify-content:center; padding:20px; background:linear-gradient(135deg, #0F172A 0%, #1E293B 100%);">
+        <div class="card" style="max-width:480px; width:100%; border:1px solid rgba(255,255,255,0.15); box-shadow:0 14px 40px rgba(0,0,0,0.55); padding:28px 24px;">
+          <div style="text-align:center; margin-bottom:18px;">
+            <span class="badge badge-green" style="margin-bottom:8px;">✅ Freigeschaltet · Schritt 1 von 2</span>
+            <h1 style="font-size:1.35rem; font-weight:900; margin:0 0 6px 0; color:var(--text-main);">
+              🚒 Deine Feuerwehr einrichten
+            </h1>
+            <p style="margin:0; font-size:0.86rem; color:var(--text-muted); line-height:1.45;">
+              Gib den Namen deiner Feuerwehr an. Diese Angaben bleiben bei künftigen App-Updates dauerhaft erhalten.
+            </p>
+          </div>
+
+          ${this.storage.getProfiles().length === 0 ? this.renderBackupImportHint() : ''}
+
+          <form onsubmit="event.preventDefault(); app.submitCustomBrandingSetup();">
+            <div class="input-group" style="margin-bottom:16px;">
+              <label>Name deiner Feuerwehr *</label>
+              <input type="text" id="onboarding-fw-name" class="form-input"
+                     placeholder="z. B. Freiwillige Feuerwehr Musterstadt"
+                     value="${this.escapeHtml(fwValue)}"
+                     oninput="app.onboardingFwName = this.value;"
+                     required autofocus />
+            </div>
+
+            <div class="input-group" style="margin-bottom:18px;">
+              <label>Wappen deiner Feuerwehr (optional)</label>
+              ${logoPreview ? `
+                <div style="display:flex; align-items:center; gap:14px; padding:12px; border-radius:12px; border:1px solid var(--border-color); background:var(--bg-subtle); flex-wrap:wrap;">
+                  <img src="${this.escapeHtml(logoPreview)}" alt="Vorschau Wappen"
+                       style="width:64px; height:64px; border-radius:12px; object-fit:contain; background:#FFF; padding:4px; border:1px solid var(--border-color);" />
+                  <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                    <label class="btn btn-outline btn-sm" style="cursor:pointer;">
+                      Anderes Bild wählen
+                      <input type="file" accept="image/*" style="display:none;" onchange="app.handleOnboardingLogoUpload(this.files[0])" />
+                    </label>
+                    <button type="button" class="btn btn-danger-outline btn-sm" onclick="app.clearOnboardingLogo()">
+                      Entfernen
+                    </button>
+                  </div>
+                </div>
+              ` : `
+                <label style="display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; padding:18px 14px; border:2px dashed var(--input-border); border-radius:12px; background:var(--bg-subtle); cursor:pointer; text-align:center;">
+                  <span style="font-size:1.6rem;">🛡️</span>
+                  <span style="font-weight:800; font-size:0.9rem; color:var(--text-main);">Wappen deiner Feuerwehr – hier hinzufügen</span>
+                  <span style="font-size:0.78rem; color:var(--text-muted);">PNG, JPG oder SVG auswählen</span>
+                  <input type="file" accept="image/*" style="display:none;" onchange="app.handleOnboardingLogoUpload(this.files[0])" />
+                </label>
+              `}
+              <p style="margin:8px 0 0 0; font-size:0.78rem; color:var(--text-muted); line-height:1.4;">
+                Hinweis: Das Wappen ist optional. Falls du es gerade nicht griffbereit hast, kannst du es jederzeit später über die Startseite oder im Bereich „Profile“ hinzufügen.
+              </p>
+            </div>
+
+            <button type="submit" class="btn btn-primary btn-block" style="padding:12px; font-size:1rem; font-weight:800;">
+              Weiter zum Benutzerprofil →
+            </button>
+          </form>
+        </div>
+      </div>
+    `;
+  }
+
+  handleOnboardingLogoUpload(file) {
+    const nameInput = document.getElementById('onboarding-fw-name');
+    if (nameInput) this.onboardingFwName = nameInput.value;
+    this.compressLogoImageFile(file, (dataUrl) => {
+      this.onboardingPendingLogo = dataUrl;
+      this.render();
+    });
+  }
+
+  clearOnboardingLogo() {
+    const nameInput = document.getElementById('onboarding-fw-name');
+    if (nameInput) this.onboardingFwName = nameInput.value;
+    this.onboardingPendingLogo = '';
+    this.render();
+  }
+
+  submitCustomBrandingSetup() {
+    const nameInput = document.getElementById('onboarding-fw-name');
+    const name = nameInput?.value.trim();
+    if (!name) {
+      alert('Bitte gib den Namen deiner Feuerwehr ein.');
+      nameInput?.focus();
+      return;
+    }
+    try {
+      this.storage.setUserBranding({
+        feuerwehrName: name,
+        logo: this.onboardingPendingLogo || '',
+        setupComplete: true
+      });
+    } catch (_) {
+      return;
+    }
+    this.onboardingFwName = '';
+    this.onboardingPendingLogo = '';
+    this.render();
+    if (this.installHintAfterBranding) {
+      this.installHintAfterBranding = false;
+      this.startFirstRunGuide();
+    }
+  }
+
+  renderMandatoryProfileSetupScreen() {
+    const appConfig = this.storage.getAppConfig();
+    const isCustom = this.storage.isCustomBrandingMode();
+    const fwName = appConfig.feuerwehrName || 'Freiwillige Feuerwehr';
+    const colors = window.AVATAR_COLORS || ['#D32F2F', '#1976D2', '#388E3C', '#F57C00', '#7B1FA2', '#00796B', '#C2185B', '#455A64'];
+    if (!this.onboardingProfileColor) {
+      this.onboardingProfileColor = colors[0];
+    }
+
+    return `
+      <div style="min-height:100vh; display:flex; align-items:center; justify-content:center; padding:20px; background:linear-gradient(135deg, #0F172A 0%, #1E293B 100%);">
+        <div class="card" style="max-width:460px; width:100%; border:1px solid rgba(255,255,255,0.15); box-shadow:0 14px 40px rgba(0,0,0,0.55); padding:28px 24px;">
+          <div style="text-align:center; margin-bottom:18px;">
+            <span class="badge badge-green" style="margin-bottom:8px;">
+              ${isCustom ? '✅ Schritt 2 von 2 · Benutzerprofil' : '✅ Freigeschaltet · Benutzerprofil'}
+            </span>
+            <div style="font-size:0.75rem; font-weight:800; text-transform:uppercase; letter-spacing:0.06em; color:var(--accent-text); margin-bottom:4px;">
+              🚒 ${this.escapeHtml(fwName)}
+            </div>
+            <h1 style="font-size:1.35rem; font-weight:900; margin:0 0 6px 0; color:var(--text-main);">
+              👤 Dein Benutzerprofil anlegen
+            </h1>
+            <p style="margin:0; font-size:0.86rem; color:var(--text-muted); line-height:1.45;">
+              Lege jetzt dein persönliches Profil an, damit dein Lernfortschritt und deine Prüfungsergebnisse gespeichert werden.
+            </p>
+          </div>
+
+          ${this.renderBackupImportHint()}
+
+          <form onsubmit="event.preventDefault(); app.submitMandatoryProfileSetup();">
+            <div class="input-group" style="margin-bottom:14px;">
+              <label>Dein Name / Vorname *</label>
+              <input type="text" id="onboarding-profile-name" class="form-input"
+                     placeholder="z. B. Max Mustermann" required autofocus />
+            </div>
+
+            <div class="input-group" style="margin-bottom:20px;">
+              <label>Profilfarbe wählen</label>
+              <div class="color-swatches">
+                ${colors.map(c => `
+                  <div class="color-swatch ${c === this.onboardingProfileColor ? 'selected' : ''}"
+                       style="background:${c}"
+                       onclick="document.querySelectorAll('.color-swatch').forEach(el=>el.classList.remove('selected')); this.classList.add('selected'); app.onboardingProfileColor='${c}';">
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+
+            <button type="submit" class="btn btn-primary btn-block" style="padding:12px; font-size:1rem; font-weight:800;">
+              Profil erstellen & starten
+            </button>
+          </form>
+        </div>
+      </div>
+    `;
+  }
+
+  submitMandatoryProfileSetup() {
+    const nameInput = document.getElementById('onboarding-profile-name');
+    const name = nameInput?.value.trim();
+    if (!name) {
+      alert('Bitte gib einen Namen für dein Profil ein.');
+      nameInput?.focus();
+      return;
+    }
+    const color = this.onboardingProfileColor || '#D32F2F';
+    this.storage.createProfile(name, color);
+    this.render();
+    this.startFirstRunGuide();
+  }
+
+  // ==================== HINWEIS „APP INSTALLIEREN“ ====================
+
+  // Bittet den Browser, die Daten der App nicht von selbst zu löschen (ohne Meldung).
+  async requestPersistentStorage() {
+    try {
+      if (!navigator.storage || !navigator.storage.persist || !navigator.storage.persisted) return;
+      if (await navigator.storage.persisted()) return;
+      await navigator.storage.persist();
+    } catch (_) {}
+  }
+
+  isRunningAsInstalledApp() {
+    try {
+      if (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) return true;
+    } catch (_) {}
+    return window.navigator.standalone === true;
+  }
+
+  isIosDevice() {
+    const ua = navigator.userAgent || '';
+    if (/iPhone|iPad|iPod/.test(ua)) return true;
+    // iPadOS meldet sich als „Macintosh“, hat aber einen Touchscreen
+    return /Macintosh/.test(ua) && navigator.maxTouchPoints > 1;
+  }
+
+  renderInstallHintText() {
+    return `
+      <p style="margin:0 0 8px 0;">
+        Damit dein Profil und dein Lernstand sicher auf diesem Gerät bleiben, installiere die App am besten jetzt auf deinem Startbildschirm. Bewahre außerdem deinen Einladungslink und deine PIN gut auf.
+      </p>
+      <p style="margin:0;">
+        Über „Profile“ → „💾 Profil sichern“ kannst du deinen Stand zusätzlich als Datei aufbewahren und auf einem neuen Gerät wiederherstellen.
+      </p>
+      <p style="margin:8px 0 0 0;">
+        ${this.renderPrivateModeWarning()}
+      </p>
+    `;
+  }
+
+  // Privater Modus lässt sich nicht zuverlässig erkennen, deshalb allgemeiner Hinweis
+  renderPrivateModeWarning() {
+    return '🕶️ Nicht im privaten Modus (Inkognito) öffnen: Dort lässt sich die App nicht installieren, und beim Schließen wird alles gelöscht.';
+  }
+
+  renderIosStorageWarning() {
+    return '⚠️ Auf dem iPhone werden dein Profil und dein Lernstand automatisch gelöscht, wenn du die App 7 Tage nicht nutzt, solange sie nicht installiert ist.';
+  }
+
+  // Ersteinrichtung abgeschlossen: erst der Installationshinweis (nur wenn nicht installiert), danach einmalig die Einführung
+  startFirstRunGuide() {
+    if (!this.isRunningAsInstalledApp() && !this.storage.isInstallHintSeen()) {
+      this.showInstallHint();
+      return;
+    }
+    if (!this.storage.isIntroSeen()) {
+      this.openIntro();
+    }
+  }
+
+  showInstallHint() {
+    const modalRoot = document.getElementById('modal-root');
+    if (!modalRoot) return;
+    modalRoot.innerHTML = `
+      <div class="modal-backdrop" data-lock-modal="1">
+        <div class="modal-box" style="max-width:440px;">
+          <h3 style="margin:0 0 10px 0;">📲 Tipp: App installieren</h3>
+          <div style="font-size:0.88rem; color:var(--text-main); line-height:1.5; margin-bottom:10px;">
+            ${this.renderInstallHintText()}
+          </div>
+          ${this.isIosDevice() ? `
+            <p style="margin:0 0 10px 0; font-size:0.86rem; font-weight:700; color:var(--text-main); line-height:1.45;">
+              ${this.renderIosStorageWarning()}
+            </p>
+          ` : ''}
+          <p style="margin:0 0 16px 0; font-size:0.86rem; color:var(--text-muted); line-height:1.45;">
+            Wie das geht, findest du jederzeit unter „📲 App-Infos“.
+          </p>
+          <button class="btn btn-primary btn-block" onclick="app.closeInstallHint()">Verstanden</button>
+        </div>
+      </div>
+    `;
+  }
+
+  closeInstallHint() {
+    this.storage.markInstallHintSeen();
+    this.closeModal();
+    if (!this.storage.isIntroSeen()) {
+      this.openIntro();
+    }
+  }
+
+  // ==================== EINFÜHRUNG (BEDIENUNGSANLEITUNG) ====================
+
+  getIntroPages() {
+    return [
+      {
+        icon: '👋',
+        title: 'Willkommen!',
+        html: `
+          <p>Mit dieser App bereitest du dich auf deine Lehrgänge vor: Fragen üben, Prüfungen unter echten Bedingungen simulieren und Unterlagen nachlesen.</p>
+          <p>In wenigen Schritten zeigen wir dir, wie alles funktioniert.</p>
+        `
+      },
+      {
+        icon: '🎯',
+        title: 'Üben & Prüfung',
+        html: `
+          <p><strong>Übung:</strong> Nach jeder Antwort siehst du sofort, ob sie richtig war.</p>
+          <p><strong>Prüfungssimulation:</strong> Wie in der echten Prüfung, ohne Hilfe. Die Auswertung kommt erst bei der Abgabe.</p>
+          <p>Mit dem <strong>⭐ Stern</strong> merkst du dir beim Üben wichtige Fragen.</p>
+        `
+      },
+      {
+        icon: '🔁',
+        title: 'Gezielt üben',
+        html: `
+          <p>Unter „Gezielt Fehler & offene Fragen“ wählst du aus vier Listen: <strong>Fehlerfragen</strong>, <strong>Offene Fragen</strong>, <strong>Nur einmal geübt</strong> und deine <strong>⭐ Merkliste</strong>. Du kannst sie auch kombinieren.</p>
+          <p>Eine Fehlerfrage verschwindet erst, wenn du sie 2-mal hintereinander richtig beantwortet hast.</p>
+        `
+      },
+      {
+        icon: '📚',
+        title: 'Lernmaterial & Statistik',
+        html: `
+          <p>Im Reiter <strong>📚 Lernmaterial</strong> findest du Dokumente und Vorschriften zum Nachlesen. Einzelne Dokumente kannst du offline speichern.</p>
+          <p>Im Reiter <strong>📊 Statistik</strong> siehst du deinen Lernfortschritt und deine Prüfungsergebnisse.</p>
+        `
+      },
+      {
+        icon: '💾',
+        title: 'Profil sichern',
+        html: `
+          <p>Dein Profil und dein Lernstand liegen nur auf diesem Gerät.</p>
+          <p>Über „Profile“ → „💾 Profil sichern“ bewahrst du deinen Stand als Datei auf. Auf einem neuen Gerät stellst du ihn nach Einladungslink und PIN über „Sicherungsdatei importieren“ wieder her.</p>
+          <p>Bewahre deinen Einladungslink und deine PIN gut auf.</p>
+        `
+      },
+      {
+        icon: '📲',
+        title: 'App installieren',
+        html: this.isRunningAsInstalledApp()
+          ? '<p><strong>✅ Die App ist bereits installiert.</strong></p><p>Du kannst sofort loslegen.</p>'
+          : `
+            <p>Installiere die App auf deinem Startbildschirm, damit dein Profil und dein Lernstand sicher auf diesem Gerät bleiben. Sie startet dann wie eine normale App.</p>
+            ${this.isIosDevice() ? `<p><strong>${this.renderIosStorageWarning()}</strong></p>` : ''}
+            <p>${this.renderPrivateModeWarning()}</p>
+          `
+      }
+    ];
+  }
+
+  openIntro() {
+    this.storage.markIntroSeen();
+    this.introPage = 0;
+    this.renderIntro();
+  }
+
+  renderIntro() {
+    const modalRoot = document.getElementById('modal-root');
+    if (!modalRoot) return;
+    const pages = this.getIntroPages();
+    const index = Math.max(0, Math.min(pages.length - 1, this.introPage || 0));
+    this.introPage = index;
+    const page = pages[index];
+    const isLast = index === pages.length - 1;
+    const isInstalled = this.isRunningAsInstalledApp();
+
+    let actions;
+    if (isLast) {
+      actions = `
+        ${!isInstalled ? (this.deferredInstallPrompt
+          ? '<button class="btn btn-outline btn-block" onclick="app.installFromIntro()">📲 Jetzt installieren</button>'
+          : '<button class="btn btn-outline btn-block" onclick="app.closeIntro(true)">So geht\'s</button>') : ''}
+        <div class="intro-actions">
+          <button class="btn btn-outline" onclick="app.goToIntroPage(${index - 1})">Zurück</button>
+          <button class="btn btn-primary" onclick="app.closeIntro(false)">Los geht's</button>
+        </div>
+      `;
+    } else {
+      actions = `
+        <div class="intro-actions">
+          ${index > 0 ? `<button class="btn btn-outline" onclick="app.goToIntroPage(${index - 1})">Zurück</button>` : ''}
+          <button class="btn btn-primary" onclick="app.goToIntroPage(${index + 1})">Weiter</button>
+        </div>
+      `;
+    }
+
+    modalRoot.innerHTML = `
+      <div class="modal-backdrop">
+        <div class="modal-box intro-box" role="dialog" aria-modal="true" aria-label="Einführung"
+             ontouchstart="app.introTouchStart(event)" ontouchend="app.introTouchEnd(event)">
+          <div class="intro-top">
+            <span class="intro-step">Einführung · ${index + 1} von ${pages.length}</span>
+            ${!isLast ? '<button type="button" class="intro-skip" onclick="app.closeIntro(false)">Überspringen</button>' : ''}
+          </div>
+          <div class="intro-page">
+            <div class="intro-icon" aria-hidden="true">${page.icon}</div>
+            <h3 class="intro-title">${page.title}</h3>
+            <div class="intro-text">${page.html}</div>
+          </div>
+          <div class="intro-dots" aria-hidden="true">
+            ${pages.map((_, i) => `<span class="intro-dot ${i === index ? 'active' : ''}"></span>`).join('')}
+          </div>
+          ${actions}
+        </div>
+      </div>
+    `;
+  }
+
+  goToIntroPage(index) {
+    const count = this.getIntroPages().length;
+    if (index < 0 || index >= count) return;
+    this.introPage = index;
+    this.renderIntro();
+  }
+
+  introTouchStart(event) {
+    const touch = event.changedTouches && event.changedTouches[0];
+    this.introTouchStartPos = touch ? { x: touch.clientX, y: touch.clientY } : null;
+  }
+
+  introTouchEnd(event) {
+    const start = this.introTouchStartPos;
+    const touch = event.changedTouches && event.changedTouches[0];
+    this.introTouchStartPos = null;
+    if (!start || !touch) return;
+    const dx = touch.clientX - start.x;
+    const dy = touch.clientY - start.y;
+    // Nur deutliche, waagerechte Wischbewegungen blättern
+    if (Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+    this.goToIntroPage(this.introPage + (dx < 0 ? 1 : -1));
+  }
+
+  closeIntro(openInstallTab) {
+    this.closeModal();
+    if (openInstallTab) {
+      this.switchTab('install');
+    }
+  }
+
+  async installFromIntro() {
+    await this.triggerNativeInstall();
+    if (document.querySelector('.intro-box')) {
+      this.renderIntro();
+    }
+  }
+
+  // ==================== PROFIL SICHERN & WIEDERHERSTELLEN ====================
+
+  renderBackupImportHint() {
+    return `
+      <div style="background:var(--bg-subtle); border:1px solid var(--border-color); border-radius:12px; padding:14px; margin-bottom:18px; font-size:0.86rem; line-height:1.45; color:var(--text-main);">
+        <div style="font-weight:800; margin-bottom:4px;">📂 Du hattest die App schon einmal?</div>
+        <div style="color:var(--text-muted); margin-bottom:10px;">Möchtest du ein altes oder vorhandenes Profil aus einer Sicherungsdatei importieren?</div>
+        <label class="btn btn-outline btn-block" style="cursor:pointer;">
+          Sicherungsdatei importieren
+          <input type="file" accept=".json,application/json" style="display:none;"
+                 onchange="app.handleProfileBackupFile(this.files[0], 'onboarding'); this.value='';" />
+        </label>
+      </div>
+    `;
+  }
+
+  async saveProfileBackup() {
+    const profile = this.storage.getActiveProfile();
+    if (!profile) return;
+    const result = this.storage.buildProfileBackup(profile.id);
+    if (!result) return;
+
+    try {
+      const file = new File([result.json], result.fileName, { type: 'application/json' });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        await navigator.share({ files: [file] });
+        return;
+      }
+    } catch (err) {
+      if (err && err.name === 'AbortError') return;
+    }
+
+    const blob = new Blob([result.json], { type: 'application/json;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = result.fileName;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  showProfileBackupMessage(title, message) {
+    const modalRoot = document.getElementById('modal-root');
+    if (!modalRoot) return;
+    modalRoot.innerHTML = `
+      <div class="modal-backdrop" onclick="if(event.target===this) app.closeModal()">
+        <div class="modal-box" style="max-width:420px;">
+          <h3 style="margin:0 0 8px 0;">${this.escapeHtml(title)}</h3>
+          <p style="font-size:0.88rem; color:var(--text-muted); margin:0 0 16px 0; line-height:1.45;">${this.escapeHtml(message)}</p>
+          <button class="btn btn-primary btn-block" onclick="app.closeModal()">OK</button>
+        </div>
+      </div>
+    `;
+  }
+
+  handleProfileBackupFile(file, context) {
+    if (!file) return;
+    if (file.size > window.PROFILE_BACKUP_MAX_BYTES) {
+      this.showProfileBackupMessage('Sicherung nicht geladen', window.PROFILE_BACKUP_INVALID_MSG);
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const res = this.storage.parseProfileBackup(String(e.target.result || ''));
+      if (!res.success) {
+        this.showProfileBackupMessage('Sicherung nicht geladen', res.error);
+        return;
+      }
+      this.pendingProfileBackup = { backup: res.backup, context };
+      this.showProfileBackupPreview();
+    };
+    reader.onerror = () => this.showProfileBackupMessage('Sicherung nicht geladen', window.PROFILE_BACKUP_INVALID_MSG);
+    reader.readAsText(file);
+  }
+
+  showProfileBackupPreview() {
+    const modalRoot = document.getElementById('modal-root');
+    const pending = this.pendingProfileBackup;
+    if (!modalRoot || !pending) return;
+    const { backup, context } = pending;
+    const applyBranding = context === 'onboarding' && this.storage.isCustomBrandingMode() && backup.branding;
+
+    modalRoot.innerHTML = `
+      <div class="modal-backdrop" onclick="if(event.target===this) app.cancelProfileBackupRestore()">
+        <div class="modal-box" style="max-width:420px;">
+          <h3 style="margin:0 0 8px 0;">📂 Sicherung übernehmen?</h3>
+          <div style="font-size:0.88rem; line-height:1.7; color:var(--text-main); margin-bottom:16px;">
+            <div><strong>Name:</strong> ${this.escapeHtml(backup.profile.name)}</div>
+            <div><strong>Gesichert am:</strong> ${this.escapeHtml(this.formatDate(backup.exportedAt) || 'unbekannt')}</div>
+            <div><strong>Geübte Fragen:</strong> ${backup.stats.practicedCount}</div>
+            <div><strong>Gemerkte Fragen:</strong> ${backup.stats.bookmarkedCount}</div>
+            <div><strong>Freigeschaltete Lehrgänge:</strong> ${backup.stats.catalogCount}</div>
+            ${applyBranding ? `<div><strong>Feuerwehr:</strong> ${this.escapeHtml(backup.branding.feuerwehrName)}</div>` : ''}
+          </div>
+          <div style="display:flex; gap:10px;">
+            <button class="btn btn-outline" style="flex:1" onclick="app.cancelProfileBackupRestore()">Abbrechen</button>
+            <button class="btn btn-primary" style="flex:2" onclick="app.confirmProfileBackupRestore()">Übernehmen</button>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  cancelProfileBackupRestore() {
+    this.pendingProfileBackup = null;
+    this.closeModal();
+  }
+
+  confirmProfileBackupRestore() {
+    const pending = this.pendingProfileBackup;
+    this.pendingProfileBackup = null;
+    if (!pending) return;
+    const res = this.storage.restoreProfileBackup(pending.backup, {
+      applyBranding: pending.context === 'onboarding'
+    });
+    if (!res.success) {
+      this.showProfileBackupMessage('Sicherung nicht geladen', res.error);
+      return;
+    }
+    this.closeModal();
+    this.render();
+    if (pending.context === 'onboarding') {
+      // Neutraler Link ohne Branding in der Datei: Hinweis und Einführung erst nach Schritt 1
+      if (this.storage.needsCustomBrandingSetup()) {
+        this.installHintAfterBranding = true;
+      } else {
+        this.startFirstRunGuide();
+      }
+    }
+  }
+
+  // ==================== START PRACTICE OR EXAM ====================
+
+  startPractice(customQuestions = null, customLabel = null) {
+    const profile = this.ensureActiveProfile();
+    if (!profile) return;
+
+    const catalog = this.getSelectedCatalog();
+    if (!catalog || !catalog.questions.length) {
+      alert('Dieser Fragebogen enthält noch keine Fragen.');
+      return;
+    }
+
+    let pool = [];
+    let modeLabel = customLabel || 'Alle Fragen';
+
+    if (Array.isArray(customQuestions) && customQuestions.length > 0) {
+      pool = [...customQuestions];
+    } else if (this.practiceModeType === 'range') {
+      const from = Math.min(this.rangeFrom, this.rangeTo);
+      const to = Math.max(this.rangeFrom, this.rangeTo);
+      pool = catalog.questions.filter(q => q.number >= from && q.number <= to);
+      modeLabel = `Frage ${from} bis ${to}`;
+      if (pool.length === 0) {
+        alert(`Im Bereich Frage ${from} bis ${to} wurden keine Fragen gefunden.`);
+        return;
+      }
+    } else if (this.practiceModeType === 'mistakes') {
+      this.openTargetedPracticeModal({ resetSelection: true });
+      return;
+    } else {
+      pool = [...catalog.questions];
+      modeLabel = `Alle Fragen (1–${catalog.questions.length})`;
+    }
+
+    this.storage.markCatalogOpened(catalog.id);
+    pool = this.shuffleArray(pool);
+
+    const items = pool.map(q => {
+      const shuffledAnswers = this.shuffleArray(
+        q.answers.map((a, idx) => ({
+          id: 'ans_' + idx,
+          text: a.text,
+          isCorrect: Boolean(a.isCorrect),
+          clicked: false
+        }))
+      );
+      return {
+        questionNumber: q.number,
+        question: q.question,
+        explanation: q.explanation || '',
+        image: q.image || '',
+        answers: shuffledAnswers,
+        hadWrongClick: false,
+        mistakeRecorded: false,
+        completed: false,
+        recordedInStorage: false
+      };
+    });
+
+    this.session = {
+      mode: 'practice',
+      catalogId: catalog.id,
+      catalogTitle: catalog.title,
+      modeLabel,
+      startedAt: Date.now(),
+      currentIndex: 0,
+      items,
+      finished: false
+    };
+    this.lastResult = null;
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    this.render();
+  }
+
+  // ==================== GEZIELT ÜBEN: 4 LISTEN ====================
+
+  getTargetedListDefs(stats) {
+    return [
+      { key: 'wrong', label: '✗ Fehlerfragen', hint: 'Falsch beantwortet, noch nicht 2-mal in Folge richtig', numbers: stats.wrongQuestionNumbers },
+      { key: 'unseen', label: '○ Offene Fragen', hint: 'Noch nie geübt', numbers: stats.unseenQuestionNumbers },
+      { key: 'practicedOnce', label: '1× Nur einmal geübt', hint: 'Genau einmal geübt, egal ob richtig oder falsch', numbers: stats.practicedOnceQuestionNumbers },
+      { key: 'bookmarked', label: '⭐ Merkliste', hint: 'Von dir per Stern markiert', numbers: stats.bookmarkedQuestionNumbers }
+    ];
+  }
+
+  getTargetedSelection(catalog, profile) {
+    const stats = this.storage.getCatalogStatsForProfile(catalog.id, profile);
+    const defs = this.getTargetedListDefs(stats);
+    const nums = new Set();
+    defs.forEach(d => {
+      if (this.targetedLists[d.key]) d.numbers.forEach(n => nums.add(n));
+    });
+    return { defs, questions: catalog.questions.filter(q => nums.has(q.number)) };
+  }
+
+  openTargetedPracticeModal({ resetSelection = false } = {}) {
+    // Beim Öffnen ist keine Liste vorausgewählt; Häkchen gelten nur, solange das Fenster offen ist.
+    if (resetSelection) {
+      Object.keys(this.targetedLists).forEach(k => { this.targetedLists[k] = false; });
+    }
+    const profile = this.ensureActiveProfile();
+    const catalog = this.getSelectedCatalog();
+    const modalRoot = document.getElementById('modal-root');
+    if (!profile || !catalog || !modalRoot) return;
+
+    const { defs, questions } = this.getTargetedSelection(catalog, profile);
+    modalRoot.innerHTML = `
+      <div class="modal-backdrop" onclick="if(event.target===this) app.closeModal()">
+        <div class="modal-box" style="max-width:440px;">
+          <h3 style="margin:0 0 6px 0;">🎯 Gezielt üben</h3>
+          <p style="font-size:0.84rem; color:var(--text-muted); margin:0 0 14px 0;">
+            Wähle eine oder mehrere Listen. Fragen, die in mehreren Listen stehen, kommen nur einmal dran.
+          </p>
+          <div class="targeted-list-options">
+            ${defs.map(d => `
+              <label class="targeted-list-option ${this.targetedLists[d.key] ? 'selected' : ''} ${d.numbers.length === 0 ? 'empty' : ''}">
+                <input type="checkbox" ${this.targetedLists[d.key] ? 'checked' : ''}
+                       onchange="app.toggleTargetedList('${d.key}', this.checked)" />
+                <span class="targeted-list-text">
+                  <strong>${d.label}</strong>
+                  <span>${d.numbers.length === 0 ? 'Aktuell leer' : d.hint}</span>
+                </span>
+                <span class="targeted-list-count">${d.numbers.length}</span>
+              </label>
+            `).join('')}
+          </div>
+          <div class="targeted-list-total">
+            Zusammen: <strong>${questions.length}</strong> Frage(n)
+          </div>
+          <div style="display:flex; gap:10px;">
+            <button class="btn btn-outline" style="flex:1" onclick="app.closeModal()">Abbrechen</button>
+            <button class="btn btn-success" style="flex:2" onclick="app.startTargetedPractice()" ${questions.length === 0 ? 'disabled' : ''}>
+              ▶ ${questions.length} Frage(n) üben
+            </button>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  toggleTargetedList(key, checked) {
+    if (!(key in this.targetedLists)) return;
+    this.targetedLists[key] = Boolean(checked);
+    this.openTargetedPracticeModal();
+  }
+
+  startTargetedPractice() {
+    const profile = this.ensureActiveProfile();
+    const catalog = this.getSelectedCatalog();
+    if (!profile || !catalog) return;
+    const { defs, questions } = this.getTargetedSelection(catalog, profile);
+    if (questions.length === 0) return;
+    const label = defs.filter(d => this.targetedLists[d.key]).map(d => d.label.replace(/^\S+\s/, '')).join(' + ');
+    this.closeModal();
+    this.startPractice(questions, `Gezielt: ${label}`);
+  }
+
+  renderBookmarkButton(catalogId, questionNumber) {
+    const on = this.storage.isQuestionBookmarked(catalogId, questionNumber);
+    return `
+      <button type="button" class="bookmark-btn ${on ? 'active' : ''}" aria-pressed="${on}"
+              data-cat-id="${this.escapeHtml(catalogId)}"
+              onclick="app.toggleBookmark(this.dataset.catId, ${Number(questionNumber)})"
+              title="${on ? 'Von der Merkliste entfernen' : 'Auf die Merkliste setzen'}">
+        ${on ? '⭐ Gemerkt' : '☆ Merken'}
+      </button>
+    `;
+  }
+
+  toggleBookmark(catalogId, questionNumber) {
+    this.storage.toggleQuestionBookmark(catalogId, Number(questionNumber));
+    this.render();
+  }
+
+  startExam() {
+    const profile = this.ensureActiveProfile();
+    if (!profile) return;
+
+    const catalog = this.getSelectedCatalog();
+    if (!catalog || !catalog.questions.length) {
+      alert('Dieser Fragebogen enthält noch keine Fragen.');
+      return;
+    }
+
+    const desiredCount = Math.min(
+      Number(catalog.examConfig?.questionCount) || 50,
+      catalog.questions.length
+    );
+    const passPercentage = Number(catalog.examConfig?.passPercentage) || 75;
+    const timeLimitMinutes = Number(catalog.examConfig?.timeLimitMinutes) || 0;
+
+    this.storage.markCatalogOpened(catalog.id);
+    const randomQuestions = this.shuffleArray(catalog.questions).slice(0, desiredCount);
+
+    const items = randomQuestions.map(q => {
+      const shuffledAnswers = this.shuffleArray(
+        q.answers.map((a, idx) => ({
+          id: 'ans_' + idx,
+          text: a.text,
+          isCorrect: Boolean(a.isCorrect),
+          selected: false
+        }))
+      );
+      return {
+        questionNumber: q.number,
+        question: q.question,
+        explanation: q.explanation || '',
+        image: q.image || '',
+        answers: shuffledAnswers
+      };
+    });
+
+    this.stopTimer();
+    const timeLimitSeconds = timeLimitMinutes > 0 ? timeLimitMinutes * 60 : 0;
+    const now = Date.now();
+    this.session = {
+      mode: 'exam',
+      catalogId: catalog.id,
+      catalogTitle: catalog.title,
+      modeLabel: `Prüfung (${desiredCount} Fragen, mind. ${passPercentage}%)`,
+      passPercentage,
+      timeLimitSeconds,
+      remainingSeconds: timeLimitSeconds,
+      endTimestamp: timeLimitSeconds > 0 ? now + timeLimitSeconds * 1000 : 0,
+      startedAt: now,
+      currentIndex: 0,
+      items,
+      finished: false
+    };
+
+    if (this.session.timeLimitSeconds > 0) {
+      this.timerInterval = setInterval(() => {
+        this.syncExamTimer();
+      }, 1000);
+    }
+
+    this.lastResult = null;
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    this.render();
+  }
+
+  syncExamTimer() {
+    if (!this.session || this.session.mode !== 'exam' || this.session.finished) {
+      this.stopTimer();
+      return;
+    }
+    if (this.session.endTimestamp > 0) {
+      this.session.remainingSeconds = Math.max(0, Math.ceil((this.session.endTimestamp - Date.now()) / 1000));
+    }
+    const timerEl = document.getElementById('exam-timer-display');
+    if (timerEl) {
+      timerEl.textContent = '⏱ ' + this.formatSeconds(Math.max(0, this.session.remainingSeconds));
+    }
+    if (this.session.remainingSeconds <= 0) {
+      this.stopTimer();
+      alert('Die Prüfungszeit ist abgelaufen! Deine Prüfung wird jetzt ausgewertet.');
+      this.finishExam(true);
+    }
+  }
+
+  stopTimer() {
+    if (this.timerInterval) {
+      clearInterval(this.timerInterval);
+      this.timerInterval = null;
+    }
+  }
+
+  // ==================== PRACTICE & EXAM INTERACTION ====================
+
+  handleAnswerClick(answerIndex) {
+    if (!this.session || this.session.finished) return;
+    const currentItem = this.session.items[this.session.currentIndex];
+    if (!currentItem) return;
+    const ans = currentItem.answers[answerIndex];
+    if (!ans) return;
+
+    if (this.session.mode === 'practice') {
+      if (currentItem.completed || ans.clicked) return;
+      ans.clicked = true;
+
+      if (!ans.isCorrect) {
+        currentItem.hadWrongClick = true;
+        // Fehler sofort auf die Fehlerliste setzen (auch bei späterem Abbruch), nur einmal pro Frage.
+        if (!currentItem.mistakeRecorded) {
+          currentItem.mistakeRecorded = true;
+          this.storage.recordQuestionResult(this.session.catalogId, currentItem.questionNumber, {
+            correct: false,
+            countAsPracticed: false
+          });
+        }
+      }
+
+      const allCorrectClicked = currentItem.answers
+        .filter(a => a.isCorrect)
+        .every(a => a.clicked);
+
+      if (allCorrectClicked) {
+        currentItem.completed = true;
+      }
+
+      this.render();
+    } else {
+      ans.selected = !ans.selected;
+      this.render();
+    }
+  }
+
+  nextQuestion() {
+    if (!this.session) return;
+    const item = this.session.items[this.session.currentIndex];
+
+    if (this.session.mode === 'practice') {
+      if (!item.completed) return;
+      // Als geübt zählt die Frage erst bei „Weiter“ bzw. „Auswertung anzeigen“.
+      if (!item.recordedInStorage) {
+        item.recordedInStorage = true;
+        this.storage.recordQuestionResult(this.session.catalogId, item.questionNumber, {
+          correct: !item.hadWrongClick,
+          countAsPracticed: true
+        });
+      }
+    }
+
+    if (this.session.currentIndex < this.session.items.length - 1) {
+      this.session.currentIndex++;
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      this.render();
+    } else {
+      if (this.session.mode === 'practice') {
+        this.finishPractice();
+      } else {
+        this.finishExam(false);
+      }
+    }
+  }
+
+  prevQuestion() {
+    if (!this.session) return;
+    if (this.session.currentIndex > 0) {
+      this.session.currentIndex--;
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      this.render();
+    }
+  }
+
+  jumpToQuestion(index) {
+    if (!this.session || this.session.mode !== 'exam') return;
+    if (index >= 0 && index < this.session.items.length) {
+      this.session.currentIndex = index;
+      this.render();
+    }
+  }
+
+  finishPractice() {
+    if (!this.session) return;
+    this.session.finished = true;
+
+    const total = this.session.items.length;
+    let correctCount = 0;
+
+    const evaluatedItems = this.session.items.map(item => {
+      const isCorrect = item.completed && !item.hadWrongClick;
+      if (isCorrect) correctCount++;
+      return {
+        questionNumber: item.questionNumber,
+        question: item.question,
+        explanation: item.explanation,
+        isCorrect,
+        answers: item.answers.map(a => ({
+          text: a.text,
+          isCorrect: a.isCorrect,
+          userSelected: a.clicked
+        }))
+      };
+    });
+
+    const percentage = total > 0 ? Math.round((correctCount / total) * 100) : 0;
+    const catalog = this.storage.getCatalogById(this.session.catalogId);
+    const passPercentage = Number(catalog?.examConfig?.passPercentage) || 75;
+    const passed = percentage >= passPercentage;
+
+    const resultObj = {
+      mode: 'practice',
+      catalogId: this.session.catalogId,
+      catalogTitle: this.session.catalogTitle,
+      modeLabel: this.session.modeLabel,
+      totalQuestions: total,
+      correctCount,
+      wrongCount: total - correctCount,
+      percentage,
+      passPercentage,
+      passed,
+      durationSeconds: Math.round((Date.now() - this.session.startedAt) / 1000),
+      items: evaluatedItems
+    };
+
+    this.storage.recordSessionHistory(resultObj);
+    this.lastResult = resultObj;
+    this.resultFilter = 'all';
+    this.session = null;
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    this.render();
+  }
+
+  finishExam(forceSubmit = false) {
+    if (!this.session || this.session.mode !== 'exam') return;
+
+    if (!forceSubmit) {
+      const unansweredCount = this.session.items.filter(
+        it => !it.answers.some(a => a.selected)
+      ).length;
+      const confirmMsg = unansweredCount > 0
+        ? `Du hast noch ${unansweredCount} Frage(n) nicht beantwortet. Möchtest du die Prüfung trotzdem jetzt abgeben und auswerten?`
+        : 'Möchtest du die Prüfung jetzt verbindlich abgeben und auswerten?';
+      if (!confirm(confirmMsg)) return;
+    }
+
+    this.stopTimer();
+    this.session.finished = true;
+
+    const total = this.session.items.length;
+    let correctCount = 0;
+
+    const evaluatedItems = this.session.items.map(item => {
+      const isCorrect = item.answers.every(a => a.isCorrect === a.selected);
+      if (isCorrect) correctCount++;
+
+      // Unbeantwortete Fragen zählen als Fehler, aber nicht als geübt.
+      this.storage.recordQuestionResult(this.session.catalogId, item.questionNumber, {
+        correct: isCorrect,
+        countAsPracticed: item.answers.some(a => a.selected)
+      });
+
+      return {
+        questionNumber: item.questionNumber,
+        question: item.question,
+        explanation: item.explanation,
+        isCorrect,
+        answers: item.answers.map(a => ({
+          text: a.text,
+          isCorrect: a.isCorrect,
+          userSelected: a.selected
+        }))
+      };
+    });
+
+    const percentage = total > 0 ? Math.round((correctCount / total) * 100) : 0;
+    const passPercentage = this.session.passPercentage || 75;
+    const passed = percentage >= passPercentage;
+
+    const resultObj = {
+      mode: 'exam',
+      catalogId: this.session.catalogId,
+      catalogTitle: this.session.catalogTitle,
+      modeLabel: this.session.modeLabel,
+      totalQuestions: total,
+      correctCount,
+      wrongCount: total - correctCount,
+      percentage,
+      passPercentage,
+      passed,
+      durationSeconds: Math.round((Date.now() - this.session.startedAt) / 1000),
+      items: evaluatedItems
+    };
+
+    this.storage.recordSessionHistory(resultObj);
+    this.lastResult = resultObj;
+    this.resultFilter = 'all';
+    this.session = null;
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    this.render();
+  }
+
+  retryWrongQuestionsFromResult() {
+    if (!this.lastResult) return;
+    const catalog = this.storage.getCatalogById(this.lastResult.catalogId);
+    if (!catalog) return;
+
+    const wrongNums = new Set(
+      this.lastResult.items.filter(i => !i.isCorrect).map(i => i.questionNumber)
+    );
+    const wrongQuestions = catalog.questions.filter(q => wrongNums.has(q.number));
+    if (wrongQuestions.length === 0) return;
+
+    this.selectedCatalogId = catalog.id;
+    this.startPractice(wrongQuestions, `Wiederholung (${wrongQuestions.length} falsche Fragen)`);
+  }
+
+  startWrongQuestionsPractice(catalogId = this.selectedCatalogId) {
+    const profile = this.ensureActiveProfile();
+    if (!profile) return;
+    const catalog = this.storage.getCatalogById(catalogId);
+    if (!catalog) return;
+    const stats = this.storage.getCatalogStatsForProfile(catalog.id, profile);
+    const wrongNums = new Set(stats.wrongQuestionNumbers);
+    const wrongQuestions = catalog.questions.filter(q => wrongNums.has(q.number));
+    if (wrongQuestions.length === 0) {
+      alert('Super! Du hast aktuell keine offenen Fehlerfragen in diesem Fragebogen.');
+      return;
+    }
+    this.selectedCatalogId = catalog.id;
+    this.currentTab = 'home';
+    this.startPractice(wrongQuestions, `Problemfragen (${wrongQuestions.length} Fehler)`);
+  }
+
+  confirmResetCatalogProgress(catalogId) {
+    const profile = this.storage.getActiveProfile();
+    const modalRoot = document.getElementById('modal-root');
+    if (!profile || !modalRoot) return;
+    modalRoot.innerHTML = `
+      <div class="modal-backdrop" onclick="if(event.target===this) app.closeModal()">
+        <div class="modal-box" style="max-width:420px;">
+          <h3 style="margin:0 0 8px 0;">Fortschritt zurücksetzen?</h3>
+          <p style="font-size:0.86rem; color:var(--text-muted); margin:0 0 14px 0;">
+            Lernstand und Verlauf von <strong>${this.escapeHtml(profile.name)}</strong> für diesen Fragebogen werden gelöscht.
+          </p>
+          <label class="targeted-list-option" style="margin-bottom:16px;">
+            <input type="checkbox" id="reset-clear-bookmarks" />
+            <span class="targeted-list-text">
+              <strong>⭐ Merkliste ebenfalls leeren</strong>
+              <span>Ohne Haken bleiben deine gemerkten Fragen erhalten.</span>
+            </span>
+          </label>
+          <div style="display:flex; gap:10px;">
+            <button class="btn btn-outline" style="flex:1" onclick="app.closeModal()">Abbrechen</button>
+            <button class="btn btn-danger-outline" style="flex:2" data-cat-id="${this.escapeHtml(catalogId)}"
+                    onclick="app.resetCatalogProgress(this.dataset.catId, document.getElementById('reset-clear-bookmarks').checked)">
+              Zurücksetzen
+            </button>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  resetCatalogProgress(catalogId, clearBookmarks) {
+    this.storage.resetProfileCatalogProgress(catalogId, { keepBookmarks: !clearBookmarks });
+    this.closeModal();
+    this.render();
+  }
+
+  confirmDeleteProfile(profileId) {
+    const prof = this.storage.getProfiles().find(p => p.id === profileId);
+    if (!prof || this.storage.getProfiles().length <= 1) return;
+    if (!confirm(`Profil „${prof.name}“ wirklich löschen?`)) return;
+    this.storage.deleteProfile(profileId);
+    this.render();
+  }
+
+  confirmDeleteCatalog(catalogId) {
+    const cat = this.storage.getCatalogs().find(c => c.id === catalogId);
+    if (!cat) return;
+    if (!confirm(`Fragebogen „${cat.title}“ wirklich komplett löschen?`)) return;
+    this.storage.deleteCatalog(catalogId);
+    this.devEditingCatalogId = this.storage.getCatalogs()[0]?.id;
+    this.render();
+  }
+
+  confirmDeleteDocument(docId) {
+    const doc = this.storage.getDocumentById(docId);
+    if (!doc) return;
+    if (!confirm(`Dokument „${doc.title}“ wirklich löschen?`)) return;
+    if (this.isLocalPdfDoc(doc)) {
+      this.removeDocOffline(doc.url);
+    }
+    this.storage.deleteDocument(docId);
+    this.render();
+  }
+
+  // ==================== PROFILE MODAL (OHNE DIENSTGRAD) ====================
+
+  openCreateProfileModal() {
+    const modalRoot = document.getElementById('modal-root');
+    if (!modalRoot) return;
+
+    const AVATAR_COLORS = window.PROFILE_PICKER_COLORS;
+    let selectedColor = AVATAR_COLORS[Math.floor(Math.random() * AVATAR_COLORS.length)];
+
+    const renderModal = () => {
+      modalRoot.innerHTML = `
+        <div class="modal-backdrop" onclick="if(event.target===this) app.closeModal()">
+          <div class="modal-box">
+            <h3 style="margin:0 0 6px 0; font-size:1.2rem;">👤 Neues Profil anlegen</h3>
+            <p style="margin:0 0 16px 0; font-size:0.86rem; color:var(--text-muted);">
+              Lege dein persönliches Profil an, um deinen individuellen Lernfortschritt und deine Prüfungsergebnisse zu speichern.
+            </p>
+            <div class="input-group" style="margin-bottom:14px;">
+              <label>Dein Name / Vorname</label>
+              <input type="text" id="new-profile-name" class="form-input" placeholder="z. B. Max Mustermann" autofocus
+                     onkeydown="if(event.key==='Enter') app.confirmCreateProfile()" />
+            </div>
+            <div class="input-group" style="margin-bottom:18px;">
+              <label>Profilfarbe wählen</label>
+              <div class="color-swatches">
+                ${AVATAR_COLORS.map(c => `
+                  <div class="color-swatch ${c === selectedColor ? 'selected' : ''}"
+                       style="background:${c}"
+                       onclick="document.querySelectorAll('.color-swatch').forEach(el=>el.classList.remove('selected')); this.classList.add('selected'); this.dataset.picked='1'; window._pickedProfileColor='${c}';">
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+            <div style="display:flex; gap:10px;">
+              <button class="btn btn-outline" style="flex:1" onclick="app.closeModal()">Abbrechen</button>
+              <button class="btn btn-primary" style="flex:2" onclick="app.confirmCreateProfile()">Profil erstellen</button>
+            </div>
+          </div>
+        </div>
+      `;
+      window._pickedProfileColor = selectedColor;
+      setTimeout(() => document.getElementById('new-profile-name')?.focus(), 50);
+    };
+
+    renderModal();
+  }
+
+  confirmCreateProfile() {
+    const nameInput = document.getElementById('new-profile-name');
+    const name = nameInput?.value.trim();
+    if (!name) {
+      alert('Bitte gib einen Namen für das Profil ein.');
+      nameInput?.focus();
+      return;
+    }
+    const color = window._pickedProfileColor || '#DC2626';
+    this.storage.createProfile(name, color);
+    this.closeModal();
+    this.render();
+  }
+
+  closeModal() {
+    const modalRoot = document.getElementById('modal-root');
+    if (modalRoot) modalRoot.innerHTML = '';
+  }
+
+  // ==================== MAIN RENDER ROUTER ====================
+
+  renderThemeSelectorBar() {
+    const mode = this.storage.getTheme();
+    return `
+      <div class="theme-segmented" role="group" aria-label="Darstellungsmodus">
+        <button type="button" class="theme-seg-btn ${mode === 'light' ? 'active' : ''}"
+                onclick="app.setTheme('light')">
+          ☀️ Hell
+        </button>
+        <button type="button" class="theme-seg-btn ${mode === 'dark' ? 'active' : ''}"
+                onclick="app.setTheme('dark')">
+          🌙 Dunkel
+        </button>
+        <button type="button" class="theme-seg-btn ${mode === 'auto' ? 'active' : ''}"
+                onclick="app.setTheme('auto')">
+          🌓 Automatisch
+        </button>
+      </div>
+    `;
+  }
+
+  render() {
+    this.applyTheme();
+    const root = document.getElementById('app-root');
+    if (!root) return;
+
+    // ZUGANGSKONTROLLE: Wenn das Gerät noch nicht autorisiert ist, Lock Screen anzeigen
+    if (!this.storage.isDeviceAuthorized()) {
+      root.innerHTML = this.renderLockScreen();
+      return;
+    }
+
+    const authInfo = this.storage.getAuthInfo();
+    const isPrivilegedSession = this.devUnlocked || this.adminUnlocked ||
+      (authInfo && (authInfo.role === 'dev' || authInfo.role === 'admin'));
+
+    if (!isPrivilegedSession && this.storage.needsCustomBrandingSetup()) {
+      root.innerHTML = this.renderCustomBrandingSetupScreen();
+      return;
+    }
+
+    if (this.storage.getProfiles().length === 0) {
+      root.innerHTML = this.renderMandatoryProfileSetupScreen();
+      return;
+    }
+
+    const activeProfile = this.storage.getActiveProfile();
+    const appConfig = this.storage.getAppConfig();
+    const themeMode = this.storage.getTheme();
+    const themeIcon = themeMode === 'light' ? '☀️ Hell' : (themeMode === 'dark' ? '🌙 Dunkel' : '🌓 Auto');
+    const initials = activeProfile
+      ? activeProfile.name.split(/\s+/).map(p => p[0]).join('').toUpperCase().slice(0, 2)
+      : '?';
+
+    root.innerHTML = `
+      <div class="app-shell">
+        <header class="app-header">
+          <div class="brand-wrap" onclick="app.switchTab('home')">
+            <img src="assets/app-logo.jpg" alt="LÖSCHSTOFF ACADEMY Logo" class="brand-icon" style="object-fit:cover; cursor:pointer; border-radius:10px;"
+                 onclick="app.handleLogoSecretClick(event)" title="LÖSCHSTOFF ACADEMY – Wissen. Trainieren. Einsatzbereit." />
+            <div>
+              <div class="brand-title" style="letter-spacing:0.04em;">LÖSCHSTOFF <span style="font-weight:600; font-size:0.82em; opacity:0.92;">ACADEMY</span></div>
+              <div style="font-size:0.65rem; font-weight:700; letter-spacing:0.08em; opacity:0.85; text-transform:uppercase; margin-top:1px;">
+                Wissen. Trainieren. Einsatzbereit.
+              </div>
+            </div>
+          </div>
+          <div class="header-actions">
+            <button class="theme-pill-btn" onclick="app.cycleTheme()" title="Design umschalten (Hell / Dunkel / Automatisch)">
+              <span>${themeIcon}</span>
+            </button>
+            <button class="profile-pill" onclick="app.switchTab('profiles')" title="Profil wechseln oder verwalten">
+              <span class="profile-avatar" style="background:${activeProfile ? activeProfile.color : '#64748B'}">
+                ${this.escapeHtml(initials)}
+              </span>
+              <span>${activeProfile ? this.escapeHtml(activeProfile.name) : 'Profil'} ▾</span>
+            </button>
+          </div>
+        </header>
+
+        <main class="main-content">
+          ${this.renderMainView()}
+          <footer style="text-align:center; padding:18px 12px 8px 12px; font-size:0.76rem; color:var(--text-muted); opacity:0.85;">
+            <strong>LÖSCHSTOFF ACADEMY</strong> · Wissen. Trainieren. Einsatzbereit.<br/>
+            Entwickelt von <strong>Nico Galicki</strong>
+          </footer>
+        </main>
+
+        ${!this.session ? this.renderBottomNav() : ''}
+      </div>
+    `;
+    this.showCatalogUpdatePopupIfNeeded();
+  }
+
+  renderBottomNav() {
+    const tabs = [
+      { id: 'home', icon: '🎯', label: 'Üben & Prüfung' },
+      { id: 'docs', icon: '📚', label: 'Lernmaterial' },
+      { id: 'stats', icon: '📊', label: 'Statistik' },
+      { id: 'profiles', icon: '👥', label: 'Profile' }
+    ];
+
+    if (this.adminUnlocked) {
+      tabs.push({ id: 'admin', icon: '🛡️', label: 'Admin' });
+    }
+
+    if (this.devUnlocked) {
+      tabs.push({ id: 'dev', icon: '⚙️', label: 'Entwickler' });
+    }
+
+    tabs.push({ id: 'install', icon: '📲', label: 'App-Infos' });
+
+    return `
+      <nav class="bottom-nav">
+        ${tabs.map(t => `
+          <button class="nav-btn ${this.currentTab === t.id ? 'active' : ''}"
+                  onclick="app.switchTab('${t.id}')">
+            <span class="nav-icon">${t.icon}</span>
+            <span>${t.label}</span>
+          </button>
+        `).join('')}
+      </nav>
+    `;
+  }
+
+  renderMainView() {
+    if (this.session) {
+      return this.renderQuizSessionView();
+    }
+    if (this.lastResult) {
+      return this.renderEvaluationView(this.lastResult);
+    }
+
+    switch (this.currentTab) {
+      case 'docs':
+        return this.renderDocumentsView();
+      case 'stats':
+        return this.renderStatsView();
+      case 'profiles':
+        return this.renderProfilesView();
+      case 'admin':
+        return this.renderAdminView();
+      case 'dev':
+        return this.renderDeveloperView();
+      case 'install':
+        return this.renderInstallView();
+      case 'home':
+      default:
+        return this.renderHomeView();
+    }
+  }
+
+  dismissCatalogUpdateNotice() {
+    this.storage.getNewCatalogIds(); // „Neu“ vor dem Bestätigen sicher vermerken
+    this.storage.acknowledgeCatalogUpdates();
+    this.closeModal();
+    this.render();
+  }
+
+  // Popup bei neuen oder geänderten Fragebögen: nur auf der Startseite und nur, wenn kein anderes Fenster offen ist
+  showCatalogUpdatePopupIfNeeded() {
+    if (this.currentTab !== 'home' || this.session || this.lastResult) return;
+    const modalRoot = document.getElementById('modal-root');
+    if (!modalRoot || modalRoot.innerHTML.trim()) return;
+
+    const { added, changed } = this.storage.getCatalogUpdateGroups();
+    if (added.length === 0 && changed.length === 0) return;
+
+    const title = added.length > 0 && changed.length > 0
+      ? '🆕 Neue und aktualisierte Fragebögen'
+      : (added.length > 0
+        ? (added.length === 1 ? '🆕 Neuer Fragebogen' : '🆕 Neue Fragebögen')
+        : (changed.length === 1 ? '🔄 Fragebogen aktualisiert' : '🔄 Fragebögen aktualisiert'));
+
+    const renderSection = (heading, list, metaFn) => list.length === 0 ? '' : `
+      <div style="font-weight:800; font-size:0.9rem; margin:12px 0 4px 0;">${heading}</div>
+      <ul style="margin:0; padding-left:18px; font-size:0.86rem; color:var(--text-muted); line-height:1.5;">
+        ${list.map(cat => `
+          <li>
+            <strong style="color:var(--text-main);">${this.escapeHtml(cat.title)}</strong>
+            (${metaFn(cat)})
+          </li>
+        `).join('')}
+      </ul>
+    `;
+
+    modalRoot.innerHTML = `
+      <div class="modal-backdrop" data-lock-modal="1">
+        <div class="modal-box" style="max-width:460px;">
+          <h3 style="margin:0 0 6px 0;">${title}</h3>
+          <p style="margin:0; font-size:0.88rem; color:var(--text-main); line-height:1.45;">
+            In dieser App-Version gibt es Neuigkeiten bei deinen Fragebögen. Dein Lernstand bleibt erhalten.
+          </p>
+          ${renderSection('🆕 Neue Fragebögen', added, cat => `${(cat.questions || []).length} Fragen`)}
+          ${renderSection('🔄 Aktualisierte Fragebögen', changed, cat => `${(cat.questions || []).length} Fragen${cat.updatedAt ? ` · Stand ${this.escapeHtml(cat.updatedAt)}` : ''}`)}
+          ${added.length > 0 ? `
+            <p style="margin:12px 0 0 0; font-size:0.8rem; color:var(--text-muted); line-height:1.4;">
+              Neue Fragebögen sind in der Liste „1. Fragebogen wählen“ mit 🆕 Neu gekennzeichnet.
+            </p>
+          ` : ''}
+          <button type="button" class="btn btn-primary btn-block" style="margin-top:16px; font-weight:800;" onclick="app.dismissCatalogUpdateNotice()">
+            ✓ Verstanden
+          </button>
+        </div>
+      </div>
+    `;
+  }
+
+  // ==================== VIEW 1: HOME (ÜBEN & PRÜFUNG) ====================
+
+  renderHomeView() {
+    const catalogs = this.getVisibleCatalogs();
+    const newCatalogIds = this.storage.getNewCatalogIds();
+    const activeCatalog = this.getSelectedCatalog();
+    const activeProfile = this.storage.getActiveProfile();
+    const stats = activeCatalog
+      ? this.storage.getCatalogStatsForProfile(activeCatalog.id, activeProfile)
+      : null;
+
+    const pendingUnlockCat = this.pendingCatalogUnlock
+      ? this.storage.getCatalogs().find(c => c.id === this.pendingCatalogUnlock.catalogId)
+      : null;
+
+    const maxQ = activeCatalog?.questions.length || 1;
+    const minNum = activeCatalog && activeCatalog.questions.length
+      ? Math.min(...activeCatalog.questions.map(q => q.number))
+      : 1;
+    const maxNum = activeCatalog && activeCatalog.questions.length
+      ? Math.max(...activeCatalog.questions.map(q => q.number))
+      : 1;
+
+    const correctPct = stats && stats.totalQuestions > 0
+      ? Math.round((stats.masteredCount / stats.totalQuestions) * 100)
+      : 0;
+    const wrongPct = stats && stats.totalQuestions > 0
+      ? Math.round((stats.wrongCount / stats.totalQuestions) * 100)
+      : 0;
+
+    const appConfig = this.storage.getAppConfig();
+    const isCustomBrand = this.storage.isCustomBrandingMode();
+    const hasLogo = Boolean(appConfig.logo);
+    const customLogo = appConfig.logo || 'assets/app-logo.jpg';
+    const fwName = appConfig.feuerwehrName || 'Freiwillige Feuerwehr';
+
+    return `
+      <!-- STARTSEITEN-BANNER MIT EIGENEM FEUERWEHR-LOGO / WAPPEN -->
+      <div class="card" style="background:linear-gradient(135deg, #1E293B 0%, #0F172A 100%); color:#FFF; border:none; padding:18px 20px;">
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap;">
+          <div style="display:flex; align-items:center; gap:16px; flex:1; min-width:230px;">
+            ${isCustomBrand && !hasLogo ? `
+              <label title="Wappen deiner Feuerwehr – hier hinzufügen"
+                     style="width:92px; min-height:76px; border-radius:14px; border:2px dashed rgba(245, 158, 11, 0.75); background:rgba(255,255,255,0.08); display:flex; flex-direction:column; align-items:center; justify-content:center; padding:6px; text-align:center; cursor:pointer; flex-shrink:0; gap:2px;">
+                <span style="font-size:1.15rem; line-height:1;">🛡️</span>
+                <span style="font-size:0.62rem; font-weight:800; line-height:1.15; color:#FDE68A;">Wappen deiner Feuerwehr</span>
+                <span style="font-size:0.6rem; font-weight:700; color:#CBD5E1; text-decoration:underline;">hier hinzufügen</span>
+                <input type="file" accept="image/*" style="display:none;" onchange="app.handleUserBrandingLogoUpload(this.files[0])" />
+              </label>
+            ` : `
+              <img src="${this.escapeHtml(customLogo)}"
+                   alt="Feuerwehr Logo"
+                   onclick="app.openImageLightbox(this.src, 'Feuerwehr-Logo')"
+                   style="width:68px; height:68px; border-radius:16px; object-fit:contain; background:rgba(255,255,255,0.08); padding:4px; border:2px solid rgba(255,255,255,0.2); box-shadow:0 4px 12px rgba(0,0,0,0.35); flex-shrink:0; cursor:zoom-in;" />
+            `}
+            <div>
+              <div style="font-size:0.75rem; font-weight:800; text-transform:uppercase; letter-spacing:0.06em; color:var(--fw-gold); margin-bottom:2px;">
+                🚒 ${this.escapeHtml(fwName)}
+              </div>
+              <h2 style="margin:0 0 4px 0; font-size:1.18rem; font-weight:900; color:#FFF;">
+                Hallo, ${this.escapeHtml(activeProfile.name)}!
+              </h2>
+              <p style="margin:0; font-size:0.84rem; color:#CBD5E1; line-height:1.35;">
+                Dein persönlicher Lernstand wird automatisch auf diesem Gerät gespeichert.
+              </p>
+            </div>
+          </div>
+          <button class="btn btn-outline btn-sm" style="border-color:rgba(255,255,255,0.25); color:#FFF; background:rgba(255,255,255,0.08);" onclick="app.switchTab('stats')">
+            📊 Meine Statistik
+          </button>
+        </div>
+      </div>
+
+      ${this.pendingCatalogUnlock ? `
+        <!-- FREISCHALT-DIALOG FÜR EINZELNEN FRAGEBOGEN -->
+        <div class="card" style="border:2px solid var(--fw-gold); background:var(--bg-card);">
+          <div class="card-header" style="margin-bottom:10px;">
+            <div>
+              <span class="badge" style="background:var(--fw-gold); color:#0F172A; font-weight:800; margin-bottom:6px;">
+                🔓 Lehrgang freischalten
+              </span>
+              <h2 class="card-title" style="margin:0;">
+                ${pendingUnlockCat ? this.escapeHtml(pendingUnlockCat.title) : 'Geschützter Fragebogen'}
+              </h2>
+              <p class="card-subtitle" style="margin-top:4px;">
+                Gib den Freischaltcode aus der Nachricht deines Administrators ein, um diesen Fragebogen dauerhaft auf diesem Gerät freizuschalten.
+              </p>
+            </div>
+          </div>
+          <form onsubmit="event.preventDefault(); app.submitCatalogUnlockCode();">
+            <div class="input-group" style="margin-bottom:12px;">
+              <label>Freischaltcode eingeben</label>
+              <input type="text" id="catalog-unlock-code-input" class="form-input"
+                     placeholder="Freischaltcode eingeben" autocomplete="off"
+                     style="font-weight:900; font-size:1.15rem; text-align:center; letter-spacing:0.18em; text-transform:uppercase;" required autofocus />
+            </div>
+            <div style="display:flex; gap:10px; flex-wrap:wrap;">
+              <button type="button" class="btn btn-outline" style="flex:1;" onclick="app.cancelCatalogUnlock()">
+                Abbrechen
+              </button>
+              <button type="submit" class="btn btn-primary" style="flex:2; font-weight:800;">
+                🔓 Fragebogen freischalten
+              </button>
+            </div>
+          </form>
+        </div>
+      ` : ''}
+
+      <!-- FRAGEBOGEN AUSWAHL -->
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">1. Fragebogen wählen</h2>
+            <p class="card-subtitle">Wähle den Fragenkatalog aus, für den du üben möchtest</p>
+          </div>
+          <span class="badge badge-slate">${catalogs.length} ${catalogs.length === 1 ? 'Katalog' : 'Kataloge'}</span>
+        </div>
+
+        ${catalogs.length === 0 ? `
+          <div style="text-align:center; padding:24px 16px; background:var(--bg-subtle); border-radius:var(--radius-md); border:1px dashed var(--input-border);">
+            <p style="margin:0; color:var(--text-muted); font-size:0.9rem; line-height:1.5;">
+              Aktuell ist auf diesem Gerät noch kein Fragebogen freigeschaltet.<br/>
+              Öffne den persönlichen Freischalt-Link deines Administrators, um deinen Lehrgang freizuschalten.
+            </p>
+          </div>
+        ` : `
+          <div class="catalog-grid">
+            ${catalogs.map(cat => {
+              const catStats = this.storage.getCatalogStatsForProfile(cat.id, activeProfile);
+              const isSelected = cat.id === activeCatalog?.id;
+              return `
+                <div class="catalog-item ${isSelected ? 'selected' : ''}"
+                     data-cat-id="${this.escapeHtml(cat.id)}"
+                     onclick="app.selectCatalog(this.dataset.catId)">
+                  <div class="catalog-icon">${cat.icon || '🚒'}</div>
+                  <div class="catalog-info">
+                    <div class="catalog-name">
+                      ${this.escapeHtml(cat.title)}
+                      ${newCatalogIds.includes(cat.id) ? `<span class="badge" style="margin-left:6px; font-size:0.7rem; background:var(--fw-gold); color:#0F172A; font-weight:800;">🆕 Neu</span>` : ''}
+                    </div>
+                    <div class="catalog-meta">
+                      ${cat.questions.length} Fragen im Katalog ·
+                      Prüfung: ${Math.min(cat.examConfig?.questionCount || 50, cat.questions.length)} Fragen (${cat.examConfig?.passPercentage || 75}% zum Bestehen)
+                    </div>
+                    ${activeProfile ? `
+                      <div style="margin-top:6px; font-size:0.76rem; font-weight:700; color:${catStats.masteredPercent >= 75 ? 'var(--success-border)' : 'var(--text-muted)'};">
+                        Lernstand (${this.escapeHtml(activeProfile.name)}): ${catStats.masteredCount}/${catStats.totalQuestions} gemeistert (${catStats.masteredPercent}%)
+                      </div>
+                    ` : ''}
+                  </div>
+                  <div style="font-size:1.2rem; color:${isSelected ? 'var(--accent-text)' : '#CBD5E1'};">
+                    ${isSelected ? '●' : '○'}
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        `}
+
+        ${activeCatalog && stats ? `
+          <div style="margin-top:14px; padding-top:14px; border-top:1px solid var(--border-color);">
+            <div style="display:flex; justify-content:space-between; font-size:0.8rem; font-weight:700; margin-bottom:6px;">
+              <span style="color:#16A34A;">✓ ${stats.masteredCount} Sicher gewusst</span>
+              <span style="color:var(--danger-label);">✗ ${stats.wrongCount} Fehlerfragen</span>
+              <span style="color:var(--text-muted);">○ ${stats.unseenCount} Offen</span>
+            </div>
+            <div class="progress-bar-track">
+              <div class="progress-seg-correct" style="width:${correctPct}%"></div>
+              <div class="progress-seg-wrong" style="width:${wrongPct}%"></div>
+            </div>
+          </div>
+        ` : ''}
+      </div>
+
+      ${activeCatalog ? `
+        <!-- MODUS AUSWAHL: ÜBEN vs. PRÜFUNG -->
+        <div class="mode-grid">
+          <!-- ÜBUNGSMODUS -->
+          <div class="mode-card practice-card">
+            <div>
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                <span class="badge badge-green">Lernmodus</span>
+                <span style="font-size:0.78rem; color:var(--text-muted); font-weight:700;">Sofort-Feedback</span>
+              </div>
+              <h3 style="margin:0 0 6px 0; font-size:1.15rem;">📚 Fragen üben</h3>
+              <p style="margin:0 0 14px 0; font-size:0.84rem; color:var(--text-muted); line-height:1.4;">
+                Jede angetippte Antwort wird <strong>sofort grün oder rot</strong> ausgewertet. Der Weiter-Button erscheint erst, wenn alle richtigen Antworten gefunden wurden.
+              </p>
+
+              <div style="display:flex; flex-direction:column; gap:8px; margin-bottom:12px;">
+                <label class="catalog-item ${this.practiceModeType === 'all' ? 'selected' : ''}" style="padding:10px 12px;"
+                       onclick="app.practiceModeType='all'; app.render();">
+                  <input type="radio" name="pmode" ${this.practiceModeType === 'all' ? 'checked' : ''} />
+                  <div style="font-size:0.88rem; font-weight:700;">
+                    Alle Fragen üben (Frage ${minNum} bis ${maxNum})
+                  </div>
+                </label>
+
+                <label class="catalog-item ${this.practiceModeType === 'range' ? 'selected' : ''}" style="padding:10px 12px;"
+                       onclick="app.practiceModeType='range'; app.render();">
+                  <input type="radio" name="pmode" ${this.practiceModeType === 'range' ? 'checked' : ''} />
+                  <div style="font-size:0.88rem; font-weight:700;">
+                    Bestimmten Bereich üben (z. B. Frage 11 bis 23)
+                  </div>
+                </label>
+
+                ${this.practiceModeType === 'range' ? `
+                  <div style="padding:10px 12px; background:var(--bg-subtle); border-radius:var(--radius-sm); border:1px solid var(--border-color);">
+                    <div class="range-inputs">
+                      <div class="input-group">
+                        <label>Von Frage</label>
+                        <input type="number" class="form-input" min="${minNum}" max="${maxNum}" value="${this.rangeFrom}"
+                               onchange="app.rangeFrom = Math.max(${minNum}, Math.min(${maxNum}, parseInt(this.value,10)||1)); app.render();" />
+                      </div>
+                      <div style="font-weight:800; padding-top:18px;">bis</div>
+                      <div class="input-group">
+                        <label>Bis Frage</label>
+                        <input type="number" class="form-input" min="${minNum}" max="${maxNum}" value="${this.rangeTo}"
+                               onchange="app.rangeTo = Math.max(${minNum}, Math.min(${maxNum}, parseInt(this.value,10)||${maxNum})); app.render();" />
+                      </div>
+                    </div>
+                    <div class="quick-ranges">
+                      ${[
+                        [1, 15],
+                        [11, 23],
+                        [16, 30],
+                        [31, maxNum]
+                      ]
+                        .map(([from, to]) => [Math.max(minNum, from), Math.min(maxNum, to)])
+                        .filter(([from, to]) => from <= maxNum && to > from)
+                        .map(([from, to]) => `
+                          <button class="chip-btn ${this.rangeFrom === from && this.rangeTo === to ? 'active' : ''}"
+                                  onclick="app.rangeFrom=${from}; app.rangeTo=${to}; app.render();">${from} – ${to}</button>
+                        `).join('')}
+                    </div>
+                  </div>
+                ` : ''}
+
+                <label class="catalog-item ${this.practiceModeType === 'mistakes' ? 'selected' : ''}" style="padding:10px 12px;"
+                       onclick="app.practiceModeType='mistakes'; app.render(); app.openTargetedPracticeModal({ resetSelection: true });">
+                  <input type="radio" name="pmode" ${this.practiceModeType === 'mistakes' ? 'checked' : ''} />
+                  <div style="font-size:0.88rem; font-weight:700;">
+                    Gezielt Fehler & offene Fragen
+                    <div style="font-size:0.76rem; font-weight:600; color:var(--text-muted);">
+                      Fehler ${stats?.wrongCount || 0} · Offen ${stats?.unseenCount || 0} · 1× geübt ${stats?.practicedOnceCount || 0} · ⭐ ${stats?.bookmarkedCount || 0}
+                    </div>
+                  </div>
+                </label>
+              </div>
+            </div>
+
+            <button class="btn btn-success btn-block" onclick="app.startPractice()">
+              ▶ Übung jetzt starten
+            </button>
+          </div>
+
+          <!-- PRÜFUNGSMODUS -->
+          <div class="mode-card exam-card">
+            <div>
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                <span class="badge badge-red">Ernstfall-Simulation</span>
+                <span style="font-size:0.78rem; color:var(--text-muted); font-weight:700;">Auswertung am Ende</span>
+              </div>
+              <h3 style="margin:0 0 6px 0; font-size:1.15rem;">🎓 Prüfungssimulation</h3>
+              <p style="margin:0 0 14px 0; font-size:0.84rem; color:var(--text-muted); line-height:1.4;">
+                Übe unter echten Prüfungsbedingungen wie beim schriftlichen Leistungsnachweis. Während des Tests gibt es keine Hilfe – erst bei Abgabe folgt die Endauswertung!
+              </p>
+
+              <div style="background:var(--bg-selected-red); border:1px solid var(--border-selected-red); border-radius:var(--radius-md); padding:12px 14px; margin-bottom:14px;">
+                <div style="font-size:0.8rem; font-weight:800; color:var(--exam-box-title); text-transform:uppercase; margin-bottom:8px;">
+                  Prüfungsbedingungen (${this.escapeHtml(activeCatalog.title)})
+                </div>
+                <div style="display:flex; justify-content:space-between; font-size:0.86rem; padding:4px 0; border-bottom:1px dashed var(--border-selected-red);">
+                  <span>Zufällige Fragen:</span>
+                  <strong>${Math.min(activeCatalog.examConfig?.questionCount || 50, maxQ)} aus ${maxQ} Fragen</strong>
+                </div>
+                <div style="display:flex; justify-content:space-between; font-size:0.86rem; padding:4px 0; border-bottom:1px dashed var(--border-selected-red);">
+                  <span>Bestehensgrenze:</span>
+                  <strong>mind. ${activeCatalog.examConfig?.passPercentage || 75}% richtig</strong>
+                </div>
+                <div style="display:flex; justify-content:space-between; font-size:0.86rem; padding:4px 0;">
+                  <span>Zeitlimit:</span>
+                  <strong>${activeCatalog.examConfig?.timeLimitMinutes ? activeCatalog.examConfig.timeLimitMinutes + ' Minuten' : 'Kein Zeitlimit'}</strong>
+                </div>
+              </div>
+
+              ${stats?.lastExam ? `
+                <div style="font-size:0.8rem; color:var(--text-muted); margin-bottom:8px;">
+                  Letzte Prüfung: <strong style="color:${stats.lastExam.passed ? '#16A34A' : 'var(--danger-label)'}">
+                    ${stats.lastExam.percentage}% (${stats.lastExam.passed ? 'Bestanden' : 'Nicht bestanden'})
+                  </strong>
+                </div>
+              ` : ''}
+            </div>
+
+            <button class="btn btn-primary btn-block" onclick="app.startExam()">
+              📝 Prüfung starten (${Math.min(activeCatalog.examConfig?.questionCount || 50, maxQ)} Fragen)
+            </button>
+          </div>
+        </div>
+      ` : ''}
+    `;
+  }
+
+  // ==================== VIEW 2: QUIZ SESSION (PRACTICE & EXAM) ====================
+
+  renderQuizSessionView() {
+    const s = this.session;
+    const item = s.items[s.currentIndex];
+    const total = s.items.length;
+    const isPractice = s.mode === 'practice';
+    const letters = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
+
+    const totalCorrectAnswers = item.answers.filter(a => a.isCorrect).length;
+    const foundCorrectAnswers = item.answers.filter(a => a.isCorrect && a.clicked).length;
+    const remainingCorrect = totalCorrectAnswers - foundCorrectAnswers;
+    const progressPct = Math.round(((s.currentIndex + 1) / total) * 100);
+
+    return `
+      <div class="quiz-topbar">
+        <button class="btn btn-outline btn-sm" onclick="app.switchTab('home')">
+          ✕ Beenden
+        </button>
+        <div style="text-align:center;">
+          <div style="font-size:0.75rem; font-weight:800; color:var(--text-muted); text-transform:uppercase;">
+            ${this.escapeHtml(s.modeLabel)}
+          </div>
+          <div style="font-size:0.9rem; font-weight:800;">
+            Frage ${s.currentIndex + 1} von ${total}
+          </div>
+        </div>
+        ${!isPractice && s.timeLimitSeconds > 0 ? `
+          <span id="exam-timer-display" class="badge badge-red" style="font-size:0.85rem;">
+            ⏱ ${this.formatSeconds(s.remainingSeconds)}
+          </span>
+        ` : `
+          <span class="badge ${isPractice ? 'badge-green' : 'badge-red'}">
+            ${isPractice ? 'Übung' : 'Prüfung'}
+          </span>
+        `}
+      </div>
+
+      <div class="progress-bar-track" style="height:6px; margin-bottom:12px;">
+        <div style="background:${isPractice ? '#16A34A' : 'var(--fw-red)'}; width:${progressPct}%; height:100%; transition:width 0.2s ease;"></div>
+      </div>
+
+      ${!isPractice ? `
+        <div class="exam-nav-strip">
+          ${s.items.map((it, idx) => {
+            const isAns = it.answers.some(a => a.selected);
+            const isCurr = idx === s.currentIndex;
+            return `
+              <button class="exam-q-pill ${isAns ? 'answered' : ''} ${isCurr ? 'current' : ''}"
+                      onclick="app.jumpToQuestion(${idx})"
+                      title="Frage Nr. ${it.questionNumber}">
+                ${idx + 1}
+              </button>
+            `;
+          }).join('')}
+        </div>
+      ` : ''}
+
+      <div class="question-card">
+        <div class="question-meta-row">
+          <span class="question-number-tag">Katalog-Frage Nr. ${item.questionNumber}</span>
+          <span style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <span class="badge badge-slate">
+              ${totalCorrectAnswers > 1 ? `Multiple-Choice (${totalCorrectAnswers} richtige Antworten)` : '1 richtige Antwort'}
+            </span>
+            ${isPractice ? this.renderBookmarkButton(s.catalogId, item.questionNumber) : ''}
+          </span>
+        </div>
+
+        <h2 class="question-text">${this.escapeHtml(item.question)}</h2>
+
+        ${item.image ? `
+          <div class="question-image-wrap" style="margin:12px 0 16px 0; text-align:center;">
+            <img src="${this.escapeHtml(item.image)}" alt="Fragenbild"
+                 onclick="app.openImageLightbox(this.src, 'Katalog-Frage Nr. ${item.questionNumber}')"
+                 style="max-width:100%; max-height:260px; border-radius:12px; border:2px solid var(--border-color); box-shadow:0 2px 8px rgba(0,0,0,0.12); cursor:zoom-in;" />
+            <div style="font-size:0.75rem; color:var(--text-muted); margin-top:4px;">🔍 Antippen zum Vergrößern</div>
+          </div>
+        ` : ''}
+
+        <div class="answers-list">
+          ${item.answers.map((ans, idx) => {
+            const letter = letters[idx] || String(idx + 1);
+
+            if (isPractice) {
+              let stateClass = '';
+              let statusHtml = '<span style="color:#94A3B8; font-size:0.8rem;">Antippen</span>';
+
+              if (ans.clicked) {
+                if (ans.isCorrect) {
+                  stateClass = 'practice-correct locked';
+                  statusHtml = '<span>✓ Richtig</span>';
+                } else {
+                  stateClass = 'practice-wrong locked';
+                  statusHtml = '<span>✗ Falsch</span>';
+                }
+              } else if (item.completed) {
+                stateClass = 'locked';
+                statusHtml = '';
+              }
+
+              return `
+                <button type="button"
+                        class="answer-slot ${stateClass}"
+                        onclick="app.handleAnswerClick(${idx})">
+                  <span class="slot-letter">${letter}</span>
+                  <span class="slot-text">${this.escapeHtml(ans.text)}</span>
+                  <span class="slot-status">${statusHtml}</span>
+                </button>
+              `;
+            } else {
+              const selClass = ans.selected ? 'exam-selected' : '';
+              return `
+                <button type="button"
+                        class="answer-slot ${selClass}"
+                        onclick="app.handleAnswerClick(${idx})">
+                  <span class="slot-letter">${letter}</span>
+                  <span class="slot-text">${this.escapeHtml(ans.text)}</span>
+                  <span class="exam-checkbox">${ans.selected ? '✕' : ''}</span>
+                </button>
+              `;
+            }
+          }).join('')}
+        </div>
+
+        ${isPractice ? `
+          ${item.completed ? `
+            ${item.explanation ? `
+              <div class="explanation-box">
+                <strong>💡 Erklärung / Merksatz:</strong><br/>
+                ${this.escapeHtml(item.explanation)}
+              </div>
+            ` : ''}
+            <div style="margin-top:16px;">
+              <button class="btn btn-success btn-block" onclick="app.nextQuestion()">
+                ${s.currentIndex < total - 1 ? 'Weiter zur nächsten Frage →' : 'Übung abschließen & Auswertung anzeigen →'}
+              </button>
+            </div>
+          ` : `
+            <div class="practice-hint-banner">
+              👆 Wähle ${remainingCorrect === totalCorrectAnswers
+                ? (totalCorrectAnswers > 1 ? `alle ${totalCorrectAnswers} richtigen Antworten` : 'die richtige Antwort')
+                : `noch ${remainingCorrect} weitere richtige Antwort(en)`} aus, um den <strong>Weiter-Button</strong> freizuschalten.
+            </div>
+          `}
+        ` : `
+          <div style="display:flex; gap:10px; margin-top:18px;">
+            <button class="btn btn-outline" style="flex:1"
+                    ${s.currentIndex === 0 ? 'disabled' : ''}
+                    onclick="app.prevQuestion()">
+              ← Zurück
+            </button>
+            ${s.currentIndex < total - 1 ? `
+              <button class="btn btn-navy" style="flex:2" onclick="app.nextQuestion()">
+                Nächste Frage →
+              </button>
+            ` : `
+              <button class="btn btn-primary" style="flex:2" onclick="app.finishExam(false)">
+                🎓 Prüfung abgeben & auswerten
+              </button>
+            `}
+          </div>
+
+          <div style="margin-top:12px; text-align:center;">
+            <button class="btn btn-outline btn-sm" onclick="app.finishExam(false)">
+              Prüfung vorzeitig abgeben & auswerten
+            </button>
+          </div>
+        `}
+      </div>
+    `;
+  }
+
+  // ==================== VIEW 3: EVALUATION / RESULT SCREEN ====================
+
+  renderEvaluationView(res) {
+    const letters = ['A', 'B', 'C', 'D', 'E', 'F'];
+    const evalCatalog = this.storage.getCatalogById(res.catalogId);
+    const filteredItems = res.items.filter(item => {
+      if (this.resultFilter === 'wrong') return !item.isCorrect;
+      if (this.resultFilter === 'correct') return item.isCorrect;
+      return true;
+    });
+
+    return `
+      <div class="result-hero ${res.passed ? 'passed' : 'failed'}">
+        <div style="font-size:2.4rem;">${res.passed ? '🏆' : '⚠️'}</div>
+        <h2 style="margin:6px 0 2px 0; font-size:1.5rem; font-weight:900;">
+          ${res.passed ? 'BESTANDEN!' : 'NICHT BESTANDEN'}
+        </h2>
+        <div style="font-size:0.9rem; opacity:0.92;">
+          ${this.escapeHtml(res.catalogTitle)} (${this.escapeHtml(res.modeLabel)})
+        </div>
+        <div class="result-percent">${res.percentage}%</div>
+        <div style="font-size:0.9rem; font-weight:700;">
+          ${res.correctCount} von ${res.totalQuestions} Fragen richtig
+          (mind. ${res.passPercentage}% erforderlich)
+        </div>
+      </div>
+
+      <div class="stats-kpi-grid">
+        <div class="kpi-box">
+          <div class="kpi-val" style="color:#16A34A;">${res.correctCount}</div>
+          <div class="kpi-lbl">✓ Richtige Fragen</div>
+        </div>
+        <div class="kpi-box">
+          <div class="kpi-val" style="color:var(--danger-label);">${res.wrongCount}</div>
+          <div class="kpi-lbl">✗ Falsche Fragen</div>
+        </div>
+        <div class="kpi-box">
+          <div class="kpi-val">${this.formatSeconds(res.durationSeconds || 0)}</div>
+          <div class="kpi-lbl">⏱ Dauer</div>
+        </div>
+      </div>
+
+      <div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:18px;">
+        <button class="btn btn-outline" style="flex:1" onclick="app.lastResult=null; app.switchTab('home');">
+          ← Zurück zur Übersicht
+        </button>
+        ${res.wrongCount > 0 ? `
+          <button class="btn btn-primary" style="flex:2" onclick="app.retryWrongQuestionsFromResult()">
+            🔁 ${res.wrongCount} falsche Frage(n) jetzt gezielt üben
+          </button>
+        ` : ''}
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h3 class="card-title">Einzelauswertung der Fragen</h3>
+        </div>
+
+        <div class="filter-tabs">
+          <button class="tab-btn ${this.resultFilter === 'all' ? 'active' : ''}"
+                  onclick="app.resultFilter='all'; app.render();">
+            Alle (${res.totalQuestions})
+          </button>
+          <button class="tab-btn ${this.resultFilter === 'wrong' ? 'active' : ''}"
+                  onclick="app.resultFilter='wrong'; app.render();">
+            ✗ Falsch (${res.wrongCount})
+          </button>
+          <button class="tab-btn ${this.resultFilter === 'correct' ? 'active' : ''}"
+                  onclick="app.resultFilter='correct'; app.render();">
+            ✓ Richtig (${res.correctCount})
+          </button>
+        </div>
+
+        ${filteredItems.length === 0 ? `
+          <p style="text-align:center; color:var(--text-muted); padding:16px 0;">
+            Keine Fragen in dieser Filter-Ansicht.
+          </p>
+        ` : filteredItems.map(item => {
+          const itemImg = item.image || (evalCatalog?.questions?.find(q => q.number === item.questionNumber)?.image) || '';
+          return `
+          <div class="review-item ${item.isCorrect ? 'review-correct' : 'review-wrong'}">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+              <span style="font-weight:800; font-size:0.84rem; color:var(--text-main);">
+                Frage Nr. ${item.questionNumber}
+              </span>
+              <span style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; justify-content:flex-end;">
+                <span class="badge ${item.isCorrect ? 'badge-green' : 'badge-red'}">
+                  ${item.isCorrect ? '✓ Richtig beantwortet' : '✗ Falsch / Mit Fehler'}
+                </span>
+                ${evalCatalog ? this.renderBookmarkButton(res.catalogId, item.questionNumber) : ''}
+              </span>
+            </div>
+            <div style="font-weight:700; font-size:0.96rem; margin-bottom:10px;">
+              ${this.escapeHtml(item.question)}
+            </div>
+            ${itemImg ? `
+              <div style="margin:0 0 12px 0; text-align:center;">
+                <img src="${this.escapeHtml(itemImg)}" alt="Fragenbild"
+                     onclick="app.openImageLightbox(this.src, 'Frage Nr. ${item.questionNumber}')"
+                     style="max-width:100%; max-height:200px; border-radius:10px; border:1.5px solid var(--border-color); cursor:zoom-in;" />
+                <div style="font-size:0.74rem; color:var(--text-muted); margin-top:3px;">🔍 Antippen zum Vergrößern</div>
+              </div>
+            ` : ''}
+            <div style="display:flex; flex-direction:column; gap:6px;">
+              ${item.answers.map((a, idx) => {
+                let bg = 'var(--bg-subtle)';
+                let border = 'var(--border-color)';
+                let badge = '';
+
+                if (a.isCorrect && a.userSelected) {
+                  bg = 'var(--success-bg)'; border = 'var(--success-border)';
+                  badge = '<span class="badge badge-green">✓ Deine Wahl (Richtig)</span>';
+                } else if (a.isCorrect && !a.userSelected) {
+                  bg = 'rgba(234, 179, 8, 0.18)'; border = '#CA8A04';
+                  badge = '<span class="badge" style="background:#FEF08A;color:#854D0E;">✓ Richtige Antwort (nicht gewählt)</span>';
+                } else if (!a.isCorrect && a.userSelected) {
+                  bg = 'var(--danger-bg)'; border = 'var(--danger-border)';
+                  badge = '<span class="badge badge-red">✗ Deine Wahl (Falsch)</span>';
+                }
+
+                return `
+                  <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; padding:8px 10px; border-radius:8px; background:${bg}; border:1.5px solid ${border}; font-size:0.85rem;">
+                    <span><strong>${letters[idx] || ''}:</strong> ${this.escapeHtml(a.text)}</span>
+                    ${badge}
+                  </div>
+                `;
+              }).join('')}
+            </div>
+            ${item.explanation ? `
+              <div style="margin-top:8px; font-size:0.8rem; color:var(--success-text); background:var(--success-bg); padding:8px 10px; border-radius:6px;">
+                💡 ${this.escapeHtml(item.explanation)}
+              </div>
+            ` : ''}
+          </div>
+        `;
+        }).join('')}
+      </div>
+    `;
+  }
+
+  // ==================== VIEW 4: STATISTIK & FORTSCHRITT ====================
+
+  renderStatsView() {
+    const profile = this.storage.getActiveProfile();
+    const catalogs = this.getVisibleCatalogs();
+    const catalog = this.getSelectedCatalog();
+
+    if (!profile) return '';
+
+    if (!catalog || catalogs.length === 0) {
+      return `
+        <div class="card" style="text-align:center; padding:32px 18px;">
+          <h3>🔒 Noch kein Fragebogen freigeschaltet</h3>
+          <p style="color:var(--text-muted); font-size:0.9rem;">
+            Sobald ein Fragebogen freigeschaltet ist, siehst du hier deine persönliche Lern- und Prüfungsstatistik.
+          </p>
+        </div>
+      `;
+    }
+
+    const stats = this.storage.getCatalogStatsForProfile(catalog?.id, profile);
+    const correctPct = stats.totalQuestions > 0 ? Math.round((stats.masteredCount / stats.totalQuestions) * 100) : 0;
+    const wrongPct = stats.totalQuestions > 0 ? Math.round((stats.wrongCount / stats.totalQuestions) * 100) : 0;
+
+    return `
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">📊 Statistik für ${this.escapeHtml(profile.name)}</h2>
+            <p class="card-subtitle">Persönlicher Lernfortschritt & Prüfungsergebnisse</p>
+          </div>
+          <select class="form-select" style="width:auto; font-weight:700; font-size:0.85rem;"
+                  onchange="app.selectCatalog(this.value)">
+            ${catalogs.map(c => `
+              <option value="${this.escapeHtml(c.id)}" ${c.id === catalog?.id ? 'selected' : ''}>
+                ${this.escapeHtml(c.title)}
+              </option>
+            `).join('')}
+          </select>
+        </div>
+
+        <div class="stats-kpi-grid">
+          <div class="kpi-box">
+            <div class="kpi-val" style="color:#16A34A;">${stats.masteredPercent}%</div>
+            <div class="kpi-lbl">Katalog gemeistert (${stats.masteredCount}/${stats.totalQuestions})</div>
+          </div>
+          <div class="kpi-box">
+            <div class="kpi-val" style="color:var(--accent-text);">${stats.examsPassed}/${stats.examsCount}</div>
+            <div class="kpi-lbl">Prüfungen bestanden (${stats.passRate}%)</div>
+          </div>
+          <div class="kpi-box">
+            <div class="kpi-val">${stats.avgExamPercent}%</div>
+            <div class="kpi-lbl">Ø Prüfungs-Ergebnis</div>
+          </div>
+        </div>
+
+        <div style="margin-bottom:12px;">
+          <div style="display:flex; justify-content:space-between; font-size:0.82rem; font-weight:700; margin-bottom:6px;">
+            <span style="color:#16A34A;">✓ Sicher gewusst: ${stats.masteredCount}</span>
+            <span style="color:var(--danger-label);">✗ Fehlerfragen: ${stats.wrongCount}</span>
+            <span style="color:var(--text-muted);">○ Noch offen: ${stats.unseenCount}</span>
+          </div>
+          <div class="progress-bar-track" style="height:12px;">
+            <div class="progress-seg-correct" style="width:${correctPct}%"></div>
+            <div class="progress-seg-wrong" style="width:${wrongPct}%"></div>
+          </div>
+        </div>
+
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; padding-top:10px; border-top:1px solid var(--border-color);">
+          ${stats.wrongCount > 0 ? `
+            <button class="btn btn-primary btn-sm" data-cat-id="${this.escapeHtml(catalog.id)}" onclick="app.startWrongQuestionsPractice(this.dataset.catId)">
+              🎯 ${stats.wrongCount} Problemfrage(n) jetzt üben
+            </button>
+          ` : `<span style="font-size:0.82rem; color:#16A34A; font-weight:700;">Keine offenen Fehlerfragen!</span>`}
+
+          <button class="btn btn-danger-outline btn-sm"
+                  data-cat-id="${this.escapeHtml(catalog.id)}"
+                  onclick="app.confirmResetCatalogProgress(this.dataset.catId)">
+            Fortschritt zurücksetzen
+          </button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h3 class="card-title">🕓 Letzte Prüfungen & Übungen</h3>
+        </div>
+        ${!stats.history || stats.history.length === 0 ? `
+          <p style="color:var(--text-muted); font-size:0.88rem; text-align:center; padding:14px 0;">
+            Noch keine abgeschlossenen Durchgänge für diesen Fragebogen vorhanden.
+          </p>
+        ` : `
+          <div style="display:flex; flex-direction:column; gap:10px;">
+            ${stats.history.slice(0, 20).map((h) => `
+              <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; padding:12px; border-radius:var(--radius-md); border:1px solid var(--border-color); background:var(--bg-subtle);">
+                <div>
+                  <div style="display:flex; align-items:center; gap:6px; margin-bottom:3px;">
+                    <span class="badge ${h.mode === 'exam' ? 'badge-red' : 'badge-green'}">
+                      ${h.mode === 'exam' ? '🎓 Prüfung' : '📚 Übung'}
+                    </span>
+                    <strong style="font-size:0.9rem;">${h.percentage}% (${h.correctCount}/${h.totalQuestions} richtig)</strong>
+                  </div>
+                  <div style="font-size:0.78rem; color:var(--text-muted);">
+                    ${this.escapeHtml(h.modeLabel || '')} · ${this.formatDate(h.timestamp)}
+                  </div>
+                </div>
+                <div style="display:flex; align-items:center; gap:8px;">
+                  <span class="badge ${h.passed ? 'badge-green' : 'badge-red'}">
+                    ${h.passed ? 'Bestanden' : 'Nicht best.'}
+                  </span>
+                  ${Array.isArray(h.items) ? `
+                    <button class="btn btn-outline btn-sm"
+                            data-session-id="${this.escapeHtml(h.id)}"
+                            onclick="app.viewHistorySession(this.dataset.sessionId)">
+                      Details
+                    </button>
+                  ` : ''}
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        `}
+      </div>
+    `;
+  }
+
+  viewHistorySession(sessionId) {
+    const profile = this.storage.getActiveProfile();
+    if (!profile || !Array.isArray(profile.history)) return;
+    const found = profile.history.find(h => h.id === sessionId);
+    if (found) {
+      this.lastResult = found;
+      this.resultFilter = 'all';
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      this.render();
+    }
+  }
+
+  // ==================== VIEW 5: PROFILE VERWALTEN (OHNE DIENSTGRAD) ====================
+
+  renderProfilesView() {
+    const profiles = this.storage.getProfiles();
+    const active = this.storage.getActiveProfile();
+    const activeVisibleCat = this.getSelectedCatalog();
+    const isCustomBrand = this.storage.isCustomBrandingMode();
+    const appConfig = this.storage.getAppConfig();
+
+    return `
+      <div class="card">
+        <div class="card-header" style="margin-bottom:4px;">
+          <div>
+            <h2 class="card-title">🎨 Darstellung & Design-Modus</h2>
+            <p class="card-subtitle">Wähle zwischen hellem Design, dunklem Nachtmodus oder automatischer Anpassung</p>
+          </div>
+          ${this.renderThemeSelectorBar()}
+        </div>
+      </div>
+
+      ${isCustomBrand ? `
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">🚒 Deine Feuerwehr (Name & Wappen)</h2>
+              <p class="card-subtitle">Diese Angaben bleiben lokal auf deinem Gerät gespeichert und werden bei App-Updates nicht überschrieben.</p>
+            </div>
+          </div>
+
+          <div style="display:flex; align-items:center; gap:16px; flex-wrap:wrap; margin-bottom:16px; padding-bottom:14px; border-bottom:1px solid var(--border-color);">
+            ${appConfig.logo ? `
+              <img src="${this.escapeHtml(appConfig.logo)}"
+                   alt="Feuerwehr-Wappen"
+                   style="width:68px; height:68px; border-radius:14px; object-fit:contain; background:var(--bg-subtle); padding:4px; border:2px solid var(--border-color);" />
+            ` : `
+              <label title="Wappen deiner Feuerwehr – hier hinzufügen"
+                     style="width:92px; min-height:72px; border-radius:14px; border:2px dashed var(--input-border); background:var(--bg-subtle); display:flex; flex-direction:column; align-items:center; justify-content:center; padding:6px; text-align:center; cursor:pointer; flex-shrink:0; gap:2px;">
+                <span style="font-size:1.1rem;">🛡️</span>
+                <span style="font-size:0.62rem; font-weight:800; line-height:1.15; color:var(--text-main);">Wappen deiner Feuerwehr</span>
+                <span style="font-size:0.58rem; color:var(--text-muted);">hier hinzufügen</span>
+                <input type="file" accept="image/*" style="display:none;" onchange="app.handleUserBrandingLogoUpload(this.files[0])" />
+              </label>
+            `}
+            <div style="flex:1; min-width:200px;">
+              <label style="font-size:0.8rem; font-weight:700; color:var(--text-muted); display:block; margin-bottom:4px;">
+                Wappen deiner Feuerwehr hochladen (.png, .svg, .jpg)
+              </label>
+              <input type="file" accept="image/*" class="form-input" style="padding:6px;"
+                     onchange="app.handleUserBrandingLogoUpload(this.files[0])" />
+            </div>
+            ${appConfig.logo ? `
+              <button class="btn btn-danger-outline btn-sm" onclick="app.removeUserBrandingLogo()">
+                Wappen entfernen
+              </button>
+            ` : ''}
+          </div>
+
+          <div style="display:flex; align-items:flex-end; gap:10px; flex-wrap:wrap;">
+            <div class="input-group" style="flex:1; min-width:200px;">
+              <label>Name deiner Feuerwehr</label>
+              <input type="text" id="user-branding-fw-name" class="form-input"
+                     placeholder="z. B. Freiwillige Feuerwehr Musterstadt"
+                     value="${this.escapeHtml(appConfig.feuerwehrName || '')}" />
+            </div>
+            <button class="btn btn-navy btn-sm" onclick="app.saveUserBrandingName()">
+              Speichern
+            </button>
+          </div>
+        </div>
+      ` : ''}
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">👥 Benutzer-Profile</h2>
+            <p class="card-subtitle">Jedes Profil speichert seinen eigenen Lernfortschritt und eigene Prüfungsergebnisse</p>
+          </div>
+          <button class="btn btn-primary btn-sm" onclick="app.openCreateProfileModal()">
+            + Neues Profil
+          </button>
+        </div>
+
+          <div style="display:flex; flex-direction:column; gap:10px;">
+            ${profiles.map(p => {
+              const isAct = active && active.id === p.id;
+              const initials = p.name.split(/\s+/).map(w => w[0]).join('').toUpperCase().slice(0, 2);
+              const pStats = activeVisibleCat ? this.storage.getCatalogStatsForProfile(activeVisibleCat.id, p) : null;
+              const examsCount = pStats ? pStats.examsCount : (Array.isArray(p.history) ? p.history.filter(h => h.mode === 'exam').length : 0);
+              return `
+                <div class="catalog-item ${isAct ? 'selected' : ''}"
+                     data-profile-id="${this.escapeHtml(p.id)}"
+                     onclick="app.storage.setActiveProfile(this.dataset.profileId); app.render();">
+                  <div class="profile-avatar" style="width:44px; height:44px; font-size:1rem; background:${p.color}; border-color:#E2E8F0;">
+                    ${this.escapeHtml(initials)}
+                  </div>
+                  <div class="catalog-info">
+                    <div class="catalog-name">
+                      ${this.escapeHtml(p.name)}
+                      ${isAct ? '<span class="badge badge-green" style="margin-left:6px;">Aktiv</span>' : ''}
+                    </div>
+                    <div class="catalog-meta">
+                      Lernstand: ${pStats ? `${pStats.masteredPercent}% (${pStats.masteredCount}/${pStats.totalQuestions})` : 'Kein Katalog sichtbar'} · Prüfungen: ${examsCount}
+                    </div>
+                  </div>
+                  ${profiles.length > 1 ? `
+                    <button class="btn btn-outline btn-sm"
+                            title="Profil löschen"
+                            aria-label="Profil löschen"
+                            data-profile-id="${this.escapeHtml(p.id)}"
+                            onclick="event.stopPropagation(); app.confirmDeleteProfile(this.dataset.profileId)">
+                      ${TRASH_ICON_SVG}
+                    </button>
+                  ` : ''}
+                </div>
+              `;
+            }).join('')}
+          </div>
+
+        <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:16px; padding-top:14px; border-top:1px solid var(--border-color);">
+          <button class="btn btn-outline btn-sm" onclick="app.saveProfileBackup()">💾 Profil sichern</button>
+          <label class="btn btn-outline btn-sm" style="cursor:pointer;">
+            📂 Profil wiederherstellen
+            <input type="file" accept=".json,application/json" style="display:none;"
+                   onchange="app.handleProfileBackupFile(this.files[0], 'profiles'); this.value='';" />
+          </label>
+        </div>
+      </div>
+    `;
+  }
+
+  // ==================== VIEW 6: ADMIN-BEREICH (NUR EINLADUNGSLINKS & ADMIN-PIN) ====================
+
+  renderAdminView() {
+    if (!this.adminUnlocked && !this.devUnlocked) {
+      return this.renderHomeView();
+    }
+
+    const lockedCatalogs = this.storage.getCatalogs().filter(c => c.requiresUnlock !== false);
+
+    return `
+      <!-- TOP BAR ADMIN -->
+      <div class="card" style="background:linear-gradient(135deg, #1E293B 0%, #0F172A 100%); color:#FFF; border:none;">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+          <div>
+            <span class="badge" style="background:var(--fw-gold); color:#0F172A; margin-bottom:4px; font-weight:800;">🛡️ Admin-Bereich</span>
+            <h2 style="margin:0; font-size:1.15rem;">Zugangslinks & PIN-Verwaltung</h2>
+          </div>
+          <div style="display:flex; gap:8px;">
+            <button class="btn btn-sm" style="background:#EF4444; color:#FFFFFF; border:none; font-weight:700; padding:6px 14px; border-radius:6px; cursor:pointer; box-shadow:0 2px 6px rgba(239,68,68,0.3);"
+                    onclick="app.lockAdminArea();" title="Admin-Bereich sperren">
+              🔒 Sperren
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 1. EINLADUNGSLINKS FÜR APP-ZUGANG -->
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h3 class="card-title">🎟 Einladungslinks für App-Zugang</h3>
+            <p class="card-subtitle">
+              Es gibt je einen Link für die eigene Feuerwehr und einen neutralen Link für andere Feuerwehren. Kopiere den Link zusammen mit der PIN und sende ihn weiter. Beim ersten Öffnen tippt der Nutzer die PIN ein und hat vollen Zugriff auf die gesamte App (auch 100 % offline). Ein verschickter Link bleibt dauerhaft gültig, auch wenn du ihn hier löschst.
+            </p>
+          </div>
+        </div>
+
+        <div style="display:flex; flex-direction:column; gap:12px;">
+          ${this.renderInviteRow('standard')}
+          ${this.renderInviteRow('custom')}
+        </div>
+      </div>
+
+      <!-- 2. LEHRGANGS-FREISCHALTLINKS (EINZELNE FRAGEBÖGEN) -->
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h3 class="card-title">🎓 Lehrgangs-Freischaltlinks (einzelne Fragebögen)</h3>
+            <p class="card-subtitle">
+              Für jeden gesperrten Fragebogen gibt es einen Freischaltlink mit Zufallscode. Der Code gilt zusammen mit dem Link direkt für diesen Lehrgang (100 % offline). Ein verschickter Link bleibt dauerhaft gültig, auch wenn du ihn hier löschst.
+            </p>
+          </div>
+        </div>
+
+        ${lockedCatalogs.length === 0 ? `
+          <div style="padding:16px; background:var(--bg-subtle); border-radius:var(--radius-md); border:1px dashed var(--input-border); font-size:0.86rem; color:var(--text-muted);">
+            Aktuell sind alle hinterlegten Fragebögen als offen markiert. Sobald ein Fragebogen gesperrt ist (Standard für neue Kataloge), kannst du hier Freischaltlinks erstellen.
+          </div>
+        ` : `
+          <div style="display:flex; flex-direction:column; gap:12px;">
+            ${lockedCatalogs.map(cat => this.renderCatalogInviteRow(cat)).join('')}
+          </div>
+        `}
+      </div>
+
+      <!-- 3. ADMIN-PIN ÄNDERN -->
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h3 class="card-title">🔑 Admin-PIN ändern</h3>
+            <p class="card-subtitle">PIN zum Entsperren dieses Admin-Bereichs</p>
+          </div>
+        </div>
+        <div style="display:flex; align-items:flex-end; gap:10px; flex-wrap:wrap; margin-bottom:14px;">
+          <div class="input-group" style="flex:1; min-width:200px;">
+            <label>Neue Admin-PIN</label>
+            <input type="text" id="admin-new-pin" class="form-input" placeholder="Neue Admin-PIN eingeben" />
+          </div>
+          <button class="btn btn-navy btn-sm" onclick="app.saveNewAdminPin()">
+            PIN speichern
+          </button>
+        </div>
+        <div style="padding-top:12px; border-top:1px solid var(--border-color); display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+          <span style="font-size:0.8rem; color:var(--text-muted);">Admin-PIN vergessen oder zurücksetzen?</span>
+          <button class="btn btn-outline btn-sm" onclick="app.resetAdminPinPrompt()">
+            PIN auf Standard zurücksetzen
+          </button>
+        </div>
+      </div>
+    `;
+  }
+
+  // ==================== VIEW 7: ENTWICKLER-BEREICH (ROOT / CODE / EXPORT) ====================
+
+  renderDeveloperView() {
+    if (!this.devUnlocked) {
+      return this.renderHomeView();
+    }
+
+    const catalogs = this.storage.getCatalogs();
+    const editCat = this.storage.getCatalogById(this.devEditingCatalogId) || catalogs[0];
+    if (editCat && this.devEditingCatalogId !== editCat.id) {
+      this.devEditingCatalogId = editCat.id;
+    }
+
+    const btnStyleJs = 'background:#1E293B; color:#FFFFFF; border:1px solid #334155; font-weight:700; font-size:0.8rem; padding:6px 10px; border-radius:6px; cursor:pointer; box-shadow:0 1px 3px rgba(0,0,0,0.15);';
+    const btnStyleJson = 'background:#FFFFFF; color:#0F172A; border:1px solid #CBD5E1; font-weight:700; font-size:0.8rem; padding:6px 10px; border-radius:6px; cursor:pointer; box-shadow:0 1px 3px rgba(0,0,0,0.08);';
+
+    return `
+      <!-- TOP BAR ENTWICKLER -->
+      <div class="card" style="background:var(--bg-card); color:var(--text-main); border:1.5px solid var(--border-color); padding:16px; box-shadow:var(--shadow-md);">
+        <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:12px; margin-bottom:14px;">
+          <div>
+            <div style="display:flex; align-items:center; gap:8px; margin-bottom:4px;">
+              <span class="badge" style="background:var(--fw-gold); color:#0F172A; font-weight:800;">⚙️ Entwickler-Modus aktiv</span>
+            </div>
+            <h2 style="margin:0; font-size:1.18rem; color:var(--text-main);">Fragebögen, Dokumente & App-Einstellungen</h2>
+          </div>
+          <button class="btn btn-sm" style="background:#EF4444; color:#FFFFFF; border:none; font-weight:700; display:flex; align-items:center; gap:6px; cursor:pointer; padding:6px 14px; border-radius:6px; box-shadow:0 2px 6px rgba(239,68,68,0.3);"
+                  onclick="app.lockAdminArea();" title="Entwickler- und Admin-Modus jetzt wieder sperren">
+            🔒 Sperren
+          </button>
+        </div>
+
+        <div style="background:var(--bg-subtle); border:1px solid var(--border-color); border-radius:8px; padding:12px 14px;">
+          <div style="font-size:0.75rem; color:var(--text-muted); font-weight:800; margin-bottom:8px; text-transform:uppercase; letter-spacing:0.5px;">
+            Exporte für GitHub / Web-Ablage:
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+            <button style="${btnStyleJs}" onclick="app.downloadDefaultCatalogsJs()" title="Empfohlen: In data/defaultCatalogs.js speichern">💾 Fragen (.js)</button>
+            <button style="${btnStyleJson}" onclick="app.downloadCatalogsJson()" title="Backup: In data/frageboegen.json speichern">💾 Fragen (.json)</button>
+            <button style="${btnStyleJs}" onclick="app.downloadDefaultDocumentsJs()" title="Empfohlen: In data/defaultDocuments.js speichern">📄 Dokumente (.js)</button>
+            <button style="${btnStyleJson}" onclick="app.downloadDocumentsJson()" title="Backup: In data/dokumente.json speichern">📄 Dokumente (.json)</button>
+            <button style="${btnStyleJs}" onclick="app.downloadDefaultConfigJs()" title="Empfohlen: In data/defaultConfig.js speichern">⚙️ Einstellungen (.js)</button>
+            <button style="${btnStyleJson}" onclick="app.downloadConfigJson()" title="Backup: In data/einstellungen.json speichern">⚙️ Einstellungen (.json)</button>
+            <button class="btn btn-sm" style="background:#0284C7; color:#FFFFFF; font-weight:800; border:none; padding:6px 12px; border-radius:6px; cursor:pointer;" onclick="app.openExportInfoModal()" title="Erklärung: Warum .js vs .json?">ℹ️ Info</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 1. STARTSEITEN-BANNER (LOGO & NAME) -->
+      ${(() => {
+        const devCfg = this.storage.getDevAppConfig();
+        const isCustomTest = this.storage.isCustomBrandingMode();
+        return `
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h3 class="card-title">🚒 1. Feuerwehr-Wappen & Name auf Startseite</h3>
+            <p class="card-subtitle">Personalisiere das Startseiten-Banner für die Feuerwehr</p>
+          </div>
+          <button class="btn btn-outline btn-sm"
+                  onclick="if(confirm('Wappen und Feuerwehrname wieder auf die Standardeinstellungen zurücksetzen?')) { app.storage.resetAppConfigToDefault(); app.render(); }">
+            🔄 Standardeinstellungen wiederherstellen
+          </button>
+        </div>
+
+        ${isCustomTest ? `
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; background:rgba(2,132,199,0.1); border:1px solid #0284C7; border-radius:8px; padding:10px 12px; margin-bottom:14px; font-size:0.82rem;">
+            <span>🌐 Auf diesem Gerät ist aktuell der <strong>neutrale Modus (andere Feuerwehr)</strong> aktiv.</span>
+            <button class="btn btn-outline btn-sm" onclick="app.storage.clearUserBranding(); app.render();">
+              Test-Modus beenden (zurück zum Standard)
+            </button>
+          </div>
+        ` : ''}
+
+        <div style="display:flex; align-items:center; gap:16px; flex-wrap:wrap; margin-bottom:16px; padding-bottom:14px; border-bottom:1px solid var(--border-color);">
+          <img src="${this.escapeHtml(devCfg.logo || 'assets/app-logo.jpg')}"
+               alt="Vorschau Startseiten-Logo"
+               style="width:68px; height:68px; border-radius:14px; object-fit:contain; background:var(--bg-subtle); padding:4px; border:2px solid var(--border-color); box-shadow:0 2px 6px rgba(0,0,0,0.15);" />
+          <div style="flex:1; min-width:200px;">
+            <label style="font-size:0.8rem; font-weight:700; color:var(--text-muted); display:block; margin-bottom:4px;">
+              Eigenes Feuerwehr-Logo / Wappen hochladen (.png, .svg, .jpg)
+            </label>
+            <input type="file" id="admin-logo-input" accept="image/*" class="form-input" style="padding:6px;"
+                   onchange="app.handleLogoUpload(this.files[0])" />
+          </div>
+        </div>
+
+        <div style="display:flex; align-items:flex-end; gap:10px; flex-wrap:wrap;">
+          <div class="input-group" style="flex:1; min-width:200px;">
+            <label>Name der Feuerwehr im Startseiten-Banner</label>
+            <input type="text" id="admin-fw-name" class="form-input" placeholder="z. B. Freiwillige Feuerwehr Musterstadt"
+                   value="${this.escapeHtml(devCfg.feuerwehrName || 'Freiwillige Feuerwehr')}" />
+          </div>
+          <button class="btn btn-navy btn-sm" onclick="app.saveFeuerwehrName()">
+            Name speichern
+          </button>
+        </div>
+      </div>
+        `;
+      })()}
+
+      <!-- 2. FRAGEBOGEN AUSWAHL & IMPORT -->
+      <div class="card">
+        <div class="card-header">
+          <h3 class="card-title">2. Fragenkatalog auswählen oder neu hinzufügen</h3>
+        </div>
+
+        <select class="form-select" style="width:100%; font-weight:700; margin-bottom:${editCat && editCat.requiresUnlock !== false ? '6px' : '14px'};"
+                onchange="app.devEditingCatalogId=this.value; app.devEditingQuestionIdx=null; app.render();">
+          ${catalogs.map(c => `
+            <option value="${this.escapeHtml(c.id)}" ${c.id === editCat?.id ? 'selected' : ''}>
+              ${c.requiresUnlock !== false ? '🔒 ' : ''}${c.icon || '🚒'} ${this.escapeHtml(c.title)} (${c.questions.length} Fragen)
+            </option>
+          `).join('')}
+        </select>
+
+        ${editCat && editCat.requiresUnlock !== false ? `
+          <p style="margin:0 0 14px 0; font-size:0.8rem; color:var(--text-muted);">
+            🔒 <strong>Nur mit Freischaltlink sichtbar:</strong> Teilnehmer sehen diesen Fragebogen erst, wenn sie ihn über einen Lehrgangs-Link aus dem Admin-Bereich freigeschaltet haben. Ändern unter „3. Prüfungsbedingungen“.
+          </p>
+        ` : ''}
+
+        <div style="background:var(--bg-subtle); border:1.5px dashed var(--input-border); border-radius:var(--radius-md); padding:14px;">
+          <div style="font-weight:800; font-size:0.9rem; margin-bottom:4px;">
+            📥 Fragen aus Datei importieren (Excel .xlsx, CSV oder JSON)
+          </div>
+          <p style="margin:0 0 10px 0; font-size:0.8rem; color:var(--text-muted);">
+            Lade eine Excel-Tabelle (<code>.xlsx</code>), CSV oder JSON hoch.
+            ${editCat ? `Ziel-Fragebogen für CSV/Excel: <strong>${this.escapeHtml(editCat.title)}</strong>.` : ''}
+          </p>
+          <div style="display:flex; gap:14px; flex-wrap:wrap; margin-bottom:10px; font-size:0.84rem; font-weight:700;">
+            <label style="display:flex; align-items:center; gap:6px; cursor:pointer;">
+              <input type="radio" name="dev-import-mode" value="replace"
+                     ${this.devImportMode !== 'append' ? 'checked' : ''}
+                     onchange="app.devImportMode=this.value;" />
+              <span>Fragen ersetzen (Standard)</span>
+            </label>
+            <label style="display:flex; align-items:center; gap:6px; cursor:pointer;">
+              <input type="radio" name="dev-import-mode" value="append"
+                     ${this.devImportMode === 'append' ? 'checked' : ''}
+                     onchange="app.devImportMode=this.value;" />
+              <span>Zusätzliche Fragen anhängen (fortlaufend nummeriert)</span>
+            </label>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+            <input type="file" id="dev-file-import" accept=".xlsx,.csv,.json" class="form-input" style="flex:1 1 220px; min-width:0; padding:7px;" />
+            <button class="btn btn-navy btn-sm" onclick="app.handleDeveloperFileUpload()">
+              Datei importieren
+            </button>
+            <button class="btn btn-outline btn-sm" onclick="app.downloadCsvTemplate()">
+              📄 CSV-Vorlage
+            </button>
+          </div>
+        </div>
+
+        <div style="margin-top:14px;">
+          <button class="btn btn-primary btn-sm" onclick="app.openNewCatalogModal()">
+            + Neuer Fragebogen
+          </button>
+        </div>
+
+        <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:16px; padding-top:14px; border-top:1px solid var(--border-color);">
+          ${editCat && catalogs.length > 1 ? `
+            <button class="btn btn-danger-outline btn-sm"
+                    data-cat-id="${this.escapeHtml(editCat.id)}"
+                    onclick="app.confirmDeleteCatalog(this.dataset.catId)">
+              🗑 Katalog löschen
+            </button>
+          ` : ''}
+          <button class="btn btn-outline btn-sm"
+                  onclick="if(confirm('Alle lokalen Änderungen verwerfen und auf die Standard-Fragebögen aus dem Code zurücksetzen?')) { app.storage.resetCatalogsToDefault(); app.render(); }">
+            🔄 Auf Standard-Fragebögen zurücksetzen
+          </button>
+        </div>
+      </div>
+
+      ${editCat ? `
+        <!-- PRÜFUNGSBEDINGUNGEN -->
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h3 class="card-title">3. Prüfungsbedingungen für „${this.escapeHtml(editCat.title)}“</h3>
+              <p class="card-subtitle">Gilt sofort für die Prüfungssimulation</p>
+            </div>
+          </div>
+
+          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:12px; margin-bottom:14px;">
+            <div class="input-group">
+              <label>Titel des Fragebogens</label>
+              <input type="text" id="dev-cat-title" class="form-input" value="${this.escapeHtml(editCat.title)}" />
+            </div>
+            <div class="input-group">
+              <label>Untertitel / Beschreibung</label>
+              <input type="text" id="dev-cat-subtitle" class="form-input" value="${this.escapeHtml(editCat.subtitle || '')}" />
+            </div>
+          </div>
+
+          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(160px, 1fr)); gap:12px; background:var(--bg-selected-red); padding:14px; border-radius:var(--radius-md); border:1px solid var(--border-selected-red); margin-bottom:14px;">
+            <div class="input-group">
+              <label style="color:var(--exam-box-title);">Anzahl Prüfungsfragen (Zufall)</label>
+              <input type="number" id="dev-exam-count" class="form-input" min="1" max="500"
+                     value="${editCat.examConfig?.questionCount || 50}" />
+              <span style="font-size:0.74rem; color:var(--text-muted);">z. B. 50 zufällige Fragen (aktuell ${editCat.questions.length})</span>
+            </div>
+
+            <div class="input-group">
+              <label style="color:var(--exam-box-title);">Bestehensgrenze (%)</label>
+              <input type="number" id="dev-exam-pass" class="form-input" min="1" max="100"
+                     value="${editCat.examConfig?.passPercentage || 75}" />
+              <span style="font-size:0.74rem; color:var(--text-muted);">z. B. 75 % richtige Antworten</span>
+            </div>
+
+            <div class="input-group">
+              <label style="color:var(--exam-box-title);">Zeitlimit in Minuten (0 = ohne)</label>
+              <input type="number" id="dev-exam-time" class="form-input" min="0" max="300"
+                     value="${editCat.examConfig?.timeLimitMinutes ?? 45}" />
+              <span style="font-size:0.74rem; color:var(--text-muted);">0 für unbegrenzte Zeit</span>
+            </div>
+          </div>
+
+          <label style="display:flex; align-items:flex-start; gap:10px; padding:12px 14px; border-radius:var(--radius-md); border:1.5px solid var(--border-color); background:var(--bg-subtle); margin-bottom:14px; cursor:pointer;">
+            <input type="checkbox" id="dev-cat-always-open" ${editCat.requiresUnlock === false ? 'checked' : ''}
+                   style="width:20px; height:20px; margin-top:2px; accent-color:var(--fw-red); cursor:pointer;" />
+            <div>
+              <div style="font-weight:800; font-size:0.9rem; color:var(--text-main);">
+                🔓 Immer offen für alle Teilnehmer (kein Freischaltlink nötig)
+              </div>
+              <div style="font-size:0.78rem; color:var(--text-muted); margin-top:2px;">
+                Standardmäßig ist jeder Fragebogen für Teilnehmer gesperrt (im Entwickler-Modus immer sichtbar). Haken nur setzen, wenn dieser Fragebogen frei zugänglich sein soll.
+              </div>
+            </div>
+          </label>
+
+          <button class="btn btn-primary btn-block" onclick="app.saveCatalogConfig()">
+            ✓ Prüfungsbedingungen & Titel speichern
+          </button>
+        </div>
+
+        <!-- FRAGEN-EDITOR -->
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h3 class="card-title">4. Fragenkatalog bearbeiten (${editCat.questions.length} Fragen)</h3>
+              <p class="card-subtitle">Klicke auf ✏️ zum Bearbeiten oder füge neue Fragen hinzu</p>
+            </div>
+            <button class="btn btn-success btn-sm" onclick="app.openQuestionModal(-1)">
+              + Neue Frage hinzufügen
+            </button>
+          </div>
+
+          <div style="margin-bottom:12px;">
+            <input type="text" id="dev-question-search" class="form-input" placeholder="🔍 Frage oder Fragenummer suchen..."
+                   value="${this.escapeHtml(this.devSearchQuery)}"
+                   oninput="app.updateDevSearch(this.value)" />
+          </div>
+
+          <div id="dev-question-list" style="max-height:480px; overflow-y:auto; border:1px solid var(--border-color); border-radius:var(--radius-md);">
+            ${this.renderDevQuestionListHtml(editCat)}
+          </div>
+        </div>
+      ` : ''}
+
+      <!-- 5. PIN-VERWALTUNG & MASTER-RESET -->
+      <div class="card">
+        <h3 class="card-title" style="margin-bottom:6px;">5. Entwickler-PIN & Admin-Master-Reset</h3>
+        <p class="card-subtitle" style="margin-bottom:14px;">
+          Hier kannst du deine Entwickler-PIN ändern oder die Admin-PIN auf die Standard-PIN zurücksetzen.
+        </p>
+
+        <div style="display:flex; align-items:flex-end; gap:10px; flex-wrap:wrap; margin-bottom:16px;">
+          <div class="input-group" style="flex:1; min-width:200px;">
+            <label>Entwickler-PIN ändern</label>
+            <input type="text" id="dev-new-pin" class="form-input" placeholder="Neue Entwickler-PIN eingeben" />
+          </div>
+          <button class="btn btn-navy btn-sm" onclick="app.saveNewDevPin()">
+            Entwickler-PIN speichern
+          </button>
+          <button class="btn btn-outline btn-sm" onclick="app.resetDevPinPrompt()">
+            PIN auf Standard zurücksetzen
+          </button>
+        </div>
+
+        <div style="padding-top:14px; border-top:1px solid var(--border-color); display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+          <div>
+            <div style="font-weight:700; font-size:0.9rem;">Admin-PIN zurücksetzen</div>
+            <div style="font-size:0.8rem; color:var(--text-muted);">Setzt die Admin-PIN nach Bestätigung wieder auf die Standard-PIN zurück.</div>
+          </div>
+          <button class="btn btn-outline btn-sm" onclick="app.resetAdminPinPrompt()">
+            Admin-PIN auf Standard zurücksetzen
+          </button>
+        </div>
+      </div>
+    `;
+  }
+
+  // ==================== INVITE ACTIONS (ADMIN) ====================
+
+  renderInviteRow(brandingMode) {
+    const mode = brandingMode === 'custom' ? 'custom' : 'standard';
+    const inv = this.storage.getInviteByMode(mode);
+    const label = mode === 'custom' ? '🌐 Neutraler Link (andere Feuerwehr)' : '🚒 Standard-Link (eigene Feuerwehr)';
+    const description = mode === 'custom'
+      ? 'Startet neutral: Der Empfänger legt eigenen Feuerwehrnamen (Pflicht) und optionales Wappen selbst fest.'
+      : 'Startet mit dem Standard-Branding inkl. automatischer Updates.';
+
+    return `
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:14px; padding:14px 16px; border-radius:var(--radius-md); border:1.5px solid var(--border-color); background:var(--bg-subtle); flex-wrap:wrap;">
+        <div style="flex:1; min-width:200px;">
+          <div style="font-weight:800; font-size:0.92rem; margin-bottom:2px;">${label}</div>
+          <div style="font-size:0.78rem; color:var(--text-muted); margin-bottom:6px;">${description}</div>
+          ${inv ? `
+            <div style="display:flex; align-items:center; gap:8px; margin-bottom:4px; flex-wrap:wrap;">
+              <span style="font-size:0.8rem; font-weight:800; color:var(--text-muted); text-transform:uppercase;">Zugangs-PIN:</span>
+              <span class="badge badge-green" style="font-size:1.1rem; font-weight:900; letter-spacing:0.12em; padding:4px 12px;">
+                ${this.escapeHtml(inv.pin)}
+              </span>
+            </div>
+            <div style="font-size:0.78rem; color:var(--text-muted);">
+              Erstellt am ${this.formatDate(inv.createdAt)}
+            </div>
+          ` : `
+            <div style="font-size:0.84rem; color:var(--text-muted);">Noch kein Link erstellt.</div>
+          `}
+        </div>
+
+        <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+          ${inv ? `
+            <button class="btn btn-primary btn-sm" onclick="app.copyInvite('${mode}', true)">
+              📋 Link + PIN kopieren
+            </button>
+            <button class="btn btn-outline btn-sm" onclick="app.copyInvite('${mode}', false)">
+              🔗 Nur Link kopieren
+            </button>
+            <button class="btn btn-outline btn-sm" title="Einladungslink löschen" aria-label="Einladungslink löschen" onclick="app.deleteInvite('${mode}')">
+              ${TRASH_ICON_SVG}
+            </button>
+          ` : `
+            <button class="btn btn-primary btn-sm" onclick="app.createInviteLink('${mode}')">
+              Link erstellen
+            </button>
+          `}
+        </div>
+      </div>
+    `;
+  }
+
+  createInviteLink(brandingMode) {
+    const invite = this.storage.createInvite(brandingMode);
+    this.render();
+    this.copyInviteWithPin(invite.token, invite.pin, invite.brandingMode);
+  }
+
+  copyInvite(brandingMode, includePin = true) {
+    const inv = this.storage.getInviteByMode(brandingMode);
+    if (!inv) return;
+    const mode = inv.brandingMode === 'custom' ? 'custom' : 'standard';
+    if (includePin) {
+      this.copyInviteWithPin(inv.token, inv.pin, mode);
+    } else {
+      this.copyInviteOnlyLink(inv.token, mode);
+    }
+  }
+
+  getBaseAppUrl() {
+    // Wenn lokal von der Festplatte getestet wird (file:/// oder localhost),
+    // erzeugen wir direkt die echte GitHub-Pages-URL für die Kameraden:
+    if (window.location.protocol === 'file:' || window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') {
+      return 'https://gn-data.github.io/loeschstoff-academy-app/';
+    }
+    return window.location.href.split('?')[0].split('#')[0];
+  }
+
+  buildInviteUrl(token, brandingMode = 'standard') {
+    const baseUrl = this.getBaseAppUrl();
+    const brandSuffix = brandingMode === 'custom' ? '&brand=custom' : '';
+    return `${baseUrl}?token=${encodeURIComponent(token)}${brandSuffix}`;
+  }
+
+  copyInviteWithPin(token, pin, brandingMode = 'standard') {
+    const url = this.buildInviteUrl(token, brandingMode);
+    const modeNote = brandingMode === 'custom'
+      ? '\n(Neutraler Link – du kannst beim ersten Start deine eigene Feuerwehr einrichten.)'
+      : '';
+    const fullText = `Hier ist dein Zugangslink zur LÖSCHSTOFF ACADEMY:\n${url}\n\nDeine Zugangs-PIN: ${pin}${modeNote}`;
+
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(fullText).then(() => {
+        alert(`📋 Link & PIN in die Zwischenablage kopiert!\n\nLink: ${url}\nZugangs-PIN: ${pin}\n\nKannst du jetzt direkt per WhatsApp, Signal oder E-Mail an den Kameraden senden.`);
+      }).catch(() => {
+        prompt('Hier ist dein Text zum Kopieren:', fullText);
+      });
+    } else {
+      prompt('Hier ist dein Text zum Kopieren:', fullText);
+    }
+  }
+
+  copyInviteOnlyLink(token, brandingMode = 'standard') {
+    const url = this.buildInviteUrl(token, brandingMode);
+
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(url).then(() => {
+        alert(`🔗 Link in die Zwischenablage kopiert!\n\n${url}`);
+      }).catch(() => {
+        prompt('Hier ist dein Link zum Kopieren:', url);
+      });
+    } else {
+      prompt('Hier ist dein Link zum Kopieren:', url);
+    }
+  }
+
+  deleteInvite(brandingMode) {
+    if (!confirm('Link aus der Liste entfernen? Bereits verschickte Links bleiben gültig. Danach kannst du einen neuen Link mit neuer PIN erstellen.')) return;
+    this.storage.deleteInvite(brandingMode);
+    this.render();
+  }
+
+  // ==================== LEHRGANGS-FREISCHALTLINKS & TEILNEHMER-UNLOCK ====================
+
+  submitCatalogUnlockCode() {
+    if (!this.pendingCatalogUnlock) return;
+    const code = document.getElementById('catalog-unlock-code-input')?.value.trim();
+    const res = this.storage.unlockCatalogWithCode(
+      this.pendingCatalogUnlock.catalogId,
+      code,
+      this.pendingCatalogUnlock.token
+    );
+    if (res.success) {
+      this.selectedCatalogId = res.catalog.id;
+      this.pendingCatalogUnlock = null;
+      try {
+        const u = new URL(window.location.href);
+        u.searchParams.delete('unlock');
+        u.searchParams.delete('ctoken');
+        window.history.replaceState({}, '', u.toString());
+      } catch (_) {}
+      alert(`🔓 Fragebogen „${res.catalog.title}“ erfolgreich freigeschaltet! Ab sofort steht er dir auf diesem Gerät auch offline zur Verfügung.`);
+      this.render();
+    } else {
+      alert(res.error || 'Falscher Freischaltcode!');
+    }
+  }
+
+  cancelCatalogUnlock() {
+    this.pendingCatalogUnlock = null;
+    try {
+      const u = new URL(window.location.href);
+      u.searchParams.delete('unlock');
+      u.searchParams.delete('ctoken');
+      window.history.replaceState({}, '', u.toString());
+    } catch (_) {}
+    this.render();
+  }
+
+  renderCatalogInviteRow(catalog) {
+    const inv = this.storage.getCatalogInviteFor(catalog.id);
+    const catId = this.escapeHtml(catalog.id);
+
+    return `
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:14px; padding:14px 16px; border-radius:var(--radius-md); border:1.5px solid var(--border-color); background:var(--bg-subtle); flex-wrap:wrap;">
+        <div style="flex:1; min-width:200px;">
+          <div style="font-weight:800; font-size:0.92rem; margin-bottom:4px;">
+            ${this.escapeHtml(catalog.title)}
+          </div>
+          ${inv ? `
+            <div style="display:flex; align-items:center; gap:8px; margin-bottom:4px; flex-wrap:wrap;">
+              <span style="font-size:0.78rem; font-weight:800; color:var(--text-muted); text-transform:uppercase;">Freischaltcode:</span>
+              <span class="badge badge-green" style="font-size:1.05rem; font-weight:900; letter-spacing:0.12em; padding:4px 12px;">
+                ${this.escapeHtml(inv.code)}
+              </span>
+            </div>
+            <div style="font-size:0.78rem; color:var(--text-muted);">
+              Erstellt am ${this.formatDate(inv.createdAt)}
+            </div>
+          ` : `
+            <div style="font-size:0.84rem; color:var(--text-muted);">Noch kein Link erstellt.</div>
+          `}
+        </div>
+
+        <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+          ${inv ? `
+            <button class="btn btn-primary btn-sm" data-cat-id="${catId}" onclick="app.copyCatalogInvite(this.dataset.catId, true)">
+              📋 Link + Code kopieren
+            </button>
+            <button class="btn btn-outline btn-sm" data-cat-id="${catId}" onclick="app.copyCatalogInvite(this.dataset.catId, false)">
+              🔗 Nur Link kopieren
+            </button>
+            <button class="btn btn-outline btn-sm" title="Freischaltlink löschen" aria-label="Freischaltlink löschen" data-cat-id="${catId}" onclick="app.deleteCatalogInvite(this.dataset.catId)">
+              ${TRASH_ICON_SVG}
+            </button>
+          ` : `
+            <button class="btn btn-primary btn-sm" data-cat-id="${catId}" onclick="app.createCatalogInviteLink(this.dataset.catId)">
+              Link erstellen
+            </button>
+          `}
+        </div>
+      </div>
+    `;
+  }
+
+  createCatalogInviteLink(catalogId) {
+    const invite = this.storage.createCatalogInvite(catalogId);
+    if (!invite) {
+      alert('Der ausgewählte Fragebogen wurde nicht gefunden.');
+      return;
+    }
+    this.render();
+    const cat = this.storage.getCatalogs().find(c => c.id === catalogId);
+    this.copyCatalogInviteWithCode(invite.catalogId, invite.token, invite.code, cat?.title || invite.catalogTitle);
+  }
+
+  copyCatalogInvite(catalogId, includeCode = true) {
+    const inv = this.storage.getCatalogInviteFor(catalogId);
+    if (!inv) return;
+    const cat = this.storage.getCatalogs().find(c => c.id === inv.catalogId);
+    const title = cat?.title || inv.catalogTitle || inv.catalogId;
+    if (includeCode) {
+      this.copyCatalogInviteWithCode(inv.catalogId, inv.token, inv.code, title);
+    } else {
+      this.copyCatalogInviteOnlyLink(inv.catalogId, inv.token);
+    }
+  }
+
+  copyCatalogInviteWithCode(catalogId, token, code, catalogTitle = '') {
+    const baseUrl = this.getBaseAppUrl();
+    const url = `${baseUrl}?unlock=${encodeURIComponent(catalogId)}&ctoken=${encodeURIComponent(token)}`;
+    const titleLine = catalogTitle ? ` für „${catalogTitle}“` : '';
+    const fullText = `Hier ist dein Freischaltlink${titleLine} in der LÖSCHSTOFF ACADEMY:\n${url}\n\nDein Freischaltcode: ${code}`;
+
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(fullText).then(() => {
+        alert(`📋 Lehrgangs-Link & Code kopiert!\n\nLink: ${url}\nFreischaltcode: ${code}\n\nKannst du jetzt direkt per WhatsApp, Signal oder E-Mail senden.`);
+      }).catch(() => {
+        prompt('Hier ist dein Text zum Kopieren:', fullText);
+      });
+    } else {
+      prompt('Hier ist dein Text zum Kopieren:', fullText);
+    }
+  }
+
+  copyCatalogInviteOnlyLink(catalogId, token) {
+    const baseUrl = this.getBaseAppUrl();
+    const url = `${baseUrl}?unlock=${encodeURIComponent(catalogId)}&ctoken=${encodeURIComponent(token)}`;
+
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(url).then(() => {
+        alert(`🔗 Lehrgangs-Link kopiert!\n\n${url}`);
+      }).catch(() => {
+        prompt('Hier ist dein Link zum Kopieren:', url);
+      });
+    } else {
+      prompt('Hier ist dein Link zum Kopieren:', url);
+    }
+  }
+
+  deleteCatalogInvite(catalogId) {
+    if (!confirm('Link aus der Liste entfernen? Bereits verschickte Links bleiben gültig. Danach kannst du einen neuen Link mit neuem Code erstellen.')) return;
+    this.storage.deleteCatalogInvite(catalogId);
+    this.render();
+  }
+
+  lockAdminArea() {
+    this.adminUnlocked = false;
+    this.devUnlocked = false;
+    this.closeModal();
+    if (this.currentTab === 'admin' || this.currentTab === 'dev') {
+      this.switchTab('home');
+    } else {
+      this.render();
+    }
+  }
+
+  resetAdminPinPrompt() {
+    const confirmed = confirm(
+      'Soll die Admin-PIN wirklich auf die Standard-PIN zurückgesetzt werden?\n\n' +
+      'Falls du die Standard-PIN nicht kennst, wende dich bitte an den Entwickler.'
+    );
+    if (!confirmed) return;
+    this.storage.resetAdminPin();
+    alert('Die Admin-PIN wurde auf die Standard-PIN zurückgesetzt.');
+    this.render();
+  }
+
+  resetDevPinPrompt() {
+    const confirmed = confirm(
+      'Soll die Entwickler-PIN wirklich auf die Standard-PIN zurückgesetzt werden?\n\n' +
+      'Die Standard-PIN findest du in deiner lokalen PRIVAT_ADMIN.md.'
+    );
+    if (!confirmed) return;
+    this.storage.resetDevPin();
+    alert('Die Entwickler-PIN wurde auf die Standard-PIN zurückgesetzt.');
+    this.render();
+  }
+
+  saveNewAdminPin() {
+    const input = document.getElementById('admin-new-pin');
+    const newPin = input?.value.trim();
+    if (!newPin || newPin.length < 4) {
+      alert('Bitte gib eine gültige PIN mit mindestens 4 Zeichen ein.');
+      return;
+    }
+    this.storage.setAdminPin(newPin);
+    alert('Admin-PIN erfolgreich geändert!');
+    this.render();
+  }
+
+  saveNewDevPin() {
+    const input = document.getElementById('dev-new-pin');
+    const newPin = input?.value.trim();
+    if (!newPin || newPin.length < 4) {
+      alert('Bitte gib eine gültige Entwickler-PIN mit mindestens 4 Zeichen ein.');
+      return;
+    }
+    this.storage.setDevPin(newPin);
+    alert('Entwickler-PIN erfolgreich geändert!');
+    this.render();
+  }
+
+  handleLogoUpload(file) {
+    if (!file) return;
+    this.compressLogoImageFile(file, (dataUrl) => {
+      try {
+        this.storage.setAppLogo(dataUrl);
+      } catch (_) {
+        return;
+      }
+      alert('Eigenes Feuerwehr-Logo für die Startseite erfolgreich aktualisiert!');
+      this.render();
+    });
+  }
+
+  saveFeuerwehrName() {
+    const input = document.getElementById('admin-fw-name') || document.getElementById('dev-fw-name');
+    const name = input?.value.trim() || 'Freiwillige Feuerwehr';
+    try {
+      this.storage.setFeuerwehrName(name);
+    } catch (_) {
+      return;
+    }
+    alert(`Feuerwehr-Name auf der Startseite wurde auf „${name}“ geändert!`);
+    this.render();
+  }
+
+  handleUserBrandingLogoUpload(file) {
+    if (!file || !this.storage.isCustomBrandingMode()) return;
+    this.compressLogoImageFile(file, (dataUrl) => {
+      try {
+        this.storage.setUserBranding({ logo: dataUrl });
+      } catch (_) {
+        return;
+      }
+      this.render();
+    });
+  }
+
+  removeUserBrandingLogo() {
+    if (!this.storage.isCustomBrandingMode()) return;
+    if (!confirm('Eigenes Feuerwehr-Wappen wieder entfernen?')) return;
+    this.storage.clearUserBrandingLogo();
+    this.render();
+  }
+
+  saveUserBrandingName() {
+    if (!this.storage.isCustomBrandingMode()) return;
+    const input = document.getElementById('user-branding-fw-name');
+    const name = input?.value.trim();
+    if (!name) {
+      alert('Bitte gib den Namen deiner Feuerwehr ein.');
+      input?.focus();
+      return;
+    }
+    try {
+      this.storage.setUserBranding({ feuerwehrName: name, setupComplete: true });
+    } catch (_) {
+      return;
+    }
+    alert(`Feuerwehr-Name wurde auf „${name}“ gespeichert!`);
+    this.render();
+  }
+
+  saveCatalogConfig() {
+    const cat = this.storage.getCatalogById(this.devEditingCatalogId);
+    if (!cat) return;
+
+    const title = document.getElementById('dev-cat-title')?.value.trim() || cat.title;
+    const subtitle = document.getElementById('dev-cat-subtitle')?.value.trim() || '';
+    const qCount = Math.max(1, parseInt(document.getElementById('dev-exam-count')?.value, 10) || 50);
+    const passPct = Math.min(100, Math.max(1, parseInt(document.getElementById('dev-exam-pass')?.value, 10) || 75));
+    const timeLimit = Math.max(0, parseInt(document.getElementById('dev-exam-time')?.value, 10) || 0);
+    const alwaysOpen = Boolean(document.getElementById('dev-cat-always-open')?.checked);
+
+    cat.title = title;
+    cat.subtitle = subtitle;
+    cat.updatedAt = new Date().toISOString().slice(0, 10);
+    cat.requiresUnlock = !alwaysOpen;
+    cat.examConfig = {
+      questionCount: qCount,
+      passPercentage: passPct,
+      timeLimitMinutes: timeLimit
+    };
+
+    this.storage.upsertCatalog(cat);
+    const lockLabel = alwaysOpen ? 'Immer offen für alle Teilnehmer' : 'Gesperrt (Standard – Freischaltung per Admin-Link)';
+    alert(`Einstellungen für „${cat.title}“ gespeichert!\n• Sichtbarkeit: ${lockLabel}\n• Prüfungsfragen: ${qCount}\n• Bestehensgrenze: ${passPct}%\n• Zeitlimit: ${timeLimit > 0 ? timeLimit + ' Min.' : 'Kein Zeitlimit'}`);
+    this.render();
+  }
+
+  openNewCatalogModal() {
+    const modalRoot = document.getElementById('modal-root');
+    if (!modalRoot) return;
+
+    modalRoot.innerHTML = `
+      <div class="modal-backdrop" onclick="if(event.target===this) app.closeModal()">
+        <div class="modal-box">
+          <h3 style="margin:0 0 12px 0;">➕ Neuen Fragebogen anlegen</h3>
+          <div class="input-group" style="margin-bottom:10px;">
+            <label>Name des Fragebogens / Lehrgangs</label>
+            <input type="text" id="new-cat-title" class="form-input" placeholder="z. B. Maschinist / Truppführer" />
+          </div>
+          <div class="input-group" style="margin-bottom:10px;">
+            <label>Untertitel / Beschreibung</label>
+            <input type="text" id="new-cat-sub" class="form-input" placeholder="z. B. Übungsfragen für den Lehrgang" />
+          </div>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:12px;">
+            <div class="input-group">
+              <label>Anzahl Prüfungsfragen</label>
+              <input type="number" id="new-cat-qcount" class="form-input" min="1" max="500" value="50" />
+            </div>
+            <div class="input-group">
+              <label>Bestehensgrenze (%)</label>
+              <input type="number" id="new-cat-pass" class="form-input" min="1" max="100" value="75" />
+            </div>
+          </div>
+          <label style="display:flex; align-items:flex-start; gap:10px; padding:10px 12px; border-radius:var(--radius-md); border:1px solid var(--border-color); background:var(--bg-subtle); margin-bottom:16px; cursor:pointer;">
+            <input type="checkbox" id="new-cat-always-open"
+                   style="width:18px; height:18px; margin-top:2px; accent-color:var(--fw-red); cursor:pointer;" />
+            <span style="font-size:0.84rem; font-weight:700;">
+              🔓 Immer offen für alle Teilnehmer (Standard: gesperrt)
+            </span>
+          </label>
+          <div style="display:flex; gap:10px;">
+            <button class="btn btn-outline" style="flex:1" onclick="app.closeModal()">Abbrechen</button>
+            <button class="btn btn-primary" style="flex:2" onclick="app.confirmCreateCatalog()">Anlegen</button>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  confirmCreateCatalog() {
+    const title = document.getElementById('new-cat-title')?.value.trim();
+    if (!title) {
+      alert('Bitte gib einen Namen für den Fragebogen ein.');
+      return;
+    }
+    const subtitle = document.getElementById('new-cat-sub')?.value.trim() || '';
+    const qCount = Math.max(1, parseInt(document.getElementById('new-cat-qcount')?.value, 10) || 50);
+    const passPct = Math.min(100, Math.max(1, parseInt(document.getElementById('new-cat-pass')?.value, 10) || 75));
+    const alwaysOpen = Boolean(document.getElementById('new-cat-always-open')?.checked);
+
+    const newCat = {
+      id: 'cat_' + Date.now(),
+      title,
+      subtitle,
+      category: 'Feuerwehr',
+      icon: '🚒',
+      updatedAt: new Date().toISOString().slice(0, 10),
+      requiresUnlock: !alwaysOpen,
+      examConfig: {
+        questionCount: qCount,
+        passPercentage: passPct,
+        timeLimitMinutes: 45
+      },
+      questions: []
+    };
+
+    this.storage.upsertCatalog(newCat);
+    this.devEditingCatalogId = newCat.id;
+    this.selectedCatalogId = newCat.id;
+    this.closeModal();
+    this.render();
+  }
+
+  openQuestionModal(questionIdx) {
+    const cat = this.storage.getCatalogById(this.devEditingCatalogId);
+    if (!cat) return;
+
+    const isNew = questionIdx < 0 || questionIdx >= cat.questions.length;
+    const nextNum = cat.questions.length > 0
+      ? Math.max(...cat.questions.map(q => q.number)) + 1
+      : 1;
+
+    const qData = isNew
+      ? {
+          number: nextNum,
+          question: '',
+          explanation: '',
+          image: '',
+          answers: [
+            { text: '', isCorrect: true },
+            { text: '', isCorrect: false },
+            { text: '', isCorrect: false },
+            { text: '', isCorrect: false }
+          ]
+        }
+      : JSON.parse(JSON.stringify(cat.questions[questionIdx]));
+
+    window._editingQuestionData = qData;
+    window._editingQuestionIdx = isNew ? -1 : questionIdx;
+
+    this.renderQuestionModalContent();
+  }
+
+  renderQuestionModalContent() {
+    const modalRoot = document.getElementById('modal-root');
+    if (!modalRoot || !window._editingQuestionData) return;
+    const qData = window._editingQuestionData;
+    const isNew = window._editingQuestionIdx === -1;
+    const letters = ['A', 'B', 'C', 'D', 'E', 'F'];
+
+    modalRoot.innerHTML = `
+      <div class="modal-backdrop" onclick="if(event.target===this) app.closeModal()">
+        <div class="modal-box" style="max-width:600px;">
+          <h3 style="margin:0 0 12px 0;">${isNew ? '➕ Neue Frage hinzufügen' : `✏️ Frage Nr. ${qData.number} bearbeiten`}</h3>
+
+          <div style="display:grid; grid-template-columns:110px 1fr; gap:10px; margin-bottom:12px;">
+            <div class="input-group">
+              <label>Frage-Nr.</label>
+              <input type="number" id="qmodal-num" class="form-input" value="${qData.number}"
+                     oninput="window._editingQuestionData.number = parseInt(this.value,10)||1" />
+            </div>
+            <div class="input-group">
+              <label>Fragetext</label>
+              <input type="text" id="qmodal-text" class="form-input" value="${this.escapeHtml(qData.question)}"
+                     placeholder="Wie lautet die Prüfungsfrage?"
+                     oninput="window._editingQuestionData.question = this.value" />
+            </div>
+          </div>
+
+          <div class="input-group" style="margin-bottom:12px;">
+            <label>Antwortmöglichkeiten (Haken setzen bei allen richtigen Antworten!)</label>
+            <div style="display:flex; flex-direction:column; gap:8px;">
+              ${qData.answers.map((a, idx) => `
+                <div style="display:flex; align-items:center; gap:8px;">
+                  <input type="checkbox" ${a.isCorrect ? 'checked' : ''}
+                         style="width:20px; height:20px; accent-color:#16A34A; cursor:pointer;"
+                         title="Als richtige Antwort markieren"
+                         onchange="window._editingQuestionData.answers[${idx}].isCorrect = this.checked" />
+                  <span style="font-weight:800; width:22px;">${letters[idx] || (idx + 1)}:</span>
+                  <input type="text" class="form-input" style="flex:1; padding:8px 10px;"
+                         placeholder="Antwort ${letters[idx] || (idx + 1)}"
+                         value="${this.escapeHtml(a.text)}"
+                         oninput="window._editingQuestionData.answers[${idx}].text = this.value" />
+                  ${qData.answers.length > 2 ? `
+                    <button class="btn btn-danger-outline btn-sm"
+                            onclick="window._editingQuestionData.answers.splice(${idx},1); app.renderQuestionModalContent();">
+                      ✕
+                    </button>
+                  ` : ''}
+                </div>
+              `).join('')}
+            </div>
+            ${qData.answers.length < 6 ? `
+              <button class="btn btn-outline btn-sm" style="margin-top:8px; align-self:flex-start;"
+                      onclick="window._editingQuestionData.answers.push({text:'', isCorrect:false}); app.renderQuestionModalContent();">
+                + Weitere Antwortmöglichkeit
+              </button>
+            ` : ''}
+          </div>
+
+          <div class="input-group" style="margin-bottom:12px;">
+            <label>Erklärung / Hinweis beim Üben (optional)</label>
+            <input type="text" class="form-input" value="${this.escapeHtml(qData.explanation || '')}"
+                   placeholder="Kurze Erklärung zur richtigen Lösung"
+                   oninput="window._editingQuestionData.explanation = this.value" />
+          </div>
+
+          <div class="input-group" style="margin-bottom:16px; background:var(--bg-subtle); border:1px solid var(--border-color); padding:10px 12px; border-radius:8px;">
+            <label>🖼 Bild zur Frage hinterlegen (optional für Symbole, Skizzen, Tafeln)</label>
+            <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-top:4px;">
+              <input type="file" id="qmodal-image-file" accept="image/*" class="form-input" style="flex:1; padding:6px;"
+                     onchange="app.handleQuestionImageFile(this.files[0])" />
+              ${qData.image ? `
+                <button type="button" class="btn btn-danger-outline btn-sm"
+                        onclick="window._editingQuestionData.image=''; app.renderQuestionModalContent();">
+                  Bild entfernen
+                </button>
+              ` : ''}
+            </div>
+            ${qData.image ? `
+              <div style="margin-top:8px; text-align:center;">
+                <img src="${this.escapeHtml(qData.image)}" alt="Vorschau" style="max-height:120px; max-width:100%; border-radius:6px; border:1px solid var(--border-color);" />
+              </div>
+            ` : ''}
+          </div>
+
+          <div style="display:flex; gap:10px;">
+            <button class="btn btn-outline" style="flex:1" onclick="app.closeModal()">Abbrechen</button>
+            <button class="btn btn-success" style="flex:2" onclick="app.saveQuestionFromModal()">Frage speichern</button>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  saveQuestionFromModal() {
+    const cat = this.storage.getCatalogById(this.devEditingCatalogId);
+    const qData = window._editingQuestionData;
+    if (!cat || !qData) return;
+
+    const cleanQuestion = String(qData.question || '').trim();
+    const validAnswers = qData.answers
+      .map(a => ({ text: String(a.text || '').trim(), isCorrect: Boolean(a.isCorrect) }))
+      .filter(a => a.text.length > 0);
+
+    if (!cleanQuestion) {
+      alert('Bitte gib einen Fragetext ein.');
+      return;
+    }
+    if (validAnswers.length < 2) {
+      alert('Bitte gib mindestens 2 Antwortmöglichkeiten ein.');
+      return;
+    }
+    if (!validAnswers.some(a => a.isCorrect)) {
+      alert('Bitte markiere mindestens eine Antwort per Haken als richtig!');
+      return;
+    }
+
+    const finalQ = {
+      number: Number(qData.number) || (cat.questions.length + 1),
+      question: cleanQuestion,
+      explanation: String(qData.explanation || '').trim(),
+      image: qData.image || '',
+      answers: validAnswers
+    };
+
+    if (window._editingQuestionIdx >= 0) {
+      cat.questions[window._editingQuestionIdx] = finalQ;
+    } else {
+      cat.questions.push(finalQ);
+    }
+    cat.questions.sort((a, b) => a.number - b.number);
+    this.storage.upsertCatalog(cat);
+    this.closeModal();
+    this.render();
+  }
+
+  openImageLightbox(src, title = 'Fragenbild') {
+    if (!src) return;
+    const modalRoot = document.getElementById('modal-root');
+    if (!modalRoot) return;
+    modalRoot.innerHTML = `
+      <div class="modal-backdrop" onclick="if(event.target===this) app.closeModal()" style="background:rgba(15,23,42,0.86); z-index:2000;">
+        <div style="position:relative; max-width:94vw; max-height:90vh; display:flex; flex-direction:column; align-items:center; gap:10px;">
+          <div style="width:100%; display:flex; justify-content:space-between; align-items:center; gap:12px; color:#FFFFFF;">
+            <span style="font-weight:700; font-size:0.92rem;">${this.escapeHtml(title)}</span>
+            <button type="button" class="btn btn-sm" onclick="app.closeModal()"
+                    style="background:rgba(255,255,255,0.16); color:#FFFFFF; border:1px solid rgba(255,255,255,0.35);">
+              ✕ Schließen
+            </button>
+          </div>
+          <img src="${this.escapeHtml(src)}" alt="${this.escapeHtml(title)}"
+               style="max-width:94vw; max-height:80vh; object-fit:contain; border-radius:10px; background:#FFFFFF; box-shadow:0 10px 30px rgba(0,0,0,0.45);" />
+        </div>
+      </div>
+    `;
+  }
+
+  handleQuestionImageFile(file) {
+    if (!file || !window._editingQuestionData) return;
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const originalDataUrl = e.target.result;
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const maxDim = 1000;
+          let width = img.naturalWidth || img.width;
+          let height = img.naturalHeight || img.height;
+          if (width > maxDim || height > maxDim) {
+            const ratio = Math.min(maxDim / width, maxDim / height);
+            width = Math.max(1, Math.round(width * ratio));
+            height = Math.max(1, Math.round(height * ratio));
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, width, height);
+
+          const isPng = file.type === 'image/png';
+          const compressed = isPng
+            ? canvas.toDataURL('image/png')
+            : canvas.toDataURL('image/jpeg', 0.82);
+
+          window._editingQuestionData.image =
+            compressed.length < originalDataUrl.length ? compressed : originalDataUrl;
+        } catch (err) {
+          window._editingQuestionData.image = originalDataUrl;
+        }
+        this.renderQuestionModalContent();
+      };
+      img.onerror = () => {
+        window._editingQuestionData.image = originalDataUrl;
+        this.renderQuestionModalContent();
+      };
+      img.src = originalDataUrl;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  deleteQuestionFromCatalog(idx) {
+    const cat = this.storage.getCatalogById(this.devEditingCatalogId);
+    if (!cat || !cat.questions[idx]) return;
+    if (!confirm(`Frage Nr. ${cat.questions[idx].number} wirklich löschen?`)) return;
+    cat.questions.splice(idx, 1);
+    this.storage.upsertCatalog(cat);
+    this.render();
+  }
+
+  renderDevQuestionListHtml(editCat) {
+    if (!editCat || !Array.isArray(editCat.questions)) {
+      return `
+        <div style="padding:20px; text-align:center; color:var(--text-muted);">
+          Keine Fragen gefunden.
+        </div>
+      `;
+    }
+
+    const search = this.devSearchQuery.trim().toLowerCase();
+    const filteredQuestions = editCat.questions.filter(q => {
+      if (!search) return true;
+      return String(q.number).includes(search) || q.question.toLowerCase().includes(search);
+    });
+
+    if (filteredQuestions.length === 0) {
+      return `
+        <div style="padding:20px; text-align:center; color:var(--text-muted);">
+          Keine Fragen gefunden.
+        </div>
+      `;
+    }
+
+    return filteredQuestions.map(q => {
+      const realIdx = editCat.questions.indexOf(q);
+      const correctCount = q.answers.filter(a => a.isCorrect).length;
+      return `
+        <div class="dev-question-row">
+          <div style="flex:1;">
+            <div style="font-size:0.78rem; font-weight:800; color:var(--accent-text);">
+              Frage Nr. ${q.number} · ${q.answers.length} Antworten (${correctCount} richtig)
+            </div>
+            <div style="font-size:0.9rem; font-weight:700; margin-top:2px;">
+              ${this.escapeHtml(q.question)}
+            </div>
+          </div>
+          <div style="display:flex; gap:6px; flex-shrink:0;">
+            <button class="btn btn-outline btn-sm" onclick="app.openQuestionModal(${realIdx})">
+              ✏️
+            </button>
+            <button class="btn btn-outline btn-sm" title="Frage löschen" aria-label="Frage löschen" onclick="app.deleteQuestionFromCatalog(${realIdx})">
+              ${TRASH_ICON_SVG}
+            </button>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  updateDevSearch(query) {
+    this.devSearchQuery = String(query ?? '');
+    const listEl = document.getElementById('dev-question-list');
+    if (!listEl) return;
+    const catalogs = this.storage.getCatalogs();
+    const editCat = catalogs.find(c => c.id === this.devEditingCatalogId) || catalogs[0];
+    listEl.innerHTML = this.renderDevQuestionListHtml(editCat);
+  }
+
+  async handleDeveloperFileUpload() {
+    const fileInput = document.getElementById('dev-file-import');
+    const file = fileInput?.files?.[0];
+    if (!file) {
+      alert('Bitte wähle zuerst eine Datei (.xlsx, .csv oder .json) aus.');
+      return;
+    }
+
+    const fileName = file.name.toLowerCase();
+    const targetCat = this.storage.getCatalogs().find(c => c.id === this.devEditingCatalogId);
+    const importMode = document.querySelector('input[name="dev-import-mode"]:checked')?.value || this.devImportMode || 'replace';
+
+    try {
+      if (fileName.endsWith('.json')) {
+        const text = await file.text();
+        const imported = this.storage.importCatalogsFromJsonString(text, true);
+        this.devEditingCatalogId = imported[0].id;
+        this.selectedCatalogId = imported[0].id;
+        alert(`JSON-Import erfolgreich! ${imported.length} Fragebogen/Katalog(e) geladen.`);
+      } else if (fileName.endsWith('.csv') || fileName.endsWith('.xlsx')) {
+        if (!targetCat) {
+          alert('Bitte wähle zuerst einen Ziel-Fragebogen aus.');
+          return;
+        }
+        const questions = fileName.endsWith('.csv')
+          ? this.storage.parseCsvToQuestions(await file.text())
+          : await this.storage.parseXlsxFileToQuestions(await file.arrayBuffer());
+        if (!questions.length) {
+          throw new Error(fileName.endsWith('.csv')
+            ? 'Keine gültigen Fragen in der CSV-Datei erkannt.'
+            : 'Keine Fragen in der Excel-Datei erkannt.');
+        }
+        const mergeInfo = this.storage.mergeQuestionsIntoCatalog(targetCat, questions, importMode);
+        targetCat.updatedAt = new Date().toISOString().slice(0, 10);
+        this.storage.upsertCatalog(targetCat);
+        const sourceLabel = fileName.endsWith('.xlsx') ? ' aus Excel-Datei' : '';
+        if (mergeInfo.mode === 'append') {
+          alert(`${mergeInfo.addedCount} zusätzliche Frage(n)${sourceLabel} an „${targetCat.title}“ angehängt (Nr. ${mergeInfo.startNumber}–${mergeInfo.endNumber}, gesamt ${mergeInfo.totalCount} Fragen)!`);
+        } else {
+          alert(`${mergeInfo.addedCount} Frage(n)${sourceLabel} erfolgreich in „${targetCat.title}“ importiert (bestehende Fragen ersetzt)!`);
+        }
+      } else {
+        alert('Bitte wähle eine .xlsx, .csv oder .json Datei.');
+      }
+      this.render();
+    } catch (err) {
+      alert('Fehler beim Datei-Import: ' + (err.message || err));
+    }
+  }
+
+  downloadCatalogsJson() {
+    const jsonStr = this.storage.exportCatalogsAsJson();
+    const blob = new Blob([jsonStr], { type: 'application/json;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'frageboegen.json';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  }
+
+  downloadCsvTemplate() {
+    const sample = [
+      'Nummer;Frage;AntwortA;AntwortB;AntwortC;AntwortD;Richtig;Erklärung;Bild',
+      '1;Welche Notrufnummer gilt europaweit für die Feuerwehr?;112;110;116117;19222;A;Der Euronotruf 112 gilt in der gesamten EU.;',
+      '2;Was gehört zur Mindest-PSA?;Feuerwehrschutzanzug;Feuerwehrhelm;Badelatschen;Sonnenbrille;A,B;Mehrere richtige Antworten werden mit Komma getrennt (z.B. A,B).;'
+    ].join('\r\n');
+    const blob = new Blob([sample], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'vorlage_feuerwehr_fragen.csv';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  }
+
+  // ==================== VIEW: DOKUMENTE & LERNMATERIAL (PDF) ====================
+
+  isOfflineCacheSupported() {
+    return (
+      typeof window !== 'undefined' &&
+      'caches' in window &&
+      (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')
+    );
+  }
+
+  isLocalPdfDoc(doc) {
+    const url = String(doc?.url || '').trim();
+    return Boolean(url && !/^data:/i.test(url) && !/^https?:\/\//i.test(url) && /\.pdf($|\?)/i.test(url));
+  }
+
+  resolveDocAbsoluteUrl(docUrl) {
+    return new URL(docUrl, window.location.href).href;
+  }
+
+  async refreshOfflineDocCacheStatus() {
+    if (!this.isOfflineCacheSupported()) {
+      this.offlineCacheLoaded = true;
+      return;
+    }
+    try {
+      const cache = await caches.open(this.offlinePdfCacheName);
+      const keys = await cache.keys();
+      this.offlineDocUrls = new Set(keys.map((req) => req.url));
+    } catch (e) {
+      this.offlineDocUrls = new Set();
+    } finally {
+      this.offlineCacheLoaded = true;
+      if (this.currentTab === 'docs') {
+        this.render();
+      }
+    }
+  }
+
+  // Prüft eine Server-Antwort auf eine vollständige PDF (Status 200, Inhalt beginnt mit "%PDF-")
+  async readValidPdfBuffer(response) {
+    if (!response || response.status !== 200) return null;
+    const buffer = await response.arrayBuffer();
+    const head = new Uint8Array(buffer, 0, Math.min(5, buffer.byteLength));
+    return String.fromCharCode(...head) === '%PDF-' ? buffer : null;
+  }
+
+  buildPdfCacheResponse(buffer, sourceResponse) {
+    const headers = new Headers({
+      'Content-Type': 'application/pdf',
+      'Content-Length': String(buffer.byteLength)
+    });
+    ['ETag', 'Last-Modified'].forEach((name) => {
+      const value = sourceResponse.headers.get(name);
+      if (value) headers.set(name, value);
+    });
+    return new Response(buffer, { status: 200, headers });
+  }
+
+  isSameBuffer(a, b) {
+    if (a.byteLength !== b.byteLength) return false;
+    const viewA = new Uint8Array(a);
+    const viewB = new Uint8Array(b);
+    for (let i = 0; i < viewA.length; i++) {
+      if (viewA[i] !== viewB[i]) return false;
+    }
+    return true;
+  }
+
+  async saveDocOffline(docUrl) {
+    if (!this.isOfflineCacheSupported() || !docUrl) return;
+    const absUrl = this.resolveDocAbsoluteUrl(docUrl);
+    if (this.offlineBusyUrls.has(absUrl)) return;
+
+    this.offlineBusyUrls.add(absUrl);
+    this.render();
+
+    try {
+      const response = await fetch(absUrl, { cache: 'no-store' });
+      const buffer = await this.readValidPdfBuffer(response);
+      if (!buffer) {
+        throw new Error(`Keine gültige PDF (HTTP ${response.status})`);
+      }
+      const cache = await caches.open(this.offlinePdfCacheName);
+      await cache.put(absUrl, this.buildPdfCacheResponse(buffer, response));
+      this.offlineDocUrls.add(absUrl);
+    } catch (err) {
+      alert('Das Dokument konnte nicht offline gespeichert werden. Bitte Internetverbindung prüfen.');
+    } finally {
+      this.offlineBusyUrls.delete(absUrl);
+      this.render();
+    }
+  }
+
+  // Ersetzt eine offline gespeicherte PDF, wenn der Server eine neuere Fassung hat.
+  // Bei Fehlern, 304 (unverändert) oder 404 bleibt die alte Fassung erhalten.
+  async refreshOfflineDoc(cache, absUrl) {
+    try {
+      const cached = await cache.match(absUrl);
+      if (!cached) return;
+      const etag = cached.headers.get('ETag');
+      const lastModified = cached.headers.get('Last-Modified');
+      const headers = {};
+      if (etag) headers['If-None-Match'] = etag;
+      else if (lastModified) headers['If-Modified-Since'] = lastModified;
+
+      const response = await fetch(absUrl, { cache: 'no-store', headers });
+      const buffer = await this.readValidPdfBuffer(response);
+      if (!buffer) return;
+      if (!etag && !lastModified && this.isSameBuffer(buffer, await cached.arrayBuffer())) return;
+      await cache.put(absUrl, this.buildPdfCacheResponse(buffer, response));
+    } catch (e) {
+      // Schlechtes Netz o. Ä.: alte Offline-Fassung behalten
+    }
+  }
+
+  // Prüft alle offline gespeicherten PDFs nacheinander auf neuere Fassungen
+  async refreshOfflineDocs() {
+    if (!this.isOfflineCacheSupported() || navigator.onLine === false) return;
+    try {
+      const cache = await caches.open(this.offlinePdfCacheName);
+      const keys = await cache.keys();
+      for (const req of keys) {
+        await this.refreshOfflineDoc(cache, req.url);
+      }
+    } catch (e) {
+      // Cache nicht verfügbar: nichts zu aktualisieren
+    }
+  }
+
+  // Klick auf „Dokument öffnen“ bei lokalen PDFs: mit Netz normaler Link (plus
+  // Aktualisierung der Offline-Fassung), ohne Netz direkt aus dem PDF-Cache öffnen.
+  handleDocLinkClick(event, docUrl) {
+    const absUrl = this.resolveDocAbsoluteUrl(docUrl);
+    if (!this.offlineDocUrls.has(absUrl)) {
+      if (navigator.onLine !== false) return true;
+      event.preventDefault();
+      this.showDocNotOfflineModal();
+      return false;
+    }
+    if (navigator.onLine !== false) {
+      caches.open(this.offlinePdfCacheName)
+        .then((cache) => this.refreshOfflineDoc(cache, absUrl))
+        .catch(() => {});
+      return true;
+    }
+    event.preventDefault();
+    this.openCachedDoc(absUrl);
+    return false;
+  }
+
+  async openCachedDoc(absUrl) {
+    try {
+      const cache = await caches.open(this.offlinePdfCacheName);
+      const cached = await cache.match(absUrl);
+      if (!cached) throw new Error('Nicht im Cache');
+      const blob = new Blob([await cached.arrayBuffer()], { type: 'application/pdf' });
+      const blobUrl = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = blobUrl;
+      link.target = '_blank';
+      link.rel = 'noopener';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
+    } catch (e) {
+      this.showDocNotOfflineModal();
+    }
+  }
+
+  showDocNotOfflineModal() {
+    const modalRoot = document.getElementById('modal-root');
+    if (!modalRoot) return;
+    modalRoot.innerHTML = `
+      <div class="modal-backdrop" onclick="if(event.target===this) app.closeModal()">
+        <div class="modal-box" style="max-width:420px;">
+          <h3 style="margin:0 0 8px 0;">📴 Dokument nicht offline verfügbar</h3>
+          <p style="font-size:0.9rem; color:var(--text-main); margin:0 0 10px 0; line-height:1.45;">
+            Du bist gerade nicht mit dem Internet verbunden, und dieses Dokument ist noch nicht auf deinem Gerät gespeichert.
+          </p>
+          <p style="font-size:0.86rem; color:var(--text-muted); margin:0 0 16px 0; line-height:1.45;">
+            <strong>Tipp:</strong> Tippe bei bestehender Verbindung auf „📥 Offline speichern“, dann kannst du es künftig auch ohne Netz öffnen.
+          </p>
+          <button class="btn btn-primary" style="width:100%;" onclick="app.closeModal()">OK</button>
+        </div>
+      </div>
+    `;
+  }
+
+  async removeDocOffline(docUrl) {
+    if (!this.isOfflineCacheSupported() || !docUrl) return;
+    const absUrl = this.resolveDocAbsoluteUrl(docUrl);
+    try {
+      const cache = await caches.open(this.offlinePdfCacheName);
+      await cache.delete(absUrl);
+      this.offlineDocUrls.delete(absUrl);
+    } catch (e) {
+      // Ignorieren, falls Cache-Zugriff fehlschlägt
+    }
+    this.render();
+  }
+
+  renderDocumentsView() {
+    const docs = this.storage.getDocuments();
+    const cacheSupported = this.isOfflineCacheSupported();
+    if (cacheSupported && !this.offlineCacheLoaded) {
+      this.refreshOfflineDocCacheStatus();
+    }
+
+    return `
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">📚 Feuerwehr Dokumente & Lernmaterial</h2>
+            <p class="card-subtitle">Dienstvorschriften (FwDV), Gesetze, Lehrgangsunterlagen & Merkblätter</p>
+          </div>
+          <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+            ${this.devUnlocked && this.storage.hasLocalDocumentOverrides() ? `
+              <button class="btn btn-outline btn-sm"
+                      onclick="if(confirm('Lokale Änderungen an den Dokumenten verwerfen und wieder die Standard-Dokumente laden?')) { app.storage.resetDocumentsToDefault(); app.render(); }">
+                🔄 Auf Standard-Dokumente zurücksetzen
+              </button>
+            ` : ''}
+            ${this.devUnlocked ? `
+              <button class="btn btn-primary btn-sm" onclick="app.openDocumentModal(null)">
+                + Dokument hinzufügen
+              </button>
+            ` : ''}
+          </div>
+        </div>
+
+        <div style="padding:10px 12px; margin-bottom:14px; border-radius:var(--radius-md); border:1px solid var(--border-color); background:var(--bg-subtle); font-size:0.84rem; color:var(--text-muted); line-height:1.45;">
+          ${cacheSupported
+            ? 'ℹ️ <strong>Offline-Nutzung:</strong> Wähle bei jedem lokalen PDF einzeln über <em>„Offline speichern“</em> aus, welche Unterlagen unterwegs ohne Netz verfügbar sein sollen. Normales Öffnen speichert die Datei nicht automatisch.'
+            : 'ℹ️ <strong>Hinweis:</strong> Die gezielte Offline-Speicherung steht im Browser über <code>https://</code> oder <code>localhost</code> bereit (im lokalen <code>file:///</code>-Modus werden Dateien direkt aus dem Ordner <code>docs/</code> geladen).'}
+        </div>
+
+        ${docs.length === 0 ? `
+          <div style="text-align:center; padding:30px 16px; color:var(--text-muted);">
+            Noch keine Dokumente hinterlegt.
+          </div>
+        ` : `
+          <div style="display:flex; flex-direction:column; gap:12px;">
+            ${docs.map(doc => {
+              const isLocalPdf = this.isLocalPdfDoc(doc);
+              const absUrl = cacheSupported && isLocalPdf ? this.resolveDocAbsoluteUrl(doc.url) : '';
+              const isOffline = Boolean(absUrl && this.offlineDocUrls.has(absUrl));
+              const isBusy = Boolean(absUrl && this.offlineBusyUrls.has(absUrl));
+
+              return `
+              <div style="display:flex; align-items:flex-start; justify-content:space-between; gap:14px; padding:14px; border-radius:var(--radius-md); border:1.5px solid var(--border-color); background:var(--bg-subtle); box-shadow:var(--shadow-sm);">
+                <div style="font-size:2.2rem; line-height:1; padding-top:2px;">📄</div>
+                <div style="flex:1; min-width:0;">
+                  <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:4px;">
+                    <span class="badge badge-slate" style="font-size:0.72rem;">${this.escapeHtml(doc.category || 'Dokument')}</span>
+                    ${doc.size ? `<span style="font-size:0.74rem; color:var(--text-muted);">${this.escapeHtml(doc.size)}</span>` : ''}
+                    ${cacheSupported && isLocalPdf ? (isOffline
+                      ? `<span class="badge badge-green" style="font-size:0.72rem;">✅ Offline verfügbar</span>`
+                      : `<span class="badge badge-slate" style="font-size:0.72rem;">☁️ Nur online</span>`) : ''}
+                  </div>
+                  <div style="font-weight:800; font-size:1rem; color:var(--text-main); margin-bottom:4px;">
+                    ${this.escapeHtml(doc.title)}
+                  </div>
+                  ${doc.description ? `
+                    <div style="font-size:0.84rem; color:var(--text-muted); line-height:1.4; margin-bottom:8px;">
+                      ${this.escapeHtml(doc.description)}
+                    </div>
+                  ` : ''}
+                  <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+                    <a href="${this.escapeHtml(this.isSafeDocumentUrl(doc.url) ? doc.url : '#')}" target="_blank" rel="noopener noreferrer"
+                       ${cacheSupported && isLocalPdf ? `data-doc-url="${this.escapeHtml(doc.url)}" onclick="return app.handleDocLinkClick(event, this.dataset.docUrl)"` : ''}
+                       class="btn btn-navy btn-sm" style="text-decoration:none;">
+                      📖 Dokument öffnen / ansehen
+                    </a>
+                    ${cacheSupported && isLocalPdf ? (isBusy
+                      ? `<button class="btn btn-outline btn-sm" disabled>⏳ Wird gespeichert…</button>`
+                      : (isOffline
+                        ? `<button class="btn btn-outline btn-sm" data-doc-url="${this.escapeHtml(doc.url)}" onclick="app.removeDocOffline(this.dataset.docUrl)">🗑 Offline entfernen</button>`
+                        : `<button class="btn btn-outline btn-sm" data-doc-url="${this.escapeHtml(doc.url)}" onclick="app.saveDocOffline(this.dataset.docUrl)">📥 Offline speichern</button>`)) : ''}
+                    ${this.devUnlocked ? `
+                      <button class="btn btn-outline btn-sm" data-doc-id="${this.escapeHtml(doc.id)}" onclick="app.openDocumentModal(this.dataset.docId)">
+                        ✏️ Ändern / Datei austauschen
+                      </button>
+                      <button class="btn btn-danger-outline btn-sm" data-doc-id="${this.escapeHtml(doc.id)}" onclick="app.confirmDeleteDocument(this.dataset.docId)">
+                        🗑 Löschen
+                      </button>
+                    ` : ''}
+                  </div>
+                </div>
+              </div>
+            `;
+            }).join('')}
+          </div>
+        `}
+      </div>
+    `;
+  }
+
+  openDocumentModal(docId = null) {
+    const modalRoot = document.getElementById('modal-root');
+    if (!modalRoot) return;
+
+    const existingDoc = docId ? this.storage.getDocumentById(docId) : null;
+    const isEdit = Boolean(existingDoc);
+
+    window._editingDocId = isEdit ? existingDoc.id : null;
+    window._newDocData = {
+      title: existingDoc?.title || '',
+      category: existingDoc?.category || 'Dienstvorschrift',
+      description: existingDoc?.description || '',
+      url: existingDoc?.url || '',
+      size: existingDoc?.size || ''
+    };
+
+    const categories = [
+      { val: 'Dienstvorschrift', label: 'Dienstvorschrift (FwDV)' },
+      { val: 'Lehrgangsunterlage', label: 'Lehrgangsunterlage / MTA' },
+      { val: 'Gesetzestext', label: 'Gesetzestext / Verordnung' },
+      { val: 'Merkblatt', label: 'Merkblatt / Leitfaden' },
+      { val: 'Sonstiges', label: 'Sonstiges' }
+    ];
+
+    const isEmbeddedPdf = (existingDoc?.url || '').startsWith('data:');
+    const displayUrlValue = isEmbeddedPdf ? '' : (existingDoc?.url || '');
+
+    modalRoot.innerHTML = `
+      <div class="modal-backdrop" onclick="if(event.target===this) app.closeModal()">
+        <div class="modal-box" style="max-width:540px;">
+          <h3 style="margin:0 0 12px 0;">
+            ${isEdit ? '✏️ Dokument bearbeiten / Datei austauschen' : '📄 Neues Dokument / PDF bereitstellen'}
+          </h3>
+          <div class="input-group" style="margin-bottom:10px;">
+            <label>Titel des Dokuments</label>
+            <input type="text" id="doc-title-in" class="form-input"
+                   value="${this.escapeHtml(window._newDocData.title)}"
+                   placeholder="z. B. FwDV 1 – Grundtätigkeiten" />
+          </div>
+          <div class="input-group" style="margin-bottom:10px;">
+            <label>Kategorie</label>
+            <select id="doc-cat-in" class="form-select">
+              ${categories.map(c => `
+                <option value="${this.escapeHtml(c.val)}" ${window._newDocData.category === c.val ? 'selected' : ''}>
+                  ${this.escapeHtml(c.label)}
+                </option>
+              `).join('')}
+            </select>
+          </div>
+          <div class="input-group" style="margin-bottom:12px;">
+            <label>Kurzbeschreibung (optional)</label>
+            <input type="text" id="doc-desc-in" class="form-input"
+                   value="${this.escapeHtml(window._newDocData.description)}"
+                   placeholder="Worum geht es in dem Dokument?" />
+          </div>
+
+          ${isEdit ? `
+            <div style="margin-bottom:12px; padding:8px 12px; border-radius:8px; background:var(--exam-bg); border:1px solid var(--exam-border); font-size:0.82rem; color:var(--exam-text);">
+              <strong>Aktuell hinterlegt:</strong>
+              ${isEmbeddedPdf
+                ? `Eingebettete PDF-Datei (${this.escapeHtml(existingDoc.size || 'PDF')})`
+                : `Link: ${this.escapeHtml(existingDoc.url)}`}
+            </div>
+          ` : ''}
+
+          <div class="input-group" style="margin-bottom:12px; background:var(--bg-subtle); padding:10px; border-radius:8px; border:1px solid var(--input-border);">
+            <label>${isEdit ? 'Option A: Neue PDF-Datei hochladen (tauscht Datei aus)' : 'Option A: Lokale PDF-Datei hochladen'}</label>
+            <input type="file" id="doc-file-in" accept=".pdf,application/pdf" class="form-input" style="padding:6px;"
+                   onchange="app.handleDocFileUpload(this.files[0])" />
+          </div>
+
+          <div class="input-group" style="margin-bottom:16px;">
+            <label>${isEdit ? 'Option B: Link / URL ändern' : 'Option B: Link / URL zum Dokument'}</label>
+            <input type="text" id="doc-url-in" class="form-input"
+                   value="${this.escapeHtml(displayUrlValue)}"
+                   placeholder="${isEmbeddedPdf ? 'Aktuelle PDF-Datei bleibt erhalten (oder neuen Link eingeben)' : 'https://... oder datei.pdf'}" />
+          </div>
+
+          <div style="display:flex; gap:10px;">
+            <button class="btn btn-outline" style="flex:1" onclick="app.closeModal()">Abbrechen</button>
+            <button class="btn btn-primary" style="flex:2" onclick="app.confirmSaveDocument()">
+              ${isEdit ? '✓ Änderungen speichern' : 'Dokument speichern'}
+            </button>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  handleDocFileUpload(file) {
+    if (!file) return;
+    const titleInput = document.getElementById('doc-title-in');
+    if (titleInput && !titleInput.value.trim()) {
+      titleInput.value = file.name.replace(/\.[^/.]+$/, "");
+    }
+    const sizeKb = Math.round(file.size / 1024);
+    const sizeStr = sizeKb > 1024 ? (sizeKb / 1024).toFixed(1) + ' MB' : sizeKb + ' KB';
+
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      window._newDocData.uploadedUrl = e.target.result;
+      window._newDocData.size = sizeStr;
+      const urlInput = document.getElementById('doc-url-in');
+      if (urlInput) urlInput.value = `[Neue PDF-Datei ausgewählt: ${file.name} (${sizeStr})]`;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  confirmSaveDocument() {
+    const title = document.getElementById('doc-title-in')?.value.trim();
+    const category = document.getElementById('doc-cat-in')?.value || 'Dokument';
+    const description = document.getElementById('doc-desc-in')?.value.trim() || '';
+    const manualUrlInput = document.getElementById('doc-url-in')?.value.trim() || '';
+
+    let finalUrl = window._newDocData?.url || '';
+    if (window._newDocData?.uploadedUrl) {
+      finalUrl = window._newDocData.uploadedUrl;
+    } else if (manualUrlInput && !manualUrlInput.startsWith('[Neue PDF-Datei')) {
+      finalUrl = manualUrlInput;
+    }
+
+    if (!title) {
+      alert('Bitte gib einen Titel für das Dokument ein.');
+      return;
+    }
+    if (!finalUrl) {
+      alert('Bitte lade eine PDF-Datei hoch oder gib einen Link ein.');
+      return;
+    }
+    if (!this.isSafeDocumentUrl(finalUrl)) {
+      alert('Ungültiges Link-Format! Erlaubt sind lokale Dateipfade (z. B. docs/datei.pdf), https://-Links oder hochgeladene PDF-Dateien.');
+      return;
+    }
+
+    if (window._editingDocId) {
+      this.storage.updateDocument(window._editingDocId, {
+        title,
+        category,
+        description,
+        url: finalUrl,
+        size: window._newDocData?.size || ''
+      });
+    } else {
+      this.storage.addDocument({
+        title,
+        category,
+        description,
+        url: finalUrl,
+        size: window._newDocData?.size || '',
+        date: new Date().toISOString().slice(0, 10)
+      });
+    }
+
+    this.closeModal();
+    this.render();
+  }
+
+  // ==================== VIEW 8: INSTALLATION (OHNE APP STORE) ====================
+
+  renderInstallView() {
+    return `
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">📲 App direkt auf Android & iOS installieren (ohne Store)</h2>
+            <p class="card-subtitle">So installieren deine Feuerwehr-Kameraden die App direkt auf ihrem Smartphone</p>
+          </div>
+        </div>
+
+        <button class="btn btn-outline btn-block" style="margin-bottom:16px;" onclick="app.openIntro()">
+          ▶️ Einführung ansehen
+        </button>
+
+        <div style="background:var(--bg-subtle); border:1px solid var(--border-color); border-left:4px solid var(--accent-text); border-radius:12px; padding:14px; margin-bottom:16px; font-size:0.88rem; line-height:1.5; color:var(--text-main);">
+          <div style="font-weight:800; margin-bottom:6px;">📲 Tipp: App installieren</div>
+          ${this.renderInstallHintText()}
+        </div>
+
+        ${this.deferredInstallPrompt ? `
+          <div style="margin-bottom:16px;">
+            <button class="btn btn-primary btn-block" onclick="app.triggerNativeInstall()">
+              📲 App jetzt direkt auf diesem Gerät installieren
+            </button>
+          </div>
+        ` : ''}
+
+        <div class="mode-grid">
+          <div class="mode-card" style="border-top:4px solid #0F172A;">
+            <div>
+              <h3 style="margin:0 0 8px 0;">🍎 iPhone & iPad (iOS)</h3>
+              <ol style="margin:0; padding-left:18px; font-size:0.88rem; line-height:1.6;">
+                <li>Öffne den Einladungslink in <strong>Safari</strong> auf dem iPhone.</li>
+                <li>Tippe unten in der Leiste auf das <strong>Teilen-Symbol 📤</strong> (Quadrat mit Pfeil nach oben).</li>
+                <li>Wähle im Menü den Punkt <strong>„Zum Home-Bildschirm“</strong> aus.</li>
+                <li>Tippe oben rechts auf <strong>„Hinzufügen“</strong>.</li>
+              </ol>
+              <p style="margin:10px 0 0 0; font-size:0.8rem; color:var(--text-muted);">
+                ✓ Die App erscheint mit dem Löschstoff-Icon auf dem Homescreen, läuft im Vollbildmodus und funktioniert 100% offline!
+              </p>
+              <p style="margin:8px 0 0 0; font-size:0.8rem; font-weight:700; color:var(--text-main);">
+                ${this.renderIosStorageWarning()}
+              </p>
+            </div>
+          </div>
+
+          <div class="mode-card" style="border-top:4px solid #16A34A;">
+            <div>
+              <h3 style="margin:0 0 8px 0;">🤖 Android (Chrome / Samsung)</h3>
+              <ol style="margin:0; padding-left:18px; font-size:0.88rem; line-height:1.6;">
+                <li>Öffne den Einladungslink in <strong>Google Chrome</strong> auf dem Smartphone.</li>
+                <li>Tippe auf das Banner <strong>„App installieren“</strong> oder oben rechts auf das <strong>Drei-Punkte-Menü (⋮)</strong>.</li>
+                <li>Wähle <strong>„App installieren“</strong> bzw. <strong>„Zum Startbildschirm hinzufügen“</strong>.</li>
+              </ol>
+              <p style="margin:10px 0 0 0; font-size:0.8rem; color:var(--text-muted);">
+                ✓ Kein Play-Store-Download nötig, sofort einsatzbereit und vollständig offline-fähig!
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h3 class="card-title">💾 Profil sichern & wiederherstellen</h3>
+          </div>
+        </div>
+        <div style="font-size:0.88rem; line-height:1.6; color:var(--text-main);">
+          <p style="margin:0 0 10px 0;">
+            Dein Profil mit Lernstand, Merkliste, Verlauf und freigeschalteten Lehrgängen kannst du jederzeit als Datei sichern. So machst du später auf demselben oder einem neuen Gerät genau dort weiter, wo du beim Sichern warst.
+          </p>
+          <ol style="margin:0 0 10px 0; padding-left:18px;">
+            <li><strong>Sichern:</strong> Reiter „Profile“ → „💾 Profil sichern“. Auf dem iPhone „In Dateien sichern“ wählen, auf Android landet die Datei im Download-Ordner.</li>
+            <li><strong>Neues Gerät:</strong> Einladungslink öffnen, PIN eingeben → „Sicherungsdatei importieren“ → Datei auswählen. Feuerwehrname und Wappen einer anderen Feuerwehr werden dabei mit übernommen.</li>
+            <li><strong>Gerät mit vorhandenen Profilen:</strong> Reiter „Profile“ → „📂 Profil wiederherstellen“. Der Stand wird als zusätzliches Profil angelegt.</li>
+          </ol>
+          <p style="margin:0; font-size:0.8rem; color:var(--text-muted);">
+            Die Sicherung enthält immer den Stand vom Zeitpunkt des Sicherns. Für den Zugang brauchst du auf einem neuen Gerät weiterhin deinen Einladungslink und deine PIN.
+          </p>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h3 class="card-title">👨‍💻 Über LÖSCHSTOFF ACADEMY</h3>
+            <p class="card-subtitle">WISSEN. TRAINIEREN. EINSATZBEREIT.</p>
+          </div>
+        </div>
+        <div style="display:flex; align-items:center; gap:14px; flex-wrap:wrap;">
+          <img src="assets/app-logo.jpg" alt="LÖSCHSTOFF ACADEMY" style="width:60px; height:60px; border-radius:14px; object-fit:cover; border:2px solid var(--border-color);" />
+          <div style="flex:1; min-width:200px; font-size:0.88rem; line-height:1.55; color:var(--text-main);">
+            <div><strong>Entwickelt von:</strong> Nico Galicki</div>
+            <div><strong>App-Version:</strong> 2.0 (Progressive Web App – 100% Offline-fähig)</div>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  async triggerNativeInstall() {
+    if (!this.deferredInstallPrompt) return;
+    this.deferredInstallPrompt.prompt();
+    await this.deferredInstallPrompt.userChoice;
+    this.deferredInstallPrompt = null;
+    this.render();
+  }
+}
+
+window.FeuerwehrApp = FeuerwehrApp;
+window.addEventListener('DOMContentLoaded', () => {
+  window.app = new FeuerwehrApp();
+});

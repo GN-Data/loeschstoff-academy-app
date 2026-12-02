@@ -1,0 +1,1968 @@
+/**
+ * Storage & Data Layer – LÖSCHSTOFF ACADEMY
+ * Verwaltet Profile, individuellen Lernfortschritt, Prüfungsstatistiken,
+ * Einladungslinks & Zugangsberechtigungen, Admin- & Dev-Rollen,
+ * Fragebögen sowie JSON-, CSV- und Excel-(.xlsx)-Import/Export.
+ */
+
+const STORAGE_KEYS = {
+  PROFILES: 'fw_trainer_profiles_v1',
+  ACTIVE_PROFILE: 'fw_trainer_active_profile_v1',
+  CUSTOM_CATALOGS: 'fw_trainer_catalogs_v1',
+  DEV_PIN: 'fw_trainer_dev_pin_v1',
+  ADMIN_PIN: 'fw_trainer_admin_pin_v1',
+  INVITES: 'fw_trainer_invites_v1',
+  AUTH_TOKEN: 'fw_trainer_auth_v1',
+  APP_CONFIG: 'fw_trainer_app_config_v1',
+  DOCUMENTS: 'fw_trainer_documents_v1',
+  THEME: 'fw_trainer_theme_v1',
+  DEV_APP_CONFIG: 'fw_trainer_dev_app_config_v1',
+  DEV_DOCUMENTS: 'fw_trainer_dev_documents_v1',
+  USER_BRANDING: 'fw_trainer_user_branding_v1',
+  STORAGE_MIGRATION_VERSION: 'fw_trainer_storage_migration_v1',
+  CATALOG_INVITES: 'fw_trainer_catalog_invites_v1',
+  UNLOCKED_CATALOGS: 'fw_trainer_unlocked_catalogs_v1',
+  CATALOG_SEEN_VERSIONS: 'fw_trainer_seen_catalog_versions_v1',
+  INSTALL_HINT_SEEN: 'fw_trainer_install_hint_seen_v1',
+  INTRO_SEEN: 'fw_trainer_intro_seen_v1',
+  PRIVILEGED_DEVICE: 'fw_trainer_privileged_device_v1',
+  NEW_CATALOGS: 'fw_trainer_new_catalogs_v1'
+};
+
+// So viele Tage bleibt „🆕 Neu“ nach dem ersten Üben bzw. der ersten Prüfung mit einem neuen Fragebogen stehen
+const NEW_CATALOG_KEEP_DAYS = 3;
+
+const DEFAULT_PIN_HASHES = {
+  DEV_SALT: 'la_dev_v1',
+  DEV_HASH: '9f5ce726',
+  ADMIN_SALT: 'la_adm_v1',
+  ADMIN_HASH: '5ff59941'
+};
+
+const AVATAR_COLORS = [
+  '#D32F2F', '#1976D2', '#388E3C', '#F57C00', '#7B1FA2', '#00796B', '#C2185B', '#455A64'
+];
+
+// Farbauswahl im Dialog „+ Neues Profil“
+const PROFILE_PICKER_COLORS = [
+  '#DC2626', '#EA580C', '#D97706', '#16A34A',
+  '#0284C7', '#2563EB', '#7C3AED', '#DB2777'
+];
+
+// Teilnehmer-Profilsicherung (Datei-Export/-Import)
+const PROFILE_BACKUP_APP_ID = 'loeschstoff-academy-profil';
+const PROFILE_BACKUP_VERSION = 1;
+const PROFILE_BACKUP_CHECKSUM_PREFIX = 'loeschstoff-profil-v1|';
+const PROFILE_BACKUP_MAX_BYTES = 5 * 1024 * 1024;
+const PROFILE_BACKUP_INVALID_MSG = 'Diese Datei ist keine gültige Profil-Sicherung der LÖSCHSTOFF ACADEMY.';
+const PROFILE_BACKUP_MODIFIED_MSG = 'Diese Sicherungsdatei wurde verändert und kann nicht geladen werden.';
+
+class AppStorage {
+  constructor() {
+    this.catalogs = [];
+    this.profiles = [];
+    this.activeProfileId = null;
+    this.userBranding = null;
+    this.devAppConfig = null;
+    this.appConfig = this.getDefaultAppConfig();
+    this.documents = [];
+    this.invites = [];
+    this.init();
+  }
+
+  computeContentHash(value) {
+    const str = typeof value === 'string' ? value : JSON.stringify(value);
+    let h1 = 0x811c9dc5;
+    let h2 = 0x9e3779b9;
+    for (let i = 0; i < str.length; i++) {
+      const ch = str.charCodeAt(i);
+      h1 ^= ch;
+      h1 = Math.imul(h1, 0x01000193);
+      h2 ^= ch + ((i + 1) & 0xff);
+      h2 = Math.imul(h2, 0x85ebca6b);
+    }
+    return (h1 >>> 0).toString(16).padStart(8, '0') + (h2 >>> 0).toString(16).padStart(8, '0');
+  }
+
+  getDefaultAppConfig() {
+    const raw = (typeof window !== 'undefined' && window.DEFAULT_APP_CONFIG) ? window.DEFAULT_APP_CONFIG : {};
+    return {
+      logo: raw.logo || 'assets/app-logo.jpg',
+      feuerwehrName: raw.feuerwehrName || 'Freiwillige Feuerwehr',
+      subtitle: raw.subtitle || '',
+      theme: ['light', 'dark', 'auto'].includes(raw.theme) ? raw.theme : 'auto'
+    };
+  }
+
+  getDefaultDocuments() {
+    return (typeof window !== 'undefined' && Array.isArray(window.DEFAULT_DOCUMENTS) && window.DEFAULT_DOCUMENTS.length > 0)
+      ? JSON.parse(JSON.stringify(window.DEFAULT_DOCUMENTS))
+      : [];
+  }
+
+  migrateLegacyStorage() {
+    try {
+      if (localStorage.getItem(STORAGE_KEYS.STORAGE_MIGRATION_VERSION) === '2') return;
+
+      const savedConfig = localStorage.getItem(STORAGE_KEYS.APP_CONFIG);
+      if (savedConfig) {
+        try {
+          const parsed = JSON.parse(savedConfig);
+          const defaultCfg = this.getDefaultAppConfig();
+          if (
+            parsed &&
+            ['light', 'dark', 'auto'].includes(parsed.theme) &&
+            parsed.theme !== defaultCfg.theme &&
+            !localStorage.getItem(STORAGE_KEYS.THEME)
+          ) {
+            localStorage.setItem(STORAGE_KEYS.THEME, parsed.theme);
+          }
+        } catch (_) {}
+      }
+
+      // Alte Vollkopien entfernen, damit Standard-Updates sofort greifen
+      localStorage.removeItem(STORAGE_KEYS.APP_CONFIG);
+      localStorage.removeItem(STORAGE_KEYS.DOCUMENTS);
+      localStorage.setItem(STORAGE_KEYS.STORAGE_MIGRATION_VERSION, '2');
+    } catch (_) {}
+  }
+
+  loadUserBranding() {
+    this.userBranding = null;
+    try {
+      const saved = localStorage.getItem(STORAGE_KEYS.USER_BRANDING);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (parsed && parsed.mode === 'custom') {
+          this.userBranding = {
+            mode: 'custom',
+            feuerwehrName: String(parsed.feuerwehrName || ''),
+            logo: String(parsed.logo || ''),
+            setupComplete: Boolean(parsed.setupComplete)
+          };
+        }
+      }
+    } catch (_) {
+      this.userBranding = null;
+    }
+  }
+
+  loadAppConfig() {
+    const defaultCfg = this.getDefaultAppConfig();
+    const defaultHash = this.computeContentHash(defaultCfg);
+    let devMerged = Object.assign({}, defaultCfg);
+
+    try {
+      const savedDev = localStorage.getItem(STORAGE_KEYS.DEV_APP_CONFIG);
+      if (savedDev) {
+        const parsed = JSON.parse(savedDev);
+        if (parsed && parsed.baseHash === defaultHash && parsed.config && typeof parsed.config === 'object') {
+          devMerged = Object.assign({}, defaultCfg, parsed.config);
+        } else {
+          localStorage.removeItem(STORAGE_KEYS.DEV_APP_CONFIG);
+        }
+      }
+    } catch (_) {
+      try { localStorage.removeItem(STORAGE_KEYS.DEV_APP_CONFIG); } catch (_) {}
+    }
+
+    const currentTheme = this.getTheme();
+    this.devAppConfig = {
+      logo: devMerged.logo || 'assets/app-logo.jpg',
+      feuerwehrName: devMerged.feuerwehrName || 'Freiwillige Feuerwehr',
+      subtitle: devMerged.subtitle || '',
+      theme: currentTheme
+    };
+
+    if (this.isCustomBrandingMode()) {
+      this.appConfig = {
+        logo: this.userBranding.logo || '',
+        feuerwehrName: this.userBranding.feuerwehrName || '',
+        subtitle: '',
+        theme: currentTheme
+      };
+    } else {
+      this.appConfig = Object.assign({}, this.devAppConfig);
+    }
+  }
+
+  loadDocuments() {
+    const defaultDocs = this.getDefaultDocuments();
+    const defaultHash = this.computeContentHash(defaultDocs);
+
+    try {
+      const savedDevDocs = localStorage.getItem(STORAGE_KEYS.DEV_DOCUMENTS);
+      if (savedDevDocs) {
+        const parsed = JSON.parse(savedDevDocs);
+        if (parsed && parsed.baseHash === defaultHash && Array.isArray(parsed.documents)) {
+          this.documents = parsed.documents;
+          return;
+        }
+        localStorage.removeItem(STORAGE_KEYS.DEV_DOCUMENTS);
+      }
+    } catch (_) {
+      try { localStorage.removeItem(STORAGE_KEYS.DEV_DOCUMENTS); } catch (_) {}
+    }
+
+    this.documents = defaultDocs;
+  }
+
+  init() {
+    this.migrateLegacyStorage();
+    this.loadUserBranding();
+    this.loadAppConfig();
+    this.loadDocuments();
+
+    // Load invites
+    this.invites = this.getInvites();
+
+    // Load profiles
+    try {
+      const savedProfiles = localStorage.getItem(STORAGE_KEYS.PROFILES);
+      this.profiles = savedProfiles ? JSON.parse(savedProfiles) : [];
+    } catch (e) {
+      this.profiles = [];
+    }
+
+    const savedActive = localStorage.getItem(STORAGE_KEYS.ACTIVE_PROFILE);
+    if (savedActive && this.profiles.some(p => p.id === savedActive)) {
+      this.activeProfileId = savedActive;
+    } else if (this.profiles.length > 0) {
+      this.activeProfileId = this.profiles[0].id;
+      localStorage.setItem(STORAGE_KEYS.ACTIVE_PROFILE, this.activeProfileId);
+    }
+
+    // Load catalogs (merge default + developer customizations)
+    this.loadCatalogs();
+  }
+
+  loadCatalogs() {
+    const defaults = Array.isArray(window.DEFAULT_CATALOGS)
+      ? JSON.parse(JSON.stringify(window.DEFAULT_CATALOGS))
+      : [];
+    const defaultHash = this.computeContentHash(defaults);
+
+    try {
+      const customRaw = localStorage.getItem(STORAGE_KEYS.CUSTOM_CATALOGS);
+      if (customRaw) {
+        const parsed = JSON.parse(customRaw);
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+          if (parsed.baseHash === defaultHash && Array.isArray(parsed.catalogs) && parsed.catalogs.length > 0) {
+            this.catalogs = parsed.catalogs;
+            return;
+          }
+          localStorage.removeItem(STORAGE_KEYS.CUSTOM_CATALOGS);
+        } else if (Array.isArray(parsed)) {
+          // Veraltetes Array-Format ohne baseHash entfernen, damit App-Updates greifen
+          localStorage.removeItem(STORAGE_KEYS.CUSTOM_CATALOGS);
+        }
+      }
+    } catch (e) {
+      console.warn('Fehler beim Laden benutzerdefinierter Fragebögen:', e);
+    }
+
+    this.catalogs = defaults;
+  }
+
+  async syncExternalJsonIfAvailable() {
+    // Falls noch keine lokalen Entwickler-Änderungen vorliegen, versuche data/frageboegen.json zu laden
+    if (localStorage.getItem(STORAGE_KEYS.CUSTOM_CATALOGS)) return;
+    try {
+      const res = await fetch('./data/frageboegen.json', { cache: 'no-cache' });
+      if (res.ok) {
+        const json = await res.json();
+        if (Array.isArray(json) && json.length > 0) {
+          this.catalogs = json;
+        }
+      }
+    } catch (_) {
+      // Offline oder file:// Protokoll -> nutzt window.DEFAULT_CATALOGS
+    }
+  }
+
+  isLocalDevServerHost() {
+    try {
+      if (!location || !location.protocol || !location.protocol.startsWith('http')) return false;
+      const host = String(location.hostname || '').toLowerCase();
+      return host === 'localhost' || host === '127.0.0.1' || host === '::1';
+    } catch (_) {
+      return false;
+    }
+  }
+
+  saveCatalogs() {
+    const defaults = Array.isArray(window.DEFAULT_CATALOGS) ? window.DEFAULT_CATALOGS : [];
+    const payload = {
+      baseHash: this.computeContentHash(defaults),
+      catalogs: this.catalogs
+    };
+    try {
+      localStorage.setItem(STORAGE_KEYS.CUSTOM_CATALOGS, JSON.stringify(payload));
+    } catch (err) {
+      if (typeof alert === 'function') {
+        alert('Speicherplatz im Browser (localStorage) ist voll. Bitte große Bilder verkleinern oder nicht benötigte lokale Daten entfernen.');
+      }
+      throw err;
+    }
+    if (this.isLocalDevServerHost()) {
+      fetch('/api/save-catalogs', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(this.catalogs)
+      }).catch(() => {});
+    }
+  }
+
+  resetCatalogsToDefault() {
+    localStorage.removeItem(STORAGE_KEYS.CUSTOM_CATALOGS);
+    this.catalogs = Array.isArray(window.DEFAULT_CATALOGS)
+      ? JSON.parse(JSON.stringify(window.DEFAULT_CATALOGS))
+      : [];
+    return this.catalogs;
+  }
+
+  getCatalogs() {
+    return this.catalogs;
+  }
+
+  getCatalogById(id) {
+    if (!id) return null;
+    return this.catalogs.find(c => c.id === id) || null;
+  }
+
+  upsertCatalog(catalog) {
+    const idx = this.catalogs.findIndex(c => c.id === catalog.id);
+    if (idx >= 0) {
+      this.catalogs[idx] = catalog;
+    } else {
+      this.catalogs.push(catalog);
+    }
+    this.saveCatalogs();
+    return catalog;
+  }
+
+  deleteCatalog(catalogId) {
+    this.catalogs = this.catalogs.filter(c => c.id !== catalogId);
+    this.saveCatalogs();
+  }
+
+  // ==================== APP CONFIG, LOGO & CUSTOM BRANDING ====================
+
+  getAppConfig() {
+    return this.appConfig;
+  }
+
+  getDevAppConfig() {
+    return this.devAppConfig || this.getDefaultAppConfig();
+  }
+
+  hasLocalAppConfigOverrides() {
+    try {
+      return Boolean(localStorage.getItem(STORAGE_KEYS.DEV_APP_CONFIG));
+    } catch (_) {
+      return false;
+    }
+  }
+
+  saveDevAppConfig(partialUpdates = {}) {
+    const defaultCfg = this.getDefaultAppConfig();
+    const baseConfig = this.devAppConfig || defaultCfg;
+    const nextConfig = {
+      logo: partialUpdates.logo !== undefined ? partialUpdates.logo : baseConfig.logo,
+      feuerwehrName: partialUpdates.feuerwehrName !== undefined ? partialUpdates.feuerwehrName : baseConfig.feuerwehrName,
+      subtitle: partialUpdates.subtitle !== undefined ? partialUpdates.subtitle : (baseConfig.subtitle || '')
+    };
+    try {
+      localStorage.setItem(STORAGE_KEYS.DEV_APP_CONFIG, JSON.stringify({
+        baseHash: this.computeContentHash(defaultCfg),
+        config: nextConfig
+      }));
+    } catch (err) {
+      if (typeof alert === 'function') {
+        alert('Speicherplatz im Browser (localStorage) ist voll. Bitte ein kleineres Wappen wählen oder nicht benötigte lokale Daten entfernen.');
+      }
+      throw err;
+    }
+    this.loadAppConfig();
+    return this.devAppConfig;
+  }
+
+  setAppLogo(logoDataUrl) {
+    this.saveDevAppConfig({ logo: logoDataUrl || 'assets/app-logo.jpg' });
+  }
+
+  setFeuerwehrName(name) {
+    this.saveDevAppConfig({ feuerwehrName: (name || '').trim() || 'Freiwillige Feuerwehr' });
+  }
+
+  resetAppConfigToDefault() {
+    try {
+      localStorage.removeItem(STORAGE_KEYS.DEV_APP_CONFIG);
+    } catch (_) {}
+    this.loadAppConfig();
+    return this.devAppConfig;
+  }
+
+  getUserBranding() {
+    return this.userBranding;
+  }
+
+  isCustomBrandingMode() {
+    return Boolean(this.userBranding && this.userBranding.mode === 'custom');
+  }
+
+  enableCustomBrandingMode() {
+    if (this.userBranding && this.userBranding.mode === 'custom') {
+      return this.userBranding;
+    }
+    this.userBranding = {
+      mode: 'custom',
+      feuerwehrName: '',
+      logo: '',
+      setupComplete: false
+    };
+    try {
+      localStorage.setItem(STORAGE_KEYS.USER_BRANDING, JSON.stringify(this.userBranding));
+    } catch (_) {}
+    this.loadAppConfig();
+    return this.userBranding;
+  }
+
+  setUserBranding(updates = {}) {
+    const current = (this.userBranding && this.userBranding.mode === 'custom')
+      ? this.userBranding
+      : { mode: 'custom', feuerwehrName: '', logo: '', setupComplete: false };
+
+    const next = {
+      mode: 'custom',
+      feuerwehrName: updates.feuerwehrName !== undefined ? String(updates.feuerwehrName || '').trim() : current.feuerwehrName,
+      logo: updates.logo !== undefined ? String(updates.logo || '') : current.logo,
+      setupComplete: updates.setupComplete !== undefined ? Boolean(updates.setupComplete) : current.setupComplete
+    };
+
+    const previous = this.userBranding ? { ...this.userBranding } : null;
+    this.userBranding = next;
+    try {
+      localStorage.setItem(STORAGE_KEYS.USER_BRANDING, JSON.stringify(next));
+    } catch (err) {
+      this.userBranding = previous;
+      if (typeof alert === 'function') {
+        alert('Speicherplatz im Browser (localStorage) ist voll. Bitte ein kleineres Wappen wählen oder nicht benötigte lokale Daten entfernen.');
+      }
+      throw err;
+    }
+    this.loadAppConfig();
+    return next;
+  }
+
+  clearUserBrandingLogo() {
+    return this.setUserBranding({ logo: '' });
+  }
+
+  clearUserBranding() {
+    this.userBranding = null;
+    try {
+      localStorage.removeItem(STORAGE_KEYS.USER_BRANDING);
+    } catch (_) {}
+    this.loadAppConfig();
+  }
+
+  needsCustomBrandingSetup() {
+    if (!this.isCustomBrandingMode()) return false;
+    return !this.userBranding.setupComplete || !String(this.userBranding.feuerwehrName || '').trim();
+  }
+
+  getTheme() {
+    try {
+      const savedTheme = localStorage.getItem(STORAGE_KEYS.THEME);
+      if (['light', 'dark', 'auto'].includes(savedTheme)) {
+        return savedTheme;
+      }
+    } catch (_) {}
+    return this.getDefaultAppConfig().theme; // 'light' | 'dark' | 'auto'
+  }
+
+  setTheme(mode) {
+    if (!['light', 'dark', 'auto'].includes(mode)) mode = 'auto';
+    try {
+      localStorage.setItem(STORAGE_KEYS.THEME, mode);
+    } catch (_) {}
+    if (this.appConfig) this.appConfig.theme = mode;
+    if (this.devAppConfig) this.devAppConfig.theme = mode;
+    return mode;
+  }
+
+  // ==================== DOCUMENTS & PDFS ====================
+
+  getDocuments() {
+    return this.documents || [];
+  }
+
+  getDocumentById(docId) {
+    return (this.documents || []).find(d => d.id === docId) || null;
+  }
+
+  hasLocalDocumentOverrides() {
+    try {
+      return Boolean(localStorage.getItem(STORAGE_KEYS.DEV_DOCUMENTS));
+    } catch (_) {
+      return false;
+    }
+  }
+
+  saveDocuments() {
+    const defaultDocs = this.getDefaultDocuments();
+    try {
+      localStorage.setItem(STORAGE_KEYS.DEV_DOCUMENTS, JSON.stringify({
+        baseHash: this.computeContentHash(defaultDocs),
+        documents: this.documents
+      }));
+    } catch (err) {
+      if (typeof alert === 'function') {
+        alert('Speicherplatz im Browser (localStorage) ist voll. Große PDF-Dateien am besten im Ordner docs/ ablegen statt direkt hochzuladen.');
+      }
+      throw err;
+    }
+  }
+
+  resetDocumentsToDefault() {
+    try {
+      localStorage.removeItem(STORAGE_KEYS.DEV_DOCUMENTS);
+    } catch (_) {}
+    this.documents = this.getDefaultDocuments();
+    return this.documents;
+  }
+
+  addDocument(doc) {
+    if (!doc.id) doc.id = 'doc_' + Date.now();
+    this.documents.unshift(doc);
+    this.saveDocuments();
+    return doc;
+  }
+
+  updateDocument(docId, updates) {
+    const idx = (this.documents || []).findIndex(d => d.id === docId);
+    if (idx === -1) return null;
+    this.documents[idx] = {
+      ...this.documents[idx],
+      ...updates,
+      id: docId,
+      date: new Date().toISOString().slice(0, 10)
+    };
+    this.saveDocuments();
+    return this.documents[idx];
+  }
+
+  deleteDocument(docId) {
+    this.documents = this.documents.filter(d => d.id !== docId);
+    this.saveDocuments();
+  }
+
+  // ==================== PROFILES ====================
+
+  getProfiles() {
+    return this.profiles;
+  }
+
+  getActiveProfile() {
+    return this.profiles.find(p => p.id === this.activeProfileId) || null;
+  }
+
+  setActiveProfile(profileId) {
+    if (this.profiles.some(p => p.id === profileId)) {
+      this.activeProfileId = profileId;
+      localStorage.setItem(STORAGE_KEYS.ACTIVE_PROFILE, profileId);
+      return this.getActiveProfile();
+    }
+    return null;
+  }
+
+  createProfile(name, color = null) {
+    const cleanName = (name || '').trim();
+    if (!cleanName) return null;
+
+    const chosenColor = color || AVATAR_COLORS[this.profiles.length % AVATAR_COLORS.length];
+    const newProfile = {
+      id: 'prof_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
+      name: cleanName,
+      color: chosenColor,
+      createdAt: new Date().toISOString(),
+      progress: {}, // { [catalogId]: { [questionNumber]: { practicedCount, mistakeStreakNeeded, bookmarked, updatedAt } } }
+      history: []   // Array of completed exams & practice sessions
+    };
+
+    this.profiles.push(newProfile);
+    this.activeProfileId = newProfile.id;
+    this.saveProfiles();
+    localStorage.setItem(STORAGE_KEYS.ACTIVE_PROFILE, newProfile.id);
+    return newProfile;
+  }
+
+  updateProfile(profileId, updates) {
+    const prof = this.profiles.find(p => p.id === profileId);
+    if (!prof) return null;
+    if (updates.name) prof.name = updates.name.trim();
+    if (updates.color) prof.color = updates.color;
+    this.saveProfiles();
+    return prof;
+  }
+
+  // Das letzte Profil bleibt immer erhalten (Profil ist Pflicht).
+  deleteProfile(profileId) {
+    if (this.profiles.length <= 1) return false;
+    this.profiles = this.profiles.filter(p => p.id !== profileId);
+    if (this.activeProfileId === profileId) {
+      this.activeProfileId = this.profiles.length > 0 ? this.profiles[0].id : null;
+      if (this.activeProfileId) {
+        localStorage.setItem(STORAGE_KEYS.ACTIVE_PROFILE, this.activeProfileId);
+      } else {
+        localStorage.removeItem(STORAGE_KEYS.ACTIVE_PROFILE);
+      }
+    }
+    this.saveProfiles();
+    return true;
+  }
+
+  saveProfiles() {
+    try {
+      localStorage.setItem(STORAGE_KEYS.PROFILES, JSON.stringify(this.profiles));
+    } catch (err) {
+      // Bei vollem Speicher ältere Einzelauswertungen (items) ab dem 16. Eintrag kürzen
+      let trimmed = false;
+      for (const prof of this.profiles) {
+        if (Array.isArray(prof.history)) {
+          for (let i = 15; i < prof.history.length; i++) {
+            if (prof.history[i] && prof.history[i].items) {
+              delete prof.history[i].items;
+              trimmed = true;
+            }
+          }
+        }
+      }
+      if (trimmed) {
+        try {
+          localStorage.setItem(STORAGE_KEYS.PROFILES, JSON.stringify(this.profiles));
+          return;
+        } catch (_) {}
+      }
+      if (typeof alert === 'function') {
+        alert('Speicherplatz im Browser (localStorage) ist voll. Bitte nicht benötigte lokale Daten oder alte Profile entfernen.');
+      }
+      throw err;
+    }
+  }
+
+  // ==================== PROFIL SICHERN & WIEDERHERSTELLEN ====================
+
+  computeProfileBackupChecksum(backupWithoutChecksum) {
+    return this.computeContentHash(PROFILE_BACKUP_CHECKSUM_PREFIX + JSON.stringify(backupWithoutChecksum));
+  }
+
+  buildProfileBackup(profileId) {
+    const prof = this.profiles.find(p => p.id === profileId);
+    if (!prof) return null;
+
+    const backup = {
+      app: PROFILE_BACKUP_APP_ID,
+      version: PROFILE_BACKUP_VERSION,
+      exportedAt: new Date().toISOString(),
+      profile: {
+        name: prof.name,
+        color: prof.color,
+        createdAt: prof.createdAt,
+        progress: prof.progress || {},
+        history: Array.isArray(prof.history) ? prof.history : []
+      },
+      unlockedCatalogIds: this.getUnlockedCatalogIds()
+    };
+
+    const fwName = this.isCustomBrandingMode() ? String(this.userBranding.feuerwehrName || '').trim() : '';
+    if (fwName) {
+      backup.branding = { feuerwehrName: fwName, logo: this.userBranding.logo || '' };
+    }
+    backup.checksum = this.computeProfileBackupChecksum(backup);
+
+    const safeName = String(prof.name || '')
+      .replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue')
+      .replace(/Ä/g, 'Ae').replace(/Ö/g, 'Oe').replace(/Ü/g, 'Ue').replace(/ß/g, 'ss')
+      .replace(/[^A-Za-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '') || 'Profil';
+    const now = new Date();
+    const date = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+
+    return {
+      fileName: `loeschstoff-profil-${safeName}-${date}.json`,
+      json: JSON.stringify(backup, null, 2)
+    };
+  }
+
+  parseProfileBackup(text) {
+    const isPlainObject = (v) => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
+    const invalid = { success: false, error: PROFILE_BACKUP_INVALID_MSG };
+
+    if (typeof text !== 'string' || text.length > PROFILE_BACKUP_MAX_BYTES) return invalid;
+    let raw;
+    try {
+      raw = JSON.parse(text);
+    } catch (_) {
+      return invalid;
+    }
+    if (!isPlainObject(raw) || raw.app !== PROFILE_BACKUP_APP_ID) return invalid;
+    if (typeof raw.version !== 'number' || raw.version < 1 || raw.version > PROFILE_BACKUP_VERSION) return invalid;
+    const p = raw.profile;
+    if (!isPlainObject(p) || typeof p.name !== 'string' || !p.name.trim()) return invalid;
+    if (!isPlainObject(p.progress) || !Array.isArray(p.history)) return invalid;
+
+    // Prüfsumme vor dem Bereinigen prüfen (Feldreihenfolge wie in der Datei)
+    const { checksum, ...withoutChecksum } = raw;
+    if (typeof checksum !== 'string' || checksum !== this.computeProfileBackupChecksum(withoutChecksum)) {
+      return { success: false, error: PROFILE_BACKUP_MODIFIED_MSG };
+    }
+
+    // Bereinigen
+    const progress = {};
+    let practicedCount = 0;
+    let bookmarkedCount = 0;
+    Object.keys(p.progress).forEach(catId => {
+      const catProgress = p.progress[catId];
+      if (!isPlainObject(catProgress)) return;
+      progress[catId] = {};
+      Object.keys(catProgress).forEach(qKey => {
+        const entry = catProgress[qKey];
+        if (!isPlainObject(entry)) return;
+        progress[catId][qKey] = entry;
+        if (Number(entry.practicedCount) > 0) practicedCount++;
+        if (entry.bookmarked === true) bookmarkedCount++;
+      });
+    });
+
+    const allowedColors = AVATAR_COLORS.concat(PROFILE_PICKER_COLORS);
+    const unlockedCatalogIds = Array.isArray(raw.unlockedCatalogIds)
+      ? [...new Set(raw.unlockedCatalogIds.filter(id =>
+          typeof id === 'string' && this.catalogs.some(c => c.id === id && c.requiresUnlock !== false)))]
+      : [];
+
+    let branding = null;
+    if (isPlainObject(raw.branding) && typeof raw.branding.feuerwehrName === 'string' && raw.branding.feuerwehrName.trim()) {
+      const logo = typeof raw.branding.logo === 'string' && raw.branding.logo.startsWith('data:image/') ? raw.branding.logo : '';
+      branding = { feuerwehrName: raw.branding.feuerwehrName.trim(), logo };
+    }
+
+    return {
+      success: true,
+      backup: {
+        exportedAt: typeof raw.exportedAt === 'string' ? raw.exportedAt : '',
+        profile: {
+          name: p.name.trim().slice(0, 60),
+          color: allowedColors.includes(p.color) ? p.color : AVATAR_COLORS[0],
+          createdAt: typeof p.createdAt === 'string' ? p.createdAt : new Date().toISOString(),
+          progress,
+          history: p.history.filter(isPlainObject).slice(0, 100)
+        },
+        unlockedCatalogIds,
+        branding,
+        stats: { practicedCount, bookmarkedCount, catalogCount: unlockedCatalogIds.length }
+      }
+    };
+  }
+
+  getUniqueBackupProfileName(name) {
+    const taken = new Set(this.profiles.map(p => String(p.name || '').toLowerCase()));
+    if (!taken.has(name.toLowerCase())) return name;
+    let candidate = `${name} (Backup)`;
+    for (let n = 2; taken.has(candidate.toLowerCase()); n++) {
+      candidate = `${name} (Backup ${n})`;
+    }
+    return candidate;
+  }
+
+  // Legt die Sicherung immer als zusätzliches Profil an; vorhandene Profile werden nie überschrieben.
+  restoreProfileBackup(backup, { applyBranding = false } = {}) {
+    const snapshot = JSON.stringify(this.profiles);
+    const newProfile = {
+      id: 'prof_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
+      name: this.getUniqueBackupProfileName(backup.profile.name),
+      color: backup.profile.color,
+      createdAt: backup.profile.createdAt,
+      progress: backup.profile.progress,
+      history: backup.profile.history
+    };
+
+    this.profiles.push(newProfile);
+    try {
+      this.saveProfiles();
+    } catch (_) {
+      this.profiles = JSON.parse(snapshot);
+      return {
+        success: false,
+        error: 'Der Speicherplatz auf diesem Gerät reicht für die Sicherung nicht aus. Deine vorhandenen Profile sind unverändert.'
+      };
+    }
+    this.setActiveProfile(newProfile.id);
+
+    try {
+      backup.unlockedCatalogIds.forEach(id => this.unlockCatalogLocally(id));
+    } catch (_) {}
+
+    if (applyBranding && backup.branding && this.isCustomBrandingMode()) {
+      try {
+        this.setUserBranding({
+          feuerwehrName: backup.branding.feuerwehrName,
+          logo: backup.branding.logo,
+          setupComplete: true
+        });
+      } catch (_) {}
+    }
+
+    return { success: true, profile: newProfile };
+  }
+
+  // ==================== LEARNING PROGRESS & STATS ====================
+
+  getQuestionProgressEntry(profile, catalogId, questionNumber) {
+    if (!profile.progress) profile.progress = {};
+    if (!profile.progress[catalogId]) profile.progress[catalogId] = {};
+    const qKey = String(questionNumber);
+    const entry = profile.progress[catalogId][qKey] || {};
+    entry.practicedCount = Number(entry.practicedCount) || 0;
+    entry.mistakeStreakNeeded = Number(entry.mistakeStreakNeeded) || 0;
+    entry.bookmarked = entry.bookmarked === true;
+    profile.progress[catalogId][qKey] = entry;
+    return entry;
+  }
+
+  // Fehlerliste: Ein Fehler setzt mistakeStreakNeeded auf 2, jede richtige Antwort zählt 1 herunter.
+  // countAsPracticed erhöht practicedCount (Übung: erst bei „Weiter“; Prüfung: nur bei beantworteten Fragen).
+  recordQuestionResult(catalogId, questionNumber, { correct, countAsPracticed }) {
+    const profile = this.getActiveProfile();
+    if (!profile) return;
+
+    const entry = this.getQuestionProgressEntry(profile, catalogId, questionNumber);
+    if (correct) {
+      entry.mistakeStreakNeeded = Math.max(0, entry.mistakeStreakNeeded - 1);
+    } else {
+      entry.mistakeStreakNeeded = 2;
+    }
+    if (countAsPracticed) entry.practicedCount += 1;
+    entry.updatedAt = new Date().toISOString();
+    this.saveProfiles();
+  }
+
+  isQuestionBookmarked(catalogId, questionNumber, profile = this.getActiveProfile()) {
+    const entry = profile && profile.progress && profile.progress[catalogId]
+      && profile.progress[catalogId][String(questionNumber)];
+    return Boolean(entry && entry.bookmarked === true);
+  }
+
+  toggleQuestionBookmark(catalogId, questionNumber) {
+    const profile = this.getActiveProfile();
+    if (!profile) return false;
+    const entry = this.getQuestionProgressEntry(profile, catalogId, questionNumber);
+    entry.bookmarked = !entry.bookmarked;
+    this.saveProfiles();
+    return entry.bookmarked;
+  }
+
+  recordSessionHistory(sessionSummary) {
+    const profile = this.getActiveProfile();
+    if (!profile) return;
+    if (!Array.isArray(profile.history)) profile.history = [];
+
+    profile.history.unshift({
+      id: 'sess_' + Date.now(),
+      timestamp: new Date().toISOString(),
+      ...sessionSummary
+    });
+
+    if (profile.history.length > 20) {
+      for (let i = 20; i < profile.history.length; i++) {
+        if (profile.history[i] && profile.history[i].items) {
+          delete profile.history[i].items;
+        }
+      }
+    }
+    if (profile.history.length > 100) {
+      profile.history = profile.history.slice(0, 100);
+    }
+    this.saveProfiles();
+  }
+
+  resetProfileCatalogProgress(catalogId, { keepBookmarks = true } = {}) {
+    const profile = this.getActiveProfile();
+    if (!profile) return;
+    if (profile.progress && profile.progress[catalogId]) {
+      const kept = {};
+      if (keepBookmarks) {
+        for (const [qKey, entry] of Object.entries(profile.progress[catalogId])) {
+          if (entry && entry.bookmarked === true) kept[qKey] = { bookmarked: true };
+        }
+      }
+      if (Object.keys(kept).length > 0) {
+        profile.progress[catalogId] = kept;
+      } else {
+        delete profile.progress[catalogId];
+      }
+    }
+    if (Array.isArray(profile.history)) {
+      profile.history = profile.history.filter(h => h.catalogId !== catalogId);
+    }
+    this.saveProfiles();
+  }
+
+  getCatalogStatsForProfile(catalogId, profile = this.getActiveProfile()) {
+    const catalog = this.getCatalogById(catalogId);
+    if (!catalog) {
+      return {
+        totalQuestions: 0,
+        masteredCount: 0,
+        wrongCount: 0,
+        unseenCount: 0,
+        masteredPercent: 0,
+        examsCount: 0,
+        examsPassed: 0,
+        passRate: 0,
+        avgExamPercent: 0,
+        lastExam: null,
+        practicedOnceCount: 0,
+        bookmarkedCount: 0,
+        wrongQuestionNumbers: [],
+        unseenQuestionNumbers: [],
+        practicedOnceQuestionNumbers: [],
+        bookmarkedQuestionNumbers: []
+      };
+    }
+
+    const totalQuestions = catalog.questions.length;
+    const catProgress = (profile && profile.progress && profile.progress[catalogId]) || {};
+
+    // Die vier Übungslisten dürfen sich überschneiden; „gemeistert“ und „Fehlerfragen“ schließen sich aus.
+    let masteredCount = 0;
+    const wrongQuestionNumbers = [];
+    const unseenQuestionNumbers = [];
+    const practicedOnceQuestionNumbers = [];
+    const bookmarkedQuestionNumbers = [];
+
+    for (const q of catalog.questions) {
+      const p = catProgress[String(q.number)] || {};
+      const practiced = Number(p.practicedCount) || 0;
+      const onMistakeList = (Number(p.mistakeStreakNeeded) || 0) > 0;
+      if (onMistakeList) wrongQuestionNumbers.push(q.number);
+      if (practiced === 0) unseenQuestionNumbers.push(q.number);
+      if (practiced === 1) practicedOnceQuestionNumbers.push(q.number);
+      if (p.bookmarked === true) bookmarkedQuestionNumbers.push(q.number);
+      if (practiced >= 1 && !onMistakeList) masteredCount++;
+    }
+    const wrongCount = wrongQuestionNumbers.length;
+    const unseenCount = unseenQuestionNumbers.length;
+
+    const masteredPercent = totalQuestions > 0 ? Math.round((masteredCount / totalQuestions) * 100) : 0;
+
+    const history = (profile && Array.isArray(profile.history))
+      ? profile.history.filter(h => h.catalogId === catalogId)
+      : [];
+    const exams = history.filter(h => h.mode === 'exam');
+    const examsCount = exams.length;
+    const examsPassed = exams.filter(e => e.passed).length;
+    const passRate = examsCount > 0 ? Math.round((examsPassed / examsCount) * 100) : 0;
+    const avgExamPercent = examsCount > 0
+      ? Math.round(exams.reduce((acc, e) => acc + (e.percentage || 0), 0) / examsCount)
+      : 0;
+
+    return {
+      totalQuestions,
+      masteredCount,
+      wrongCount,
+      unseenCount,
+      masteredPercent,
+      examsCount,
+      examsPassed,
+      passRate,
+      avgExamPercent,
+      lastExam: exams[0] || null,
+      history,
+      practicedOnceCount: practicedOnceQuestionNumbers.length,
+      bookmarkedCount: bookmarkedQuestionNumbers.length,
+      wrongQuestionNumbers,
+      unseenQuestionNumbers,
+      practicedOnceQuestionNumbers,
+      bookmarkedQuestionNumbers
+    };
+  }
+
+  // ==================== ROLES & PINS (ENTWICKLER & ADMIN) ====================
+
+  createHashedPinRecord(pin) {
+    const cleanPin = String(pin || '').trim();
+    const salt = Math.floor(0x1000 + Math.random() * 0xefff).toString(16).padStart(4, '0');
+    return {
+      salt,
+      hash: this.hashPinWithSalt(cleanPin, salt)
+    };
+  }
+
+  verifyStoredCustomPin(storageKey, cleanPin) {
+    let raw = null;
+    try {
+      raw = localStorage.getItem(storageKey);
+    } catch (_) {
+      return null;
+    }
+    if (!raw) return null;
+
+    try {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object' && parsed.salt && parsed.hash) {
+        return this.hashPinWithSalt(cleanPin, parsed.salt) === parsed.hash;
+      }
+    } catch (_) {}
+
+    // Migration alter Klartext-Einträge auf Salt-Hash bei erfolgreichem Login
+    if (cleanPin === raw) {
+      try {
+        localStorage.setItem(storageKey, JSON.stringify(this.createHashedPinRecord(cleanPin)));
+      } catch (_) {}
+      return true;
+    }
+    return false;
+  }
+
+  verifyDevPin(pin) {
+    const cleanPin = String(pin || '').trim();
+    if (!cleanPin) return false;
+    const customCheck = this.verifyStoredCustomPin(STORAGE_KEYS.DEV_PIN, cleanPin);
+    if (customCheck !== null) return customCheck;
+    return this.hashPinWithSalt(cleanPin, DEFAULT_PIN_HASHES.DEV_SALT) === DEFAULT_PIN_HASHES.DEV_HASH;
+  }
+
+  setDevPin(newPin) {
+    const cleanPin = String(newPin || '').trim();
+    if (!cleanPin) return;
+    localStorage.setItem(STORAGE_KEYS.DEV_PIN, JSON.stringify(this.createHashedPinRecord(cleanPin)));
+  }
+
+  resetDevPin() {
+    localStorage.removeItem(STORAGE_KEYS.DEV_PIN);
+  }
+
+  verifyAdminPin(pin) {
+    const cleanPin = String(pin || '').trim();
+    if (!cleanPin) return false;
+    const customCheck = this.verifyStoredCustomPin(STORAGE_KEYS.ADMIN_PIN, cleanPin);
+    if (customCheck !== null) return customCheck;
+    return this.hashPinWithSalt(cleanPin, DEFAULT_PIN_HASHES.ADMIN_SALT) === DEFAULT_PIN_HASHES.ADMIN_HASH;
+  }
+
+  setAdminPin(newPin) {
+    const cleanPin = String(newPin || '').trim();
+    if (!cleanPin) return;
+    localStorage.setItem(STORAGE_KEYS.ADMIN_PIN, JSON.stringify(this.createHashedPinRecord(cleanPin)));
+  }
+
+  resetAdminPin() {
+    localStorage.removeItem(STORAGE_KEYS.ADMIN_PIN);
+  }
+
+  // ==================== TOKEN CRYPTO (OHNE BACKEND / SERVER) ====================
+
+  hashPinWithSalt(pin, salt) {
+    const str = String(pin).trim() + ':' + String(salt);
+    let h = 0x811c9dc5;
+    for (let i = 0; i < str.length; i++) {
+      h ^= str.charCodeAt(i);
+      h = Math.imul(h, 0x01000193);
+    }
+    return (h >>> 0).toString(16).padStart(8, '0');
+  }
+
+  generateInviteToken(pin) {
+    const salt = Math.floor(1000 + Math.random() * 9000).toString(16).padStart(4, '0');
+    const hash = this.hashPinWithSalt(pin, salt);
+    return `${salt}${hash}`;
+  }
+
+  verifyInviteToken(token, pin) {
+    if (!token || token.length < 8) return false;
+    const salt = token.slice(0, 4);
+    const expectedHash = token.slice(4);
+    return this.hashPinWithSalt(pin, salt) === expectedHash;
+  }
+
+  generateRandomUnlockCode(length = 6) {
+    // Ohne verwechselbare Zeichen (0/O/1/I)
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    let code = '';
+    for (let i = 0; i < length; i++) {
+      code += chars[Math.floor(Math.random() * chars.length)];
+    }
+    return code;
+  }
+
+  generateCatalogInviteToken(catalogId, code) {
+    const cleanCode = String(code || '').trim().toUpperCase();
+    const salt = Math.floor(0x1000 + Math.random() * 0xefff).toString(16).padStart(4, '0');
+    const hash = this.hashPinWithSalt(`${String(catalogId).trim()}|${cleanCode}`, salt);
+    return `${salt}${hash}`;
+  }
+
+  verifyCatalogInviteToken(catalogId, token, code) {
+    if (!catalogId || !token || token.length < 8) return false;
+    const cleanCode = String(code || '').trim().toUpperCase();
+    if (!cleanCode) return false;
+    const salt = token.slice(0, 4);
+    const expectedHash = token.slice(4);
+    return this.hashPinWithSalt(`${String(catalogId).trim()}|${cleanCode}`, salt) === expectedHash;
+  }
+
+  // ==================== INVITES & ACCESS CONTROL ====================
+
+  getInvites() {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEYS.INVITES);
+      if (saved) {
+        const list = JSON.parse(saved);
+        if (Array.isArray(list)) return list;
+      }
+    } catch (_) {}
+    return [];
+  }
+
+  saveInvites(invites) {
+    this.invites = invites;
+    localStorage.setItem(STORAGE_KEYS.INVITES, JSON.stringify(invites));
+  }
+
+  // Genau ein Einladungslink je Art ('standard' oder 'custom'); der neueste Eintrag gilt.
+  getInviteByMode(brandingMode = 'standard') {
+    const mode = brandingMode === 'custom' ? 'custom' : 'standard';
+    return this.getInvites().find(i => (i.brandingMode === 'custom' ? 'custom' : 'standard') === mode) || null;
+  }
+
+  // PIN wird immer zufällig erzeugt. Gibt es für die Art schon einen Link, wird dieser zurückgegeben.
+  createInvite(brandingMode = 'standard') {
+    const cleanBrandingMode = brandingMode === 'custom' ? 'custom' : 'standard';
+    const existing = this.getInviteByMode(cleanBrandingMode);
+    if (existing) return existing;
+
+    const pin = Math.floor(1000 + Math.random() * 9000).toString();
+    const newInvite = {
+      id: 'inv_' + Date.now(),
+      pin,
+      token: this.generateInviteToken(pin),
+      brandingMode: cleanBrandingMode,
+      createdAt: new Date().toISOString().slice(0, 10)
+    };
+
+    const invites = this.getInvites();
+    invites.unshift(newInvite);
+    this.saveInvites(invites);
+    return newInvite;
+  }
+
+  // Entfernt den Link dieser Art aus der Liste. Bereits verschickte Links bleiben gültig.
+  deleteInvite(brandingMode = 'standard') {
+    const mode = brandingMode === 'custom' ? 'custom' : 'standard';
+    const invites = this.getInvites().filter(i => (i.brandingMode === 'custom' ? 'custom' : 'standard') !== mode);
+    this.saveInvites(invites);
+  }
+
+  // ==================== LEHRGANGS-FREISCHALTUNG (EINZELNE FRAGEBÖGEN) ====================
+
+  getCatalogInvites() {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEYS.CATALOG_INVITES);
+      if (saved) {
+        const list = JSON.parse(saved);
+        if (Array.isArray(list)) return list;
+      }
+    } catch (_) {}
+    return [];
+  }
+
+  saveCatalogInvites(invites) {
+    localStorage.setItem(STORAGE_KEYS.CATALOG_INVITES, JSON.stringify(invites));
+  }
+
+  // Genau ein Freischaltlink je Fragebogen; der neueste Eintrag gilt.
+  getCatalogInviteFor(catalogId) {
+    return this.getCatalogInvites().find(i => i.catalogId === catalogId) || null;
+  }
+
+  // Code wird immer zufällig erzeugt. Gibt es für den Fragebogen schon einen Link, wird dieser zurückgegeben.
+  createCatalogInvite(catalogId) {
+    const catalog = this.catalogs.find(c => c.id === catalogId);
+    if (!catalog) return null;
+    const existing = this.getCatalogInviteFor(catalogId);
+    if (existing) return existing;
+
+    const code = this.generateRandomUnlockCode(6);
+    const newInvite = {
+      id: 'cinv_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
+      catalogId,
+      catalogTitle: catalog.title,
+      code,
+      token: this.generateCatalogInviteToken(catalogId, code),
+      createdAt: new Date().toISOString().slice(0, 10)
+    };
+
+    const invites = this.getCatalogInvites();
+    invites.unshift(newInvite);
+    this.saveCatalogInvites(invites);
+    return newInvite;
+  }
+
+  // Entfernt den Link dieses Fragebogens aus der Liste. Bereits verschickte Links bleiben gültig.
+  deleteCatalogInvite(catalogId) {
+    const invites = this.getCatalogInvites().filter(i => i.catalogId !== catalogId);
+    this.saveCatalogInvites(invites);
+  }
+
+  getUnlockedCatalogIds() {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEYS.UNLOCKED_CATALOGS);
+      if (saved) {
+        const list = JSON.parse(saved);
+        if (Array.isArray(list)) return list;
+      }
+    } catch (_) {}
+    return [];
+  }
+
+  isCatalogUnlocked(catalogId) {
+    const catalog = this.catalogs.find(c => c.id === catalogId);
+    if (!catalog) return false;
+    if (catalog.requiresUnlock === false) return true;
+    if (this.isPrivilegedDevice()) return true;
+    return this.getUnlockedCatalogIds().includes(catalogId);
+  }
+
+  getVisibleCatalogs() {
+    return this.catalogs.filter(c => this.isCatalogUnlocked(c.id));
+  }
+
+  // Dauerhafter Vermerk „Admin- bzw. Entwicklergerät“ (eigener Schlüssel, nie in der Profilsicherung)
+  getPrivilegedDeviceRole() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEYS.PRIVILEGED_DEVICE);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && (parsed.role === 'admin' || parsed.role === 'dev')) return parsed.role;
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  isPrivilegedDevice() {
+    return this.getPrivilegedDeviceRole() !== null;
+  }
+
+  // Nach erfolgreicher Admin- oder Entwickler-PIN: Gerät dauerhaft merken ('admin' stuft 'dev' nicht herunter)
+  markPrivilegedDevice(role) {
+    if (role !== 'admin' && role !== 'dev') return;
+    const current = this.getPrivilegedDeviceRole();
+    if (current === role || current === 'dev') return;
+
+    const visibleBefore = new Set(this.getVisibleCatalogs().map(c => c.id));
+    localStorage.setItem(STORAGE_KEYS.PRIVILEGED_DEVICE, JSON.stringify({ role, since: new Date().toISOString() }));
+
+    // Nur die dadurch neu sichtbaren Bögen als gesehen speichern (offene Änderungen bleiben im Hinweis)
+    if (localStorage.getItem(STORAGE_KEYS.CATALOG_SEEN_VERSIONS) !== null) {
+      const newlyVisibleIds = this.getVisibleCatalogs()
+        .filter(c => !visibleBefore.has(c.id))
+        .map(c => c.id);
+      if (newlyVisibleIds.length > 0) this.acknowledgeCatalogUpdates(newlyVisibleIds);
+    }
+  }
+
+  unlockCatalogLocally(catalogId) {
+    const ids = this.getUnlockedCatalogIds();
+    if (!ids.includes(catalogId)) {
+      ids.push(catalogId);
+      localStorage.setItem(STORAGE_KEYS.UNLOCKED_CATALOGS, JSON.stringify(ids));
+    }
+    // Neu freigeschalteten Katalog direkt als gesehen markieren, falls bereits ein Vergleichsstand existiert
+    if (localStorage.getItem(STORAGE_KEYS.CATALOG_SEEN_VERSIONS) !== null) {
+      const catalog = this.catalogs.find(c => c.id === catalogId);
+      if (catalog) {
+        const seen = this.getSeenCatalogVersions();
+        seen[catalogId] = this.getCatalogVersionSignature(catalog);
+        this.saveSeenCatalogVersions(seen);
+      }
+    }
+  }
+
+  getCatalogVersionSignature(catalog) {
+    if (!catalog) return '';
+    return this.computeContentHash({
+      title: catalog.title || '',
+      subtitle: catalog.subtitle || '',
+      updatedAt: catalog.updatedAt || '',
+      examConfig: catalog.examConfig || null,
+      questions: Array.isArray(catalog.questions) ? catalog.questions : []
+    });
+  }
+
+  getSeenCatalogVersions() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEYS.CATALOG_SEEN_VERSIONS);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+          return parsed;
+        }
+      }
+    } catch (_) {}
+    return {};
+  }
+
+  saveSeenCatalogVersions(versionMap) {
+    localStorage.setItem(STORAGE_KEYS.CATALOG_SEEN_VERSIONS, JSON.stringify(versionMap || {}));
+  }
+
+  getUpdatedVisibleCatalogs() {
+    // Entwicklergeräte bekommen keinen Update-Hinweis
+    if (this.getPrivilegedDeviceRole() === 'dev') return [];
+    const visible = this.getVisibleCatalogs();
+    const raw = localStorage.getItem(STORAGE_KEYS.CATALOG_SEEN_VERSIONS);
+
+    // Beim allerersten Start auf einem Gerät aktuellen Stand still als gesehen speichern
+    if (raw === null) {
+      const initialMap = {};
+      for (const cat of visible) {
+        initialMap[cat.id] = this.getCatalogVersionSignature(cat);
+      }
+      this.saveSeenCatalogVersions(initialMap);
+      return [];
+    }
+
+    const seen = this.getSeenCatalogVersions();
+    return visible.filter(cat => seen[cat.id] !== this.getCatalogVersionSignature(cat));
+  }
+
+  // Ausstehende Hinweise getrennt nach neuen (noch nie gesehenen) und inhaltlich geänderten Bögen
+  getCatalogUpdateGroups() {
+    const pending = this.getUpdatedVisibleCatalogs();
+    const seen = this.getSeenCatalogVersions();
+    return {
+      added: pending.filter(cat => seen[cat.id] === undefined),
+      changed: pending.filter(cat => seen[cat.id] !== undefined)
+    };
+  }
+
+  getNewCatalogMarks() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEYS.NEW_CATALOGS);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) return parsed;
+      }
+    } catch (_) {}
+    return {};
+  }
+
+  saveNewCatalogMarks(marks) {
+    localStorage.setItem(STORAGE_KEYS.NEW_CATALOGS, JSON.stringify(marks || {}));
+  }
+
+  // IDs der Bögen mit „🆕 Neu“: neu erkannte werden vermerkt, abgelaufene und nicht mehr sichtbare entfernt
+  getNewCatalogIds(now = new Date()) {
+    if (this.getPrivilegedDeviceRole() === 'dev') return [];
+    const marks = this.getNewCatalogMarks();
+    const before = JSON.stringify(marks);
+
+    for (const cat of this.getCatalogUpdateGroups().added) {
+      if (!marks[cat.id]) marks[cat.id] = { since: now.toISOString(), openedAt: null };
+    }
+
+    const visibleIds = new Set(this.getVisibleCatalogs().map(c => c.id));
+    const keepMs = NEW_CATALOG_KEEP_DAYS * 24 * 60 * 60 * 1000;
+    for (const id of Object.keys(marks)) {
+      const openedAt = marks[id] && marks[id].openedAt ? Date.parse(marks[id].openedAt) : NaN;
+      if (!visibleIds.has(id) || (!Number.isNaN(openedAt) && now.getTime() - openedAt > keepMs)) {
+        delete marks[id];
+      }
+    }
+
+    if (JSON.stringify(marks) !== before) this.saveNewCatalogMarks(marks);
+    return Object.keys(marks);
+  }
+
+  // Erstes Üben bzw. erste Prüfung mit einem neuen Bogen: ab jetzt läuft die Frist für „🆕 Neu“
+  markCatalogOpened(catalogId, now = new Date()) {
+    const marks = this.getNewCatalogMarks();
+    if (marks[catalogId] && !marks[catalogId].openedAt) {
+      marks[catalogId].openedAt = now.toISOString();
+      this.saveNewCatalogMarks(marks);
+    }
+  }
+
+  acknowledgeCatalogUpdates(catalogIds = null) {
+    const visible = this.getVisibleCatalogs();
+    const seen = this.getSeenCatalogVersions();
+    const targetIds = Array.isArray(catalogIds) ? new Set(catalogIds) : null;
+
+    for (const cat of visible) {
+      if (!targetIds || targetIds.has(cat.id)) {
+        seen[cat.id] = this.getCatalogVersionSignature(cat);
+      }
+    }
+    this.saveSeenCatalogVersions(seen);
+  }
+
+  unlockCatalogWithCode(catalogId, enteredCode, urlToken = '') {
+    const cleanCode = String(enteredCode || '').trim().toUpperCase();
+    if (!cleanCode) {
+      return { success: false, error: 'Bitte gib einen Freischaltcode ein.' };
+    }
+
+    const catalog = this.catalogs.find(c => c.id === catalogId);
+    if (!catalog) {
+      return { success: false, error: 'Dieser Fragebogen wurde in der App nicht gefunden.' };
+    }
+
+    // 1. Prüfung gegen den Token im Freischaltlink (mathematisch & offline)
+    if (urlToken && this.verifyCatalogInviteToken(catalogId, urlToken, cleanCode)) {
+      this.unlockCatalogLocally(catalogId);
+      return { success: true, catalog };
+    }
+
+    // 2. Prüfung gegen lokal auf dem Admin-Gerät gespeicherte Freischaltcodes
+    const invites = this.getCatalogInvites();
+    const matchingInvite = invites.find(inv => inv.catalogId === catalogId && inv.code === cleanCode);
+    if (matchingInvite) {
+      this.unlockCatalogLocally(catalogId);
+      return { success: true, catalog };
+    }
+
+    return { success: false, error: 'Falscher Freischaltcode! Bitte prüfe deine Eingabe oder den Link vom Administrator.' };
+  }
+
+  // Merker: Hinweis „App installieren“ nach dem ersten Profil wurde schon angezeigt
+  isInstallHintSeen() {
+    try {
+      return localStorage.getItem(STORAGE_KEYS.INSTALL_HINT_SEEN) === '1';
+    } catch (_) {
+      return false;
+    }
+  }
+
+  markInstallHintSeen() {
+    try {
+      localStorage.setItem(STORAGE_KEYS.INSTALL_HINT_SEEN, '1');
+    } catch (_) {}
+  }
+
+  // Merker: Einführung (Bedienungsanleitung) wurde bei der Ersteinrichtung schon geöffnet
+  isIntroSeen() {
+    try {
+      return localStorage.getItem(STORAGE_KEYS.INTRO_SEEN) === '1';
+    } catch (_) {
+      return false;
+    }
+  }
+
+  markIntroSeen() {
+    try {
+      localStorage.setItem(STORAGE_KEYS.INTRO_SEEN, '1');
+    } catch (_) {}
+  }
+
+  isDeviceAuthorized() {
+    try {
+      const auth = localStorage.getItem(STORAGE_KEYS.AUTH_TOKEN);
+      if (auth) return true;
+    } catch (_) {}
+    return false;
+  }
+
+  getAuthInfo() {
+    try {
+      const auth = localStorage.getItem(STORAGE_KEYS.AUTH_TOKEN);
+      if (auth) return JSON.parse(auth);
+    } catch (_) {}
+    return null;
+  }
+
+  authorizeDevice(enteredPin, urlToken = '', brandingMode = 'standard') {
+    const cleanPin = String(enteredPin || '').trim();
+    if (!cleanPin) {
+      return { success: false, error: 'Bitte gib eine PIN ein.' };
+    }
+    const requestedMode = brandingMode === 'custom' ? 'custom' : 'standard';
+
+    // 1. Entwickler-Master-PIN
+    if (this.verifyDevPin(cleanPin)) {
+      const authData = { role: 'dev', title: 'Entwickler-Vollzugriff', authorizedAt: new Date().toISOString() };
+      localStorage.setItem(STORAGE_KEYS.AUTH_TOKEN, JSON.stringify(authData));
+      return { success: true, role: 'dev' };
+    }
+
+    // 2. Admin-PIN
+    if (this.verifyAdminPin(cleanPin)) {
+      const authData = { role: 'admin', title: 'Administrator', authorizedAt: new Date().toISOString() };
+      localStorage.setItem(STORAGE_KEYS.AUTH_TOKEN, JSON.stringify(authData));
+      return { success: true, role: 'admin' };
+    }
+
+    // 3. Prüfung gegen den Token im Einladungslink (mathematisch & offline ohne Backend!)
+    if (urlToken && this.verifyInviteToken(urlToken, cleanPin)) {
+      if (requestedMode === 'custom') {
+        this.enableCustomBrandingMode();
+      }
+      const authData = {
+        role: 'user',
+        token: urlToken,
+        brandingMode: requestedMode,
+        authorizedAt: new Date().toISOString()
+      };
+      localStorage.setItem(STORAGE_KEYS.AUTH_TOKEN, JSON.stringify(authData));
+      return { success: true, role: 'user', brandingMode: requestedMode };
+    }
+
+    // 4. Prüfung gegen lokal auf dem Admin-Gerät gespeicherte Einladungs-PINs
+    const invites = this.getInvites();
+    const matchingInvite = invites.find(inv => inv.pin === cleanPin);
+    if (matchingInvite) {
+      const resolvedMode = (requestedMode === 'custom' || matchingInvite.brandingMode === 'custom')
+        ? 'custom'
+        : 'standard';
+      if (resolvedMode === 'custom') {
+        this.enableCustomBrandingMode();
+      }
+      const authData = {
+        role: 'user',
+        token: matchingInvite.token,
+        brandingMode: resolvedMode,
+        authorizedAt: new Date().toISOString()
+      };
+      localStorage.setItem(STORAGE_KEYS.AUTH_TOKEN, JSON.stringify(authData));
+      return { success: true, role: 'user', brandingMode: resolvedMode };
+    }
+
+    return { success: false, error: 'Falsche PIN! Bitte prüfe deine Eingabe oder wende dich an deinen Administrator.' };
+  }
+
+  revokeDeviceAuthorization() {
+    localStorage.removeItem(STORAGE_KEYS.AUTH_TOKEN);
+  }
+
+  // ==================== IMPORT / EXPORT HELPERS ====================
+
+  mergeQuestionsIntoCatalog(catalog, importedQuestions, mode = 'replace') {
+    if (!catalog || !Array.isArray(importedQuestions)) return null;
+    if (!Array.isArray(catalog.questions)) catalog.questions = [];
+
+    if (mode === 'append' && catalog.questions.length > 0) {
+      const maxNum = Math.max(0, ...catalog.questions.map(q => Number(q.number) || 0));
+      const appended = importedQuestions.map((q, idx) => ({
+        ...q,
+        number: maxNum + idx + 1
+      }));
+      catalog.questions = [...catalog.questions, ...appended];
+      return {
+        mode: 'append',
+        addedCount: appended.length,
+        totalCount: catalog.questions.length,
+        startNumber: maxNum + 1,
+        endNumber: maxNum + appended.length
+      };
+    }
+
+    catalog.questions = importedQuestions.map((q, idx) => ({
+      ...q,
+      number: Number(q.number) || (idx + 1)
+    }));
+    return {
+      mode: 'replace',
+      addedCount: catalog.questions.length,
+      totalCount: catalog.questions.length,
+      startNumber: catalog.questions[0]?.number || 1,
+      endNumber: catalog.questions[catalog.questions.length - 1]?.number || catalog.questions.length
+    };
+  }
+
+  exportCatalogsAsJson() {
+    return JSON.stringify(this.catalogs, null, 2);
+  }
+
+  importCatalogsFromJsonString(jsonStr, merge = true) {
+    const parsed = JSON.parse(jsonStr);
+    const list = Array.isArray(parsed) ? parsed : [parsed];
+
+    const validCatalogs = [];
+    for (const item of list) {
+      if (!item || !Array.isArray(item.questions)) continue;
+      const normalized = {
+        id: item.id || ('cat_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6)),
+        title: item.title || 'Importierter Fragebogen',
+        subtitle: item.subtitle || '',
+        category: item.category || 'Allgemein',
+        icon: item.icon || '🚒',
+        updatedAt: new Date().toISOString().slice(0, 10),
+        requiresUnlock: item.requiresUnlock === false ? false : true,
+        examConfig: {
+          questionCount: Number(item.examConfig?.questionCount) || Math.min(50, item.questions.length),
+          passPercentage: Number(item.examConfig?.passPercentage) || 75,
+          timeLimitMinutes: Number(item.examConfig?.timeLimitMinutes) || 0
+        },
+        questions: item.questions.map((q, idx) => ({
+          number: Number(q.number) || (idx + 1),
+          question: String(q.question || '').trim(),
+          explanation: String(q.explanation || '').trim(),
+          image: q.image || '',
+          answers: Array.isArray(q.answers)
+            ? q.answers.map(a => ({
+                text: String(a.text || '').trim(),
+                isCorrect: Boolean(a.isCorrect)
+              })).filter(a => a.text.length > 0)
+            : []
+        })).filter(q => q.question.length > 0 && q.answers.length > 0)
+      };
+      validCatalogs.push(normalized);
+    }
+
+    if (validCatalogs.length === 0) {
+      throw new Error('Keine gültigen Fragebögen in der JSON-Datei gefunden.');
+    }
+
+    if (merge) {
+      for (const cat of validCatalogs) {
+        this.upsertCatalog(cat);
+      }
+    } else {
+      this.catalogs = validCatalogs;
+      this.saveCatalogs();
+    }
+
+    return validCatalogs;
+  }
+
+  parseRowsToQuestions(rows) {
+    if (!rows || rows.length === 0) return [];
+
+    const firstRowStr = rows[0].map(c => String(c || '').toLowerCase().trim());
+    const firstCellIsNumber = /^\d+$/.test(firstRowStr[0] || '');
+    const hasHeader = !firstCellIsNumber && firstRowStr.some(c =>
+      c.includes('frage') || c.includes('question') || c.includes('antwort') || c === 'nr' || c === 'nummer'
+    );
+
+    const headerIndices = hasHeader
+      ? {
+          num: firstRowStr.findIndex(c => c === 'nr' || c === 'nummer' || c === 'number'),
+          question: firstRowStr.findIndex(c => c.includes('frage') || c.includes('question')),
+          answers: ['a', 'b', 'c', 'd', 'e', 'f']
+            .map(l => firstRowStr.findIndex(c => c === `antwort${l}` || c === `antwort ${l}` || c === `answer${l}` || c === `answer ${l}`))
+            .filter(idx => idx >= 0),
+          correct: firstRowStr.findIndex(c => c.includes('richtig') || c.includes('korrekt') || c.includes('correct') || c.includes('lösung')),
+          explanation: firstRowStr.findIndex(c => c.includes('erklärung') || c.includes('erklaerung') || c.includes('hinweis') || c.includes('explanation')),
+          image: firstRowStr.findIndex(c => c.includes('bild') || c.includes('image') || c.includes('foto'))
+        }
+      : null;
+
+    const useMappedHeader = Boolean(headerIndices && headerIndices.question >= 0 && headerIndices.answers.length >= 2);
+    const looksLikeAnswerSpec = (v) =>
+      /^(?:(?:antwort|answer)\s*)?[a-f1-6](?:[\s,;/]+(?:(?:antwort|answer)\s*)?[a-f1-6])*$/i.test(String(v || '').trim());
+    const dataRows = hasHeader ? rows.slice(1) : rows;
+    const questions = [];
+
+    for (let i = 0; i < dataRows.length; i++) {
+      const cols = dataRows[i].map(c => String(c ?? '').trim());
+      if (cols.every(c => !c)) continue;
+
+      let number = i + 1;
+      let questionText = '';
+      let rawAnswers = [];
+      let correctSpec = '';
+      let explanation = '';
+      let image = '';
+
+      if (useMappedHeader) {
+        if (headerIndices.num >= 0 && /^\d+$/.test(cols[headerIndices.num] || '')) {
+          number = parseInt(cols[headerIndices.num], 10);
+        }
+        questionText = cols[headerIndices.question] || '';
+        rawAnswers = headerIndices.answers.map(idx => cols[idx] || '');
+        correctSpec = (headerIndices.correct >= 0 ? cols[headerIndices.correct] : '') || 'A';
+        explanation = headerIndices.explanation >= 0 ? (cols[headerIndices.explanation] || '') : '';
+        image = headerIndices.image >= 0 ? (cols[headerIndices.image] || '') : '';
+      } else if (
+        (cols.length >= 10 && /^\d+$/.test(cols[0])) ||
+        (cols.length === 9 && /^\d+$/.test(cols[0]) && looksLikeAnswerSpec(cols[8]))
+      ) {
+        number = parseInt(cols[0], 10);
+        questionText = cols[1];
+        rawAnswers = [cols[2], cols[3], cols[4], cols[5], cols[6], cols[7]];
+        correctSpec = cols[8] || 'A';
+        explanation = cols[9] || '';
+        image = cols[10] || '';
+      } else if (cols.length >= 6) {
+        if (/^\d+$/.test(cols[0])) {
+          number = parseInt(cols[0], 10);
+          questionText = cols[1];
+          rawAnswers = [cols[2], cols[3], cols[4], cols[5]];
+          correctSpec = cols[6] || 'A';
+          explanation = cols[7] || '';
+          image = cols[8] || '';
+        } else {
+          questionText = cols[0];
+          rawAnswers = [cols[1], cols[2], cols[3], cols[4]];
+          correctSpec = cols[5] || 'A';
+          explanation = cols[6] || '';
+          image = cols[7] || '';
+        }
+      } else if (cols.length >= 4) {
+        questionText = cols[0];
+        rawAnswers = cols.slice(1, cols.length - 1);
+        correctSpec = cols[cols.length - 1];
+      }
+
+      if (!questionText) continue;
+
+      const correctUpper = correctSpec.toUpperCase().trim();
+      const correctTokens = correctUpper.split(/[,;\s/]+/).filter(Boolean);
+      const compactLettersOnly = /^[A-F]+$/.test(correctUpper);
+      const letterMap = ['A', 'B', 'C', 'D', 'E', 'F'];
+      const answers = [];
+
+      rawAnswers.forEach((ansText, idx) => {
+        if (!ansText) return;
+        const letter = letterMap[idx];
+        const idxStr = String(idx + 1);
+        const isCorrect =
+          correctTokens.includes(letter) ||
+          correctTokens.includes(idxStr) ||
+          (compactLettersOnly && correctUpper.includes(letter)) ||
+          (idx === 0 && !correctSpec);
+        answers.push({
+          text: ansText,
+          isCorrect
+        });
+      });
+
+      if (answers.length >= 2) {
+        if (!answers.some(a => a.isCorrect)) {
+          answers[0].isCorrect = true;
+        }
+        questions.push({
+          number,
+          question: questionText,
+          explanation,
+          image,
+          answers
+        });
+      }
+    }
+
+    return questions;
+  }
+
+  parseCsvToQuestions(csvText) {
+    const cleanText = String(csvText || '').replace(/^\uFEFF/, '').replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+    if (!cleanText.trim()) return [];
+
+    // Trennzeichen aus der ersten Zeile (außerhalb von Anführungszeichen) bestimmen
+    let firstLineSemicolons = 0;
+    let firstLineCommas = 0;
+    let scanQuotes = false;
+    for (let i = 0; i < cleanText.length; i++) {
+      const ch = cleanText[i];
+      if (ch === '"') {
+        scanQuotes = !scanQuotes;
+      } else if (ch === '\n' && !scanQuotes) {
+        break;
+      } else if (!scanQuotes) {
+        if (ch === ';') firstLineSemicolons++;
+        else if (ch === ',') firstLineCommas++;
+      }
+    }
+    const delimiter = firstLineSemicolons >= firstLineCommas ? ';' : ',';
+
+    const rows = [];
+    let currentRow = [];
+    let current = '';
+    let inQuotes = false;
+
+    for (let i = 0; i < cleanText.length; i++) {
+      const ch = cleanText[i];
+      if (ch === '"') {
+        if (inQuotes && cleanText[i + 1] === '"') {
+          current += '"';
+          i++;
+        } else {
+          inQuotes = !inQuotes;
+        }
+      } else if (ch === delimiter && !inQuotes) {
+        currentRow.push(current);
+        current = '';
+      } else if (ch === '\n' && !inQuotes) {
+        currentRow.push(current);
+        if (currentRow.some(cell => cell.trim().length > 0)) {
+          rows.push(currentRow);
+        }
+        currentRow = [];
+        current = '';
+      } else {
+        current += ch;
+      }
+    }
+    if (current.length > 0 || currentRow.length > 0) {
+      currentRow.push(current);
+      if (currentRow.some(cell => cell.trim().length > 0)) {
+        rows.push(currentRow);
+      }
+    }
+
+    return this.parseRowsToQuestions(rows);
+  }
+
+  async extractZipXmlEntries(arrayBuffer) {
+    const bytes = new Uint8Array(arrayBuffer);
+    const view = new DataView(arrayBuffer);
+    const entries = {};
+
+    const readEntryData = async (fileName, compression, compData) => {
+      if (fileName !== 'xl/sharedStrings.xml' && !fileName.startsWith('xl/worksheets/sheet')) return;
+      if (compression === 0) {
+        entries[fileName] = new TextDecoder('utf-8').decode(compData);
+      } else if (compression === 8) {
+        if (typeof DecompressionStream === 'undefined') {
+          throw new Error('Dieser Browser unterstützt das Entpacken von Excel-Dateien (.xlsx) nicht. Bitte nutze einen aktuellen Browser oder importiere als CSV.');
+        }
+        const ds = new DecompressionStream('deflate-raw');
+        const decompressedPromise = new Response(ds.readable).arrayBuffer();
+        const writer = ds.writable.getWriter();
+        await writer.write(compData);
+        await writer.close();
+        const decompressedBuf = await decompressedPromise;
+        entries[fileName] = new TextDecoder('utf-8').decode(decompressedBuf);
+      }
+    };
+
+    // 1. Central Directory (zuverlässig auch bei Data-Descriptor-Flags / compressedSize === 0)
+    let eocdOffset = -1;
+    const minOffset = Math.max(0, bytes.length - 65557);
+    for (let i = bytes.length - 22; i >= minOffset; i--) {
+      if (view.getUint32(i, true) === 0x06054b50) {
+        eocdOffset = i;
+        break;
+      }
+    }
+
+    if (eocdOffset >= 0) {
+      const totalEntries = view.getUint16(eocdOffset + 10, true);
+      let cdOffset = view.getUint32(eocdOffset + 16, true);
+      for (let i = 0; i < totalEntries && cdOffset + 46 <= bytes.length; i++) {
+        if (view.getUint32(cdOffset, true) !== 0x02014b50) break;
+        const compression = view.getUint16(cdOffset + 10, true);
+        const compressedSize = view.getUint32(cdOffset + 20, true);
+        const nameLen = view.getUint16(cdOffset + 28, true);
+        const extraLen = view.getUint16(cdOffset + 30, true);
+        const commentLen = view.getUint16(cdOffset + 32, true);
+        const localHeaderOffset = view.getUint32(cdOffset + 42, true);
+        const fileName = new TextDecoder('utf-8').decode(bytes.subarray(cdOffset + 46, cdOffset + 46 + nameLen));
+
+        if (localHeaderOffset + 30 <= bytes.length && view.getUint32(localHeaderOffset, true) === 0x04034b50) {
+          const lhNameLen = view.getUint16(localHeaderOffset + 26, true);
+          const lhExtraLen = view.getUint16(localHeaderOffset + 28, true);
+          const dataStart = localHeaderOffset + 30 + lhNameLen + lhExtraLen;
+          const compData = bytes.subarray(dataStart, dataStart + compressedSize);
+          await readEntryData(fileName, compression, compData);
+        }
+        cdOffset += 46 + nameLen + extraLen + commentLen;
+      }
+      return entries;
+    }
+
+    // 2. Fallback: Local File Header sequentiell lesen
+    let offset = 0;
+    while (offset + 30 <= bytes.length) {
+      const sig = view.getUint32(offset, true);
+      if (sig !== 0x04034b50) break;
+      const compression = view.getUint16(offset + 8, true);
+      const compressedSize = view.getUint32(offset + 18, true);
+      const fileNameLen = view.getUint16(offset + 26, true);
+      const extraLen = view.getUint16(offset + 28, true);
+      const fileName = new TextDecoder('utf-8').decode(bytes.subarray(offset + 30, offset + 30 + fileNameLen));
+      const dataStart = offset + 30 + fileNameLen + extraLen;
+      const compData = bytes.subarray(dataStart, dataStart + compressedSize);
+      await readEntryData(fileName, compression, compData);
+      offset = dataStart + compressedSize;
+    }
+    return entries;
+  }
+
+  async parseXlsxFileToQuestions(arrayBuffer) {
+    const entries = await this.extractZipXmlEntries(arrayBuffer);
+
+    const parser = new DOMParser();
+    const sharedStrings = [];
+    if (entries['xl/sharedStrings.xml']) {
+      const ssDoc = parser.parseFromString(entries['xl/sharedStrings.xml'], 'application/xml');
+      const siNodes = ssDoc.getElementsByTagName('si');
+      for (let i = 0; i < siNodes.length; i++) {
+        const tNodes = siNodes[i].getElementsByTagName('t');
+        let text = '';
+        for (let j = 0; j < tNodes.length; j++) {
+          text += tNodes[j].textContent || '';
+        }
+        sharedStrings.push(text);
+      }
+    }
+
+    const sheetKey = Object.keys(entries).find(k => k.startsWith('xl/worksheets/sheet1')) ||
+                     Object.keys(entries).find(k => k.startsWith('xl/worksheets/sheet'));
+    if (!sheetKey) {
+      throw new Error('Kein Tabellenblatt in der Excel-Datei gefunden.');
+    }
+
+    const sheetDoc = parser.parseFromString(entries[sheetKey], 'application/xml');
+    const rowNodes = sheetDoc.getElementsByTagName('row');
+    const rows = [];
+
+    const colLettersToIndex = (cellRef) => {
+      const match = String(cellRef || '').match(/[A-Z]+/);
+      if (!match) return 0;
+      const letters = match[0];
+      let idx = 0;
+      for (let i = 0; i < letters.length; i++) {
+        idx = idx * 26 + (letters.charCodeAt(i) - 64);
+      }
+      return idx - 1;
+    };
+
+    for (let r = 0; r < rowNodes.length; r++) {
+      const cNodes = rowNodes[r].getElementsByTagName('c');
+      const rowArr = [];
+      for (let c = 0; c < cNodes.length; c++) {
+        const cell = cNodes[c];
+        const cellRef = cell.getAttribute('r');
+        const colIdx = cellRef ? colLettersToIndex(cellRef) : c;
+        const type = cell.getAttribute('t');
+        const vNode = cell.getElementsByTagName('v')[0];
+        const isNode = cell.getElementsByTagName('is')[0];
+        let val = '';
+        if (type === 's' && vNode) {
+          val = sharedStrings[parseInt(vNode.textContent, 10)] || '';
+        } else if (type === 'inlineStr' && isNode) {
+          val = isNode.textContent || '';
+        } else if (vNode) {
+          val = vNode.textContent || '';
+        }
+        rowArr[colIdx] = val;
+      }
+      for (let k = 0; k < rowArr.length; k++) {
+        if (rowArr[k] === undefined) rowArr[k] = '';
+      }
+      if (rowArr.some(x => String(x).trim().length > 0)) {
+        rows.push(rowArr);
+      }
+    }
+
+    return this.parseRowsToQuestions(rows);
+  }
+}
+
+window.AVATAR_COLORS = AVATAR_COLORS;
+window.PROFILE_PICKER_COLORS = PROFILE_PICKER_COLORS;
+window.PROFILE_BACKUP_MAX_BYTES = PROFILE_BACKUP_MAX_BYTES;
+window.PROFILE_BACKUP_INVALID_MSG = PROFILE_BACKUP_INVALID_MSG;
+window.appStorage = new AppStorage();

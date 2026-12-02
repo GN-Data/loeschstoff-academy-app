@@ -1,0 +1,3 @@
+User-agent: *
+Disallow: /dev-7k9m/
+Disallow: /loeschstoff-academy-app/dev-7k9m/

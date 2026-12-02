@@ -1,0 +1,205 @@
+const CACHE_PREFIX = 'loeschstoff-academy-dev-v';
+const CACHE_NAME = 'loeschstoff-academy-dev-v50';
+const PDF_CACHE_NAME = 'loeschstoff-academy-dev-pdfs-v1';
+const ASSETS_TO_CACHE = [
+  './',
+  './index.html',
+  './manifest.json',
+  './css/styles.css',
+  './data/defaultConfig.js',
+  './data/defaultDocuments.js',
+  './data/defaultCatalogs.js',
+  './data/frageboegen.json',
+  './data/dokumente.json',
+  './data/einstellungen.json',
+  './js/storage.js',
+  './js/storage-exports.js',
+  './js/app.js',
+  './js/app-exports.js',
+  './assets/app-logo.jpg',
+  './assets/icon-192.png',
+  './assets/icon-512.png',
+  './assets/apple-touch-icon.png'
+];
+
+function shouldDeleteCacheKey(key) {
+  return typeof key === 'string' && key.startsWith(CACHE_PREFIX) && key !== CACHE_NAME;
+}
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    caches.open(CACHE_NAME).then((cache) =>
+      Promise.allSettled(
+        ASSETS_TO_CACHE.map((asset) => cache.add(asset).catch(() => {}))
+      )
+    )
+  );
+  self.skipWaiting();
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    caches.keys().then((keys) => {
+      return Promise.all(
+        keys
+          .filter(shouldDeleteCacheKey)
+          .map((key) => caches.delete(key))
+      );
+    })
+  );
+  self.clients.claim();
+});
+
+function isLocalPdfRequest(requestUrl, baseOrigin) {
+  try {
+    const parsed = new URL(requestUrl);
+    if (baseOrigin && parsed.origin !== baseOrigin) return false;
+    const pathLower = parsed.pathname.toLowerCase();
+    return pathLower.includes('/docs/') && pathLower.endsWith('.pdf');
+  } catch (e) {
+    return false;
+  }
+}
+
+function parseByteRange(rangeHeader, totalLength) {
+  if (!rangeHeader || typeof rangeHeader !== 'string' || !Number.isFinite(totalLength) || totalLength <= 0) {
+    return { valid: false };
+  }
+  const match = /^bytes=(\d*)-(\d*)$/i.exec(rangeHeader.trim());
+  if (!match) return { valid: false };
+
+  const startStr = match[1];
+  const endStr = match[2];
+  if (startStr === '' && endStr === '') return { valid: false };
+
+  let start;
+  let end;
+
+  if (startStr === '') {
+    const suffixLength = parseInt(endStr, 10);
+    if (!Number.isFinite(suffixLength) || suffixLength <= 0) return { valid: false };
+    start = Math.max(0, totalLength - suffixLength);
+    end = totalLength - 1;
+  } else {
+    start = parseInt(startStr, 10);
+    end = endStr === '' ? totalLength - 1 : parseInt(endStr, 10);
+  }
+
+  if (!Number.isFinite(start) || !Number.isFinite(end) || start < 0 || start > end || start >= totalLength) {
+    return { valid: false };
+  }
+
+  return {
+    valid: true,
+    start,
+    end: Math.min(end, totalLength - 1)
+  };
+}
+
+async function createRangeResponse(cachedResponse, rangeHeader) {
+  const buffer = await cachedResponse.arrayBuffer();
+  const total = buffer.byteLength;
+  const parsed = parseByteRange(rangeHeader, total);
+
+  if (!parsed.valid) {
+    return new Response(null, {
+      status: 416,
+      statusText: 'Range Not Satisfiable',
+      headers: {
+        'Content-Range': `bytes */${total}`,
+        'Accept-Ranges': 'bytes'
+      }
+    });
+  }
+
+  const sliced = buffer.slice(parsed.start, parsed.end + 1);
+  const headers = new Headers(cachedResponse.headers);
+  if (!headers.has('Content-Type')) {
+    headers.set('Content-Type', 'application/pdf');
+  }
+  headers.set('Content-Range', `bytes ${parsed.start}-${parsed.end}/${total}`);
+  headers.set('Content-Length', String(sliced.byteLength));
+  headers.set('Accept-Ranges', 'bytes');
+
+  return new Response(sliced, {
+    status: 206,
+    statusText: 'Partial Content',
+    headers
+  });
+}
+
+// Lokale PDFs: mit Netz immer die aktuelle Datei vom Server (Network-First),
+// ohne Netz die offline gespeicherte Fassung aus dem PDF-Cache.
+async function handleLocalPdfFetch(request) {
+  try {
+    return await fetch(request);
+  } catch (_) {
+    // Netz nicht erreichbar -> Offline-Fassung aus dem PDF-Cache
+  }
+  const pdfCache = await caches.open(PDF_CACHE_NAME);
+  const cachedPdf = await pdfCache.match(request.url);
+  if (cachedPdf) {
+    const rangeHeader = request.headers.get('range');
+    if (rangeHeader) {
+      return createRangeResponse(cachedPdf, rangeHeader);
+    }
+    return cachedPdf;
+  }
+  return new Response(
+    'Dieses PDF ist aktuell nicht offline gespeichert. Bitte verbinde dich mit dem Internet und tippe bei dem Dokument auf „Offline speichern“.',
+    { status: 503, statusText: 'Service Unavailable', headers: { 'Content-Type': 'text/plain; charset=utf-8' } }
+  );
+}
+
+function shouldCacheNetworkResponse(requestUrl, baseOrigin, response) {
+  if (!response || response.status !== 200) return false;
+  try {
+    const parsed = new URL(requestUrl);
+    if (baseOrigin && parsed.origin !== baseOrigin) return false;
+    if (parsed.pathname.includes('/api/')) return false;
+    const sensitiveParams = ['token', 'invite', 'ctoken', 'unlock'];
+    if (sensitiveParams.some((key) => parsed.searchParams.has(key))) return false;
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+async function matchCachedFallback(request) {
+  const cache = await caches.open(CACHE_NAME);
+  const exact = await cache.match(request);
+  if (exact) return exact;
+
+  const ignoreSearchMatch = await cache.match(request, { ignoreSearch: true });
+  if (ignoreSearchMatch) return ignoreSearchMatch;
+
+  if (request.mode === 'navigate') {
+    const indexFallback = await cache.match('./index.html');
+    if (indexFallback) return indexFallback;
+  }
+  return undefined;
+}
+
+self.addEventListener('fetch', (event) => {
+  if (event.request.method !== 'GET') return;
+
+  const baseOrigin = self.location && self.location.origin;
+  if (isLocalPdfRequest(event.request.url, baseOrigin)) {
+    event.respondWith(handleLocalPdfFetch(event.request));
+    return;
+  }
+
+  event.respondWith(
+    fetch(event.request)
+      .then((networkResponse) => {
+        if (shouldCacheNetworkResponse(event.request.url, baseOrigin, networkResponse)) {
+          const responseClone = networkResponse.clone();
+          caches.open(CACHE_NAME).then((cache) => {
+            cache.put(event.request, responseClone);
+          });
+        }
+        return networkResponse;
+      })
+      .catch(() => matchCachedFallback(event.request))
+  );
+});
