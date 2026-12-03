@@ -2929,6 +2929,10 @@ class FeuerwehrApp {
     }
 
     const lockedCatalogs = this.storage.getCatalogs().filter(c => c.requiresUnlock !== false);
+    const inviteModes = this.getVisibleInviteModes();
+    const inviteIntro = inviteModes.length > 1
+      ? 'Es gibt je einen Link für die eigene Feuerwehr und einen neutralen Link für andere Feuerwehren.'
+      : 'Hier erstellst du den Einladungslink für deine Feuerwehr.';
 
     return `
       <!-- TOP BAR ADMIN -->
@@ -2953,14 +2957,13 @@ class FeuerwehrApp {
           <div>
             <h3 class="card-title">🎟 Einladungslinks für App-Zugang</h3>
             <p class="card-subtitle">
-              Es gibt je einen Link für die eigene Feuerwehr und einen neutralen Link für andere Feuerwehren. Kopiere den Link zusammen mit der PIN und sende ihn weiter. Beim ersten Öffnen tippt der Nutzer die PIN ein und hat vollen Zugriff auf die gesamte App (auch 100 % offline). Ein verschickter Link bleibt dauerhaft gültig, auch wenn du ihn hier löschst.
+              ${inviteIntro} Kopiere den Link zusammen mit der PIN und sende ihn weiter. Beim ersten Öffnen tippt der Nutzer die PIN ein und hat vollen Zugriff auf die gesamte App (auch 100 % offline). Ein verschickter Link bleibt dauerhaft gültig, auch wenn du ihn hier löschst.
             </p>
           </div>
         </div>
 
         <div style="display:flex; flex-direction:column; gap:12px;">
-          ${this.renderInviteRow('standard')}
-          ${this.renderInviteRow('custom')}
+          ${inviteModes.map(mode => this.renderInviteRow(mode)).join('')}
         </div>
       </div>
 
@@ -3311,6 +3314,13 @@ class FeuerwehrApp {
   }
 
   // ==================== EINLADUNGSLINKS (ADMIN) ====================
+
+  // Liefert die Link-Arten, die der Admin-Bereich anzeigt (Entwickler beide, sonst nur die zum Gerät passende)
+  getVisibleInviteModes() {
+    // Ausblenden ist nur eine Bedienungshürde: Der eigene Admin soll die App nicht neutral an andere Feuerwehren weitergeben.
+    if (this.devUnlocked) return ['standard', 'custom'];
+    return this.storage.isCustomBrandingMode() ? ['custom'] : ['standard'];
+  }
 
   // Zeile für einen Einladungslink (Standard oder neutral) mit Kopieren, Erstellen und Entfernen
   renderInviteRow(brandingMode) {
