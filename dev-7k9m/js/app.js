@@ -286,12 +286,11 @@ class FeuerwehrApp {
     input?.focus();
   }
 
-  // Setzt nach Rückfrage lokal geänderte Admin- und Entwickler-PINs auf den Standard zurück
+  // Setzt nach Rückfrage eine lokal geänderte Admin-PIN auf den Standard zurück
   resetPrivilegedPinsPrompt() {
     const confirmed = confirm('Soll eine lokal geänderte Zugangs-PIN wirklich auf den Standard zurückgesetzt werden?');
     if (!confirmed) return;
     this.storage.resetAdminPin();
-    this.storage.resetDevPin();
     alert('Die Zugangs-PIN wurde auf den Standard zurückgesetzt.');
     document.getElementById('privileged-pin-input')?.focus();
   }
@@ -3280,35 +3279,35 @@ class FeuerwehrApp {
         </div>
       ` : ''}
 
-      <!-- 5. PIN-VERWALTUNG & MASTER-RESET -->
+      <!-- 5. ZUGANGS-PINS FÜR ALLE GERÄTE -->
       <div class="card">
-        <h3 class="card-title" style="margin-bottom:6px;">5. Entwickler-PIN & Admin-Master-Reset</h3>
+        <h3 class="card-title" style="margin-bottom:6px;">5. Zugangs-PINs (für alle Geräte)</h3>
         <p class="card-subtitle" style="margin-bottom:14px;">
-          Hier kannst du deine Entwickler-PIN ändern oder die Admin-PIN auf die Standard-PIN zurücksetzen.
+          Ändert die PIN im Code (js/storage.js) und trägt sie in PRIVAT_ADMIN.md ein. Sie gilt auf allen Geräten, sobald die Änderung committet und gemergt ist.
         </p>
+        ${this.storage.isLocalDevServerHost() ? '' : `
+          <p style="font-size:0.85rem; color:var(--text-muted); margin-bottom:14px;">
+            Nur am Entwicklungsrechner über START_APP.bat möglich.
+          </p>
+        `}
+        ${this.renderCentralPinField('dev', 'Entwickler-PIN ändern')}
+        ${this.renderCentralPinField('admin', 'Admin-PIN ändern')}
+      </div>
+    `;
+  }
 
-        <div style="display:flex; align-items:flex-end; gap:10px; flex-wrap:wrap; margin-bottom:16px;">
-          <div class="input-group" style="flex:1; min-width:200px;">
-            <label>Entwickler-PIN ändern</label>
-            <input type="text" id="dev-new-pin" class="form-input" placeholder="Neue Entwickler-PIN eingeben" />
-          </div>
-          <button class="btn btn-navy btn-sm" onclick="app.saveNewDevPin()">
-            Entwickler-PIN speichern
-          </button>
-          <button class="btn btn-outline btn-sm" onclick="app.resetDevPinPrompt()">
-            PIN auf Standard zurücksetzen
-          </button>
+  // Baut ein Eingabefeld mit Speichern-Knopf für eine zentrale PIN (gesperrt außerhalb des lokalen Servers)
+  renderCentralPinField(role, label) {
+    const disabled = this.storage.isLocalDevServerHost() ? '' : 'disabled';
+    return `
+      <div style="display:flex; align-items:flex-end; gap:10px; flex-wrap:wrap; margin-bottom:14px;">
+        <div class="input-group" style="flex:1; min-width:200px;">
+          <label>${label}</label>
+          <input type="text" id="central-pin-${role}" class="form-input" placeholder="Neue PIN eingeben" autocomplete="off" ${disabled} />
         </div>
-
-        <div style="padding-top:14px; border-top:1px solid var(--border-color); display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
-          <div>
-            <div style="font-weight:700; font-size:0.9rem;">Admin-PIN zurücksetzen</div>
-            <div style="font-size:0.8rem; color:var(--text-muted);">Setzt die Admin-PIN nach Bestätigung wieder auf die Standard-PIN zurück.</div>
-          </div>
-          <button class="btn btn-outline btn-sm" onclick="app.resetAdminPinPrompt()">
-            Admin-PIN auf Standard zurücksetzen
-          </button>
-        </div>
+        <button class="btn btn-navy btn-sm" onclick="app.saveCentralPin('${role}')" ${disabled}>
+          Speichern
+        </button>
       </div>
     `;
   }
@@ -3626,18 +3625,6 @@ class FeuerwehrApp {
     this.render();
   }
 
-  // Setzt die Entwickler-PIN nach Rückfrage auf den Standard zurück
-  resetDevPinPrompt() {
-    const confirmed = confirm(
-      'Soll die Entwickler-PIN wirklich auf die Standard-PIN zurückgesetzt werden?\n\n' +
-      'Die Standard-PIN findest du in deiner lokalen PRIVAT_ADMIN.md.'
-    );
-    if (!confirmed) return;
-    this.storage.resetDevPin();
-    alert('Die Entwickler-PIN wurde auf die Standard-PIN zurückgesetzt.');
-    this.render();
-  }
-
   // Speichert eine neue Admin-PIN (mindestens 4 Zeichen)
   saveNewAdminPin() {
     const input = document.getElementById('admin-new-pin');
@@ -3651,17 +3638,26 @@ class FeuerwehrApp {
     this.render();
   }
 
-  // Speichert eine neue Entwickler-PIN (mindestens 4 Zeichen)
-  saveNewDevPin() {
-    const input = document.getElementById('dev-new-pin');
+  // Entwickler: speichert eine neue zentrale PIN ('dev' oder 'admin') über den lokalen Server
+  async saveCentralPin(role) {
+    const input = document.getElementById(`central-pin-${role}`);
     const newPin = input?.value.trim();
     if (!newPin || newPin.length < 4) {
-      alert('Bitte gib eine gültige Entwickler-PIN mit mindestens 4 Zeichen ein.');
+      alert('Bitte gib eine gültige PIN mit mindestens 4 Zeichen ein.');
       return;
     }
-    this.storage.setDevPin(newPin);
-    alert('Entwickler-PIN erfolgreich geändert!');
-    this.render();
+
+    const result = await this.storage.saveCentralPin(role, newPin);
+    if (!result.ok) {
+      alert(result.error);
+      return;
+    }
+    if (input) input.value = '';
+    const label = role === 'dev' ? 'Entwickler-PIN' : 'Admin-PIN';
+    alert(
+      `${label} gespeichert. Sie steht in PRIVAT_ADMIN.md.\n\n` +
+      'Auf allen Geräten gilt sie, sobald die Änderung committet und gemergt ist. Auf diesem Rechner gilt sie nach dem Neuladen.'
+    );
   }
 
   // Entwickler: setzt das Standard-Logo der App

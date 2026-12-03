@@ -10,7 +10,6 @@ const STORAGE_KEYS = {
   PROFILES: 'fw_trainer_profiles_v1',
   ACTIVE_PROFILE: 'fw_trainer_active_profile_v1',
   CUSTOM_CATALOGS: 'fw_trainer_catalogs_v1',
-  DEV_PIN: 'fw_trainer_dev_pin_v1',
   ADMIN_PIN: 'fw_trainer_admin_pin_v1',
   INVITES: 'fw_trainer_invites_v1',
   AUTH_TOKEN: 'fw_trainer_auth_v1',
@@ -33,7 +32,8 @@ const STORAGE_KEYS = {
 // So viele Tage bleibt „🆕 Neu“ nach dem ersten Üben bzw. der ersten Prüfung mit einem neuen Fragebogen stehen
 const NEW_CATALOG_KEEP_DAYS = 3;
 
-// Standard-PINs nur als Salt-Hash, nie im Klartext; eigene PINs ersetzen sie
+// Zentrale Zugangs-PINs nur als Salt-Hash, nie im Klartext. server.js ersetzt die Werte, wenn eine PIN
+// im Entwickler-Bereich (Karte 5) geändert wird; eine lokal geänderte Admin-PIN hat Vorrang.
 const DEFAULT_PIN_HASHES = {
   DEV_SALT: 'la_dev_v1',
   DEV_HASH: '9f5ce726',
@@ -1103,25 +1103,31 @@ class AppStorage {
     return false;
   }
 
-  // Prüft die Entwickler-PIN (eigene PIN, sonst Standard-Hash)
+  // Prüft die Entwickler-PIN gegen den zentralen Hash (gilt auf allen Geräten gleich)
   verifyDevPin(pin) {
     const cleanPin = String(pin || '').trim();
     if (!cleanPin) return false;
-    const customCheck = this.verifyStoredCustomPin(STORAGE_KEYS.DEV_PIN, cleanPin);
-    if (customCheck !== null) return customCheck;
     return this.hashPinWithSalt(cleanPin, DEFAULT_PIN_HASHES.DEV_SALT) === DEFAULT_PIN_HASHES.DEV_HASH;
   }
 
-  // Speichert eine eigene Entwickler-PIN als Hash
-  setDevPin(newPin) {
-    const cleanPin = String(newPin || '').trim();
-    if (!cleanPin) return;
-    localStorage.setItem(STORAGE_KEYS.DEV_PIN, JSON.stringify(this.createHashedPinRecord(cleanPin)));
-  }
-
-  // Entfernt die eigene Entwickler-PIN; danach gilt wieder die Standard-PIN
-  resetDevPin() {
-    localStorage.removeItem(STORAGE_KEYS.DEV_PIN);
+  // Lässt den lokalen Server eine zentrale PIN ('dev' oder 'admin') in js/storage.js und PRIVAT_ADMIN.md schreiben.
+  // Liefert { ok, error }; die PIN steht nur im Request-Body.
+  async saveCentralPin(role, pin) {
+    if (!this.isLocalDevServerHost()) {
+      return { ok: false, error: 'Nur am Entwicklungsrechner über START_APP.bat möglich.' };
+    }
+    try {
+      const response = await fetch('/api/save-pins', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ role, pin })
+      });
+      const result = await response.json().catch(() => ({}));
+      if (response.ok && result.ok) return { ok: true };
+      return { ok: false, error: result.error || 'Die PIN konnte nicht gespeichert werden.' };
+    } catch (_) {
+      return { ok: false, error: 'Der lokale Server ist nicht erreichbar. Bitte START_APP.bat starten.' };
+    }
   }
 
   // Prüft die Admin-PIN (eigene PIN, sonst Standard-Hash)
@@ -1602,7 +1608,7 @@ class AppStorage {
     }
     const requestedMode = brandingMode === 'custom' ? 'custom' : 'standard';
 
-    // 1. Entwickler-Master-PIN
+    // 1. Entwickler-PIN
     if (this.verifyDevPin(cleanPin)) {
       const authData = { role: 'dev', title: 'Entwickler-Vollzugriff', authorizedAt: new Date().toISOString() };
       localStorage.setItem(STORAGE_KEYS.AUTH_TOKEN, JSON.stringify(authData));
