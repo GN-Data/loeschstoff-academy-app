@@ -1371,6 +1371,15 @@ class FeuerwehrApp {
     this.render();
   }
 
+  // Hinweis unter der Erklärung, solange die Erklärungen des Fragebogens nicht fachlich geprüft sind (#114)
+  renderUnverifiedExplanationNote(catalogId) {
+    if (this.storage.getCatalogById(catalogId)?.explanationsUnverified !== true) return '';
+    const reportHint = this.storage.isPrivilegedDevice()
+      ? '<br/>Fehler bitte über ⚠️ Fehler melden mit der Art „Erklärung“ mitteilen.'
+      : '';
+    return `<div class="explanation-unverified">ℹ️ Diese Erklärung wurde automatisch erstellt und ist noch nicht fachlich geprüft.${reportHint}</div>`;
+  }
+
   // ==================== FEHLER IN FRAGEN MELDEN ====================
 
   // Button „⚠️ Fehler melden“ – nur auf Admin-, Partner- und Entwicklergeräten, nie für Teilnehmer
@@ -2746,6 +2755,7 @@ class FeuerwehrApp {
               <div class="explanation-box">
                 <strong>💡 Erklärung / Merksatz:</strong><br/>
                 ${this.escapeHtml(item.explanation)}
+                ${this.renderUnverifiedExplanationNote(s.catalogId)}
               </div>
             ` : ''}
             <div style="margin-top:16px;">

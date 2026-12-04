@@ -11,6 +11,7 @@ window.DEFAULT_CATALOGS = [
     "icon": "🚒",
     "updatedAt": "2026-12-04",
     "requiresUnlock": false,
+    "explanationsUnverified": true,
     "examConfig": {
       "questionCount": 50,
       "passPercentage": 75,

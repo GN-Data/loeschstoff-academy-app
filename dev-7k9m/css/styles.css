@@ -797,6 +797,12 @@ html, body {
   animation: fadeIn 0.22s ease;
 }
 
+.explanation-unverified {
+  margin-top: 8px;
+  font-size: 0.76rem;
+  color: var(--text-muted);
+}
+
 .practice-hint-banner {
   margin-top: 14px;
   padding: 12px 14px;

@@ -1816,6 +1816,7 @@ class AppStorage {
         icon: item.icon || '🚒',
         updatedAt: new Date().toISOString().slice(0, 10),
         requiresUnlock: item.requiresUnlock === false ? false : true,
+        explanationsUnverified: item.explanationsUnverified === true,
         examConfig: {
           questionCount: Number(item.examConfig?.questionCount) || Math.min(50, item.questions.length),
           passPercentage: Number(item.examConfig?.passPercentage) || 75,
