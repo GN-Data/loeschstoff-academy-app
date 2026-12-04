@@ -34,6 +34,8 @@ class FeuerwehrApp {
     this.adminUnlocked = false;
     this.devUnlocked = false;
     this.partnerSession = false; // Admin-Bereich wurde mit der Partner-PIN geöffnet
+    this.reportDraft = null; // Frage im offenen Melde-Fenster
+    this.pendingReportIds = null; // Meldungen im Fenster zum manuellen Kopieren
     this.pendingProfileBackup = null;
     this.installHintAfterBranding = false;
     this.introPage = 0;
@@ -898,7 +900,7 @@ class FeuerwehrApp {
         html: `
           <p><strong>Übung:</strong> Nach jeder Antwort siehst du sofort, ob sie richtig war.</p>
           <p><strong>Prüfungssimulation:</strong> Wie in der echten Prüfung, ohne Hilfe. Die Auswertung kommt erst bei der Abgabe.</p>
-          <p>Mit dem <strong>⭐ Stern</strong> merkst du dir beim Üben wichtige Fragen.</p>
+          <p>Mit dem <strong>⭐ Stern</strong> merkst du dir beim Üben und in der Prüfung wichtige oder geratene Fragen.</p>
         `
       },
       {
@@ -1357,6 +1359,233 @@ class FeuerwehrApp {
   // Setzt eine Frage auf die Merkliste oder nimmt sie herunter
   toggleBookmark(catalogId, questionNumber) {
     this.storage.toggleQuestionBookmark(catalogId, Number(questionNumber));
+    this.render();
+  }
+
+  // ==================== FEHLER IN FRAGEN MELDEN ====================
+
+  // Button „⚠️ Fehler melden“ – nur auf Admin-, Partner- und Entwicklergeräten, nie für Teilnehmer
+  renderReportButton(catalogId, questionNumber) {
+    if (!this.storage.isPrivilegedDevice()) return '';
+    const reported = Boolean(this.storage.getQuestionReportFor(catalogId, questionNumber));
+    return `
+      <button type="button" class="bookmark-btn report-btn ${reported ? 'active' : ''}"
+              data-cat-id="${this.escapeHtml(catalogId)}"
+              onclick="app.openQuestionReportModal(this.dataset.catId, ${Number(questionNumber)})"
+              title="${reported ? 'Gespeicherte Meldung bearbeiten' : 'Fehler in dieser Frage melden'}">
+        ${reported ? '⚠️ Gemeldet' : '⚠️ Fehler melden'}
+      </button>
+    `;
+  }
+
+  // Öffnet das Melde-Fenster; eine vorhandene Meldung zur Frage wird zum Bearbeiten geladen.
+  // Fragebogen und Nummer werden hier festgehalten, damit das Speichern auch nach Ablauf der Prüfungszeit klappt.
+  openQuestionReportModal(catalogId, questionNumber) {
+    const modalRoot = document.getElementById('modal-root');
+    if (!modalRoot) return;
+    const existing = this.storage.getQuestionReportFor(catalogId, questionNumber);
+    const catalog = this.storage.getCatalogById(catalogId);
+    const question = catalog?.questions?.find(q => Number(q.number) === Number(questionNumber));
+
+    this.reportDraft = {
+      catalogId,
+      questionNumber: Number(questionNumber),
+      catalogTitle: existing?.catalogTitle || catalog?.title || catalogId,
+      questionText: question?.question || ''
+    };
+    const excerpt = existing?.questionExcerpt || this.reportDraft.questionText;
+    const category = existing?.category || 'question';
+    const timerRunning = this.session && this.session.mode === 'exam' && !this.session.finished && this.session.timeLimitSeconds > 0;
+
+    modalRoot.innerHTML = `
+      <div class="modal-backdrop" onclick="if(event.target===this) app.closeModal()">
+        <div class="modal-box" style="max-width:460px;">
+          <h3 style="margin:0 0 6px 0;">${existing ? '⚠️ Meldung bearbeiten' : '⚠️ Fehler melden'}</h3>
+          <p style="margin:0 0 4px 0; font-size:0.86rem; font-weight:700;">
+            ${this.escapeHtml(this.reportDraft.catalogTitle)} · Frage Nr. ${this.reportDraft.questionNumber}
+          </p>
+          ${excerpt ? `<p class="report-excerpt">„${this.escapeHtml(excerpt)}“</p>` : ''}
+          ${timerRunning ? `<p style="margin:0 0 10px 0; font-size:0.8rem; color:var(--text-muted);">⏱ Die Prüfungszeit läuft weiter.</p>` : ''}
+          <form onsubmit="event.preventDefault(); app.submitQuestionReport();">
+            <div class="input-group" style="margin-bottom:12px;">
+              <label for="report-category">Art des Fehlers</label>
+              <select id="report-category" class="form-select">
+                ${Object.entries(QUESTION_REPORT_CATEGORIES).map(([key, label]) => `
+                  <option value="${key}" ${key === category ? 'selected' : ''}>${label}</option>
+                `).join('')}
+              </select>
+            </div>
+            <div class="input-group" style="margin-bottom:12px;">
+              <label for="report-description">Was ist falsch?</label>
+              <textarea id="report-description" class="form-textarea" rows="4" maxlength="${QUESTION_REPORT_MAX_LENGTH}"
+                        placeholder="z. B. Tippfehler in Antwort B">${this.escapeHtml(existing?.description || '')}</textarea>
+            </div>
+            <p id="report-error" role="alert" style="display:none; margin:0 0 12px 0; font-size:0.86rem; font-weight:600; color:var(--danger-label);"></p>
+            <div style="display:flex; gap:10px;">
+              <button type="button" class="btn btn-outline" style="flex:1" onclick="app.closeModal()">Abbrechen</button>
+              <button type="submit" class="btn btn-primary" style="flex:2">Speichern</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    `;
+    setTimeout(() => document.getElementById('report-description')?.focus(), 0);
+  }
+
+  // Speichert die Meldung aus dem Melde-Fenster (ohne Beschreibung nur Hinweis)
+  submitQuestionReport() {
+    const draft = this.reportDraft;
+    const descriptionInput = document.getElementById('report-description');
+    const categoryInput = document.getElementById('report-category');
+    if (!draft || !descriptionInput || !categoryInput) return;
+
+    const result = this.storage.saveQuestionReport({
+      ...draft,
+      category: categoryInput.value,
+      description: descriptionInput.value
+    });
+    if (!result.success) {
+      const errorEl = document.getElementById('report-error');
+      if (errorEl) {
+        errorEl.textContent = result.error;
+        errorEl.style.display = 'block';
+      }
+      descriptionInput.focus();
+      return;
+    }
+    this.reportDraft = null;
+    this.closeModal();
+    this.render();
+  }
+
+  // Löscht eine Meldung nach Rückfrage (Admin-Reiter)
+  confirmDeleteQuestionReport(reportId) {
+    const report = this.storage.getQuestionReports().find(r => r.id === reportId);
+    if (!report) return;
+    if (!confirm(`Meldung zu „${report.catalogTitle}“, Frage ${report.questionNumber} wirklich löschen?`)) return;
+    this.storage.deleteQuestionReport(reportId);
+    this.render();
+  }
+
+  // Abschnitt „⚠️ Gemeldete Fehler“ im Admin-Reiter
+  renderQuestionReportsCard() {
+    const reports = this.storage.getQuestionReports();
+    const unsentCount = reports.filter(r => !r.sentAt).length;
+
+    return `
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h3 class="card-title">⚠️ Gemeldete Fehler</h3>
+            <p class="card-subtitle">
+              Fehler in Fragen, die auf diesem Gerät beim Üben, in der Prüfung oder in der Auswertung gemeldet wurden. Sende sie als Text an den Entwickler.
+            </p>
+          </div>
+        </div>
+
+        ${reports.length === 0 ? `
+          <div style="padding:16px; background:var(--bg-subtle); border-radius:var(--radius-md); border:1px dashed var(--input-border); font-size:0.86rem; color:var(--text-muted);">
+            Noch keine Fehler gemeldet.
+          </div>
+        ` : `
+          <div style="display:flex; flex-direction:column; gap:10px; margin-bottom:14px;">
+            ${reports.map(r => `
+              <div class="report-item">
+                <div style="display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap; align-items:center;">
+                  <strong style="font-size:0.88rem;">${this.escapeHtml(r.catalogTitle)} · Frage ${Number(r.questionNumber)}</strong>
+                  <span class="badge ${r.sentAt ? 'badge-green' : 'badge-slate'}">
+                    ${r.sentAt ? `gesendet am ${this.escapeHtml(this.formatDate(r.sentAt))}` : 'noch nicht gesendet'}
+                  </span>
+                </div>
+                <div style="font-size:0.8rem; color:var(--text-muted); margin:4px 0;">
+                  Art: ${this.escapeHtml(QUESTION_REPORT_CATEGORIES[r.category] || QUESTION_REPORT_CATEGORIES.other)}
+                </div>
+                <div style="font-size:0.88rem; white-space:pre-wrap; overflow-wrap:anywhere;">${this.escapeHtml(r.description)}</div>
+                <div style="display:flex; gap:8px; margin-top:8px;">
+                  <button class="btn btn-outline btn-sm" data-cat-id="${this.escapeHtml(r.catalogId)}"
+                          onclick="app.openQuestionReportModal(this.dataset.catId, ${Number(r.questionNumber)})">Bearbeiten</button>
+                  <button class="btn btn-outline btn-sm" data-report-id="${this.escapeHtml(r.id)}"
+                          onclick="app.confirmDeleteQuestionReport(this.dataset.reportId)">Löschen</button>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button class="btn btn-navy btn-sm" onclick="app.sendQuestionReports(true)" ${unsentCount === 0 ? 'disabled' : ''}>
+              📤 Neue Meldungen senden${unsentCount > 0 ? ` (${unsentCount})` : ''}
+            </button>
+            <button class="btn btn-outline btn-sm" onclick="app.sendQuestionReports(false)">
+              Alle erneut senden
+            </button>
+          </div>
+        `}
+      </div>
+    `;
+  }
+
+  // Sendet Meldungen als Text: Teilen-Menü, sonst Zwischenablage, sonst Fenster zum Kopieren
+  async sendQuestionReports(onlyNew) {
+    const reports = this.storage.getQuestionReports().filter(r => !onlyNew || !r.sentAt);
+    if (reports.length === 0) return;
+    const ids = reports.map(r => r.id);
+    const text = this.storage.buildQuestionReportMessage(reports);
+
+    // Teilen-Menü (Handy); ein Abbruch zeigt nichts und markiert nichts als gesendet
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: 'LÖSCHSTOFF ACADEMY – Fehlermeldungen', text });
+        this.storage.markQuestionReportsSent(ids);
+        this.render();
+        return;
+      } catch (err) {
+        if (err && err.name === 'AbortError') return;
+      }
+    }
+
+    // Zwischenablage
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      try {
+        await navigator.clipboard.writeText(text);
+        this.storage.markQuestionReportsSent(ids);
+        this.render();
+        this.showProfileBackupMessage('📋 Text kopiert', 'Text kopiert – jetzt in WhatsApp oder E-Mail einfügen.');
+        return;
+      } catch (_) {}
+    }
+
+    // Weder Teilen noch Zwischenablage (z. B. file:///): Text zum Markieren anzeigen
+    this.showQuestionReportTextModal(text, ids);
+  }
+
+  // Fenster mit dem Nachrichtentext zum manuellen Kopieren; als gesendet gilt er erst nach Bestätigung
+  showQuestionReportTextModal(text, ids) {
+    const modalRoot = document.getElementById('modal-root');
+    if (!modalRoot) return;
+    this.pendingReportIds = ids;
+    modalRoot.innerHTML = `
+      <div class="modal-backdrop" onclick="if(event.target===this) app.closeModal()">
+        <div class="modal-box" style="max-width:480px;">
+          <h3 style="margin:0 0 6px 0;">📤 Meldungen senden</h3>
+          <p style="margin:0 0 10px 0; font-size:0.86rem; color:var(--text-muted);">
+            Markiere den Text, kopiere ihn und füge ihn in WhatsApp oder eine E-Mail ein.
+          </p>
+          <textarea class="form-textarea" rows="10" readonly onfocus="this.select()">${this.escapeHtml(text)}</textarea>
+          <div style="display:flex; gap:10px; margin-top:12px;">
+            <button class="btn btn-outline" style="flex:1" onclick="app.closeModal()">Schließen</button>
+            <button class="btn btn-primary" style="flex:2" onclick="app.confirmQuestionReportsSent()">Als gesendet markieren</button>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  // Markiert die im Kopier-Fenster gezeigten Meldungen als gesendet
+  confirmQuestionReportsSent() {
+    if (Array.isArray(this.pendingReportIds)) {
+      this.storage.markQuestionReportsSent(this.pendingReportIds);
+    }
+    this.pendingReportIds = null;
+    this.closeModal();
     this.render();
   }
 
@@ -2433,7 +2662,8 @@ class FeuerwehrApp {
             <span class="badge badge-slate">
               ${totalCorrectAnswers > 1 ? `Multiple-Choice (${totalCorrectAnswers} richtige Antworten)` : '1 richtige Antwort'}
             </span>
-            ${isPractice ? this.renderBookmarkButton(s.catalogId, item.questionNumber) : ''}
+            ${this.renderBookmarkButton(s.catalogId, item.questionNumber)}
+            ${this.renderReportButton(s.catalogId, item.questionNumber)}
           </span>
         </div>
 
@@ -2632,6 +2862,7 @@ class FeuerwehrApp {
                   ${item.isCorrect ? '✓ Richtig beantwortet' : '✗ Falsch / Mit Fehler'}
                 </span>
                 ${evalCatalog ? this.renderBookmarkButton(res.catalogId, item.questionNumber) : ''}
+                ${evalCatalog ? this.renderReportButton(res.catalogId, item.questionNumber) : ''}
               </span>
             </div>
             <div style="font-weight:700; font-size:0.96rem; margin-bottom:10px;">
@@ -3023,7 +3254,10 @@ class FeuerwehrApp {
         `}
       </div>
 
-      <!-- 3. EIGENE PIN ÄNDERN (Admin- bzw. Partner-PIN je nach Sitzung) -->
+      <!-- 3. GEMELDETE FEHLER IN FRAGEN -->
+      ${this.renderQuestionReportsCard()}
+
+      <!-- 4. EIGENE PIN ÄNDERN (Admin- bzw. Partner-PIN je nach Sitzung) -->
       <div class="card">
         <div class="card-header">
           <div>

@@ -956,6 +956,33 @@ html, body {
   color: #FCD34D;
 }
 
+/* Fehler melden (Admin-, Partner- & Entwicklergeräte) */
+.report-btn.active {
+  border-color: var(--fw-red);
+  background: #FEE2E2;
+  color: #991B1B;
+}
+
+[data-theme="dark"] .report-btn.active {
+  border-color: #F87171;
+  background: rgba(248, 113, 113, 0.18);
+  color: #FCA5A5;
+}
+
+.report-excerpt {
+  margin: 0 0 10px 0;
+  font-size: 0.82rem;
+  font-style: italic;
+  color: var(--text-muted);
+}
+
+.report-item {
+  padding: 12px;
+  border: 1.5px solid var(--border-color);
+  border-radius: var(--radius-md);
+  background: var(--bg-subtle);
+}
+
 .targeted-list-options {
   display: grid;
   gap: 8px;

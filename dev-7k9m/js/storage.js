@@ -27,8 +27,23 @@ const STORAGE_KEYS = {
   INSTALL_HINT_SEEN: 'fw_trainer_install_hint_seen_v1',
   INTRO_SEEN: 'fw_trainer_intro_seen_v1',
   PRIVILEGED_DEVICE: 'fw_trainer_privileged_device_v1',
-  NEW_CATALOGS: 'fw_trainer_new_catalogs_v1'
+  NEW_CATALOGS: 'fw_trainer_new_catalogs_v1',
+  QUESTION_REPORTS: 'fw_trainer_question_reports_v1'
 };
+
+// Arten einer Fehlermeldung zu einer Frage (Schlüssel → Anzeigetext)
+const QUESTION_REPORT_CATEGORIES = {
+  question: 'Fragetext',
+  correct: 'Richtige Antwort falsch',
+  answer: 'Antworttext',
+  explanation: 'Erklärung',
+  image: 'Bild',
+  other: 'Sonstiges'
+};
+
+// Länge des gespeicherten Fragetext-Ausschnitts und Höchstlänge der Beschreibung einer Fehlermeldung
+const QUESTION_REPORT_EXCERPT_LENGTH = 80;
+const QUESTION_REPORT_MAX_LENGTH = 1000;
 
 // So viele Tage bleibt „🆕 Neu“ nach dem ersten Üben bzw. der ersten Prüfung mit einem neuen Fragebogen stehen
 const NEW_CATALOG_KEEP_DAYS = 3;
@@ -1084,6 +1099,119 @@ class AppStorage {
       practicedOnceQuestionNumbers,
       bookmarkedQuestionNumbers
     };
+  }
+
+  // ==================== FEHLER IN FRAGEN MELDEN (ADMIN-, PARTNER- & ENTWICKLERGERÄTE) ====================
+
+  // Liefert alle Meldungen dieses Geräts (älteste zuerst)
+  getQuestionReports() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEYS.QUESTION_REPORTS);
+      const list = raw ? JSON.parse(raw) : [];
+      return Array.isArray(list) ? list.filter(r => r && r.id) : [];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  // Speichert alle Meldungen; false, wenn der Speicher voll ist
+  saveQuestionReports(reports) {
+    try {
+      localStorage.setItem(STORAGE_KEYS.QUESTION_REPORTS, JSON.stringify(reports));
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  // Liefert die Meldung zu einer Frage (eine pro Frage und Gerät) oder null
+  getQuestionReportFor(catalogId, questionNumber) {
+    return this.getQuestionReports().find(r =>
+      r.catalogId === catalogId && Number(r.questionNumber) === Number(questionNumber)) || null;
+  }
+
+  // Legt eine Meldung an oder ändert die vorhandene zur selben Frage.
+  // Titel und Ausschnitt werden nur beim Anlegen übernommen, damit sie nach Änderungen am Bogen erhalten bleiben.
+  saveQuestionReport({ catalogId, catalogTitle = '', questionNumber, questionText = '', category, description }) {
+    const cleanDescription = String(description || '').trim().slice(0, QUESTION_REPORT_MAX_LENGTH);
+    if (!cleanDescription) return { success: false, error: 'Bitte beschreibe kurz, was falsch ist.' };
+    if (!catalogId || !Number.isFinite(Number(questionNumber))) return { success: false, error: 'Die Frage wurde nicht gefunden.' };
+
+    const cleanCategory = QUESTION_REPORT_CATEGORIES[category] ? category : 'other';
+    const profile = this.getActiveProfile();
+    const now = new Date().toISOString();
+    const reports = this.getQuestionReports();
+    let report = reports.find(r => r.catalogId === catalogId && Number(r.questionNumber) === Number(questionNumber));
+
+    if (report) {
+      // Geänderte Meldung gilt wieder als ungesendet, damit sie bei „Neue Meldungen senden“ mitgeht
+      Object.assign(report, { category: cleanCategory, description: cleanDescription, updatedAt: now, sentAt: null });
+      if (profile) report.profileName = profile.name;
+    } else {
+      const text = String(questionText || '').replace(/\s+/g, ' ').trim();
+      report = {
+        id: 'rep_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
+        catalogId,
+        catalogTitle: String(catalogTitle || ''),
+        questionNumber: Number(questionNumber),
+        questionExcerpt: text.length > QUESTION_REPORT_EXCERPT_LENGTH
+          ? text.slice(0, QUESTION_REPORT_EXCERPT_LENGTH).trim() + ' …'
+          : text,
+        category: cleanCategory,
+        description: cleanDescription,
+        profileName: profile ? profile.name : '',
+        createdAt: now,
+        updatedAt: now,
+        sentAt: null
+      };
+      reports.push(report);
+    }
+
+    if (!this.saveQuestionReports(reports)) {
+      return { success: false, error: 'Der Speicher des Geräts ist voll. Die Meldung konnte nicht gespeichert werden.' };
+    }
+    return { success: true, report };
+  }
+
+  // Löscht eine Meldung
+  deleteQuestionReport(reportId) {
+    const reports = this.getQuestionReports();
+    const next = reports.filter(r => r.id !== reportId);
+    if (next.length === reports.length) return false;
+    return this.saveQuestionReports(next);
+  }
+
+  // Markiert die übergebenen Meldungen als gesendet
+  markQuestionReportsSent(reportIds, now = new Date()) {
+    const ids = new Set(reportIds);
+    const sentAt = now.toISOString();
+    const reports = this.getQuestionReports();
+    reports.forEach(r => { if (ids.has(r.id)) r.sentAt = sentAt; });
+    return this.saveQuestionReports(reports);
+  }
+
+  // Baut den Nachrichtentext (reiner Text für WhatsApp oder E-Mail); enthält nie PINs oder Tokens
+  buildQuestionReportMessage(reports, now = new Date()) {
+    const pad = n => String(n).padStart(2, '0');
+    const date = `${pad(now.getDate())}.${pad(now.getMonth() + 1)}.${now.getFullYear()}`;
+    const names = [...new Set(reports.map(r => r.profileName).filter(Boolean))];
+    const lines = [
+      'LÖSCHSTOFF ACADEMY – Fehlermeldungen',
+      `Von: ${names.length > 0 ? names.join(', ') : 'unbekannt'} · ${date}`
+    ];
+
+    reports.forEach((r, idx) => {
+      // Folgezeilen einrücken, damit jede Meldung als Block lesbar bleibt
+      const description = String(r.description || '').split('\n').map(line => '   ' + line.trim()).join('\n');
+      lines.push(
+        '',
+        `${idx + 1}) ${r.catalogTitle || r.catalogId} – Frage ${r.questionNumber}`,
+        ...(r.questionExcerpt ? [`   „${r.questionExcerpt}“`] : []),
+        `   Art: ${QUESTION_REPORT_CATEGORIES[r.category] || QUESTION_REPORT_CATEGORIES.other}`,
+        description
+      );
+    });
+    return lines.join('\n');
   }
 
   // ==================== ROLLEN & PINS (ENTWICKLER, ADMIN & PARTNER) ====================
