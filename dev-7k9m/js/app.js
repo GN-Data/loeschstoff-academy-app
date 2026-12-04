@@ -836,6 +836,11 @@ class FeuerwehrApp {
     return '⚠️ Auf dem iPhone werden dein Profil und dein Lernstand automatisch gelöscht, wenn du die App 7 Tage nicht nutzt, solange sie nicht installiert ist.';
   }
 
+  // Hinweis für iPhone: Die installierte App sieht das Safari-Profil nicht, deshalb dort neu einrichten und Safari schließen
+  renderIosInstallNote() {
+    return '🍎 Nach dem Installieren: Starte die App über das Symbol auf dem Home-Bildschirm und richte dich dort noch einmal ein (PIN eingeben, Profil anlegen oder Sicherungsdatei importieren). Dein bisheriges Profil aus Safari ist dort nicht zu sehen. Schließe danach den Safari-Tab und nutze nur noch die App.';
+  }
+
   // Ersteinrichtung abgeschlossen: erst der Installationshinweis (nur wenn nicht installiert), danach einmalig die Einführung
   startFirstRunGuide() {
     if (!this.isRunningAsInstalledApp() && !this.storage.isInstallHintSeen()) {
@@ -861,6 +866,9 @@ class FeuerwehrApp {
           ${this.isIosDevice() ? `
             <p style="margin:0 0 10px 0; font-size:0.86rem; font-weight:700; color:var(--text-main); line-height:1.45;">
               ${this.renderIosStorageWarning()}
+            </p>
+            <p style="margin:0 0 10px 0; font-size:0.86rem; color:var(--text-main); line-height:1.45;">
+              ${this.renderIosInstallNote()}
             </p>
           ` : ''}
           <p style="margin:0 0 16px 0; font-size:0.86rem; color:var(--text-muted); line-height:1.45;">
@@ -935,7 +943,7 @@ class FeuerwehrApp {
           ? '<p><strong>✅ Die App ist bereits installiert.</strong></p><p>Du kannst sofort loslegen.</p>'
           : `
             <p>Installiere die App auf deinem Startbildschirm, damit dein Profil und dein Lernstand sicher auf diesem Gerät bleiben. Sie startet dann wie eine normale App.</p>
-            ${this.isIosDevice() ? `<p><strong>${this.renderIosStorageWarning()}</strong></p>` : ''}
+            ${this.isIosDevice() ? `<p><strong>${this.renderIosStorageWarning()}</strong></p><p>${this.renderIosInstallNote()}</p>` : ''}
             <p>${this.renderPrivateModeWarning()}</p>
           `
       }
@@ -5089,6 +5097,9 @@ class FeuerwehrApp {
               </p>
               <p style="margin:8px 0 0 0; font-size:0.8rem; font-weight:700; color:var(--text-main);">
                 ${this.renderIosStorageWarning()}
+              </p>
+              <p style="margin:8px 0 0 0; font-size:0.8rem; color:var(--text-main);">
+                ${this.renderIosInstallNote()}
               </p>
             </div>
           </div>
