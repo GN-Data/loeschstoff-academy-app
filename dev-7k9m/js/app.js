@@ -3583,17 +3583,36 @@ class FeuerwehrApp {
     return this.partnerSession ? ['custom'] : ['standard'];
   }
 
+  // Liefert Beschriftung und Beschreibung einer Link-Zeile: Nur der Entwickler sieht beide Arten und
+  // damit die Begriffe „neutral“ und „andere Feuerwehr“; Admin und Partner-Admin sehen denselben Text
+  getInviteTexts(mode) {
+    if (this.devUnlocked) {
+      return mode === 'custom'
+        ? {
+            label: '🌐 Neutraler Link (andere Feuerwehr)',
+            description: 'Startet neutral: Der Empfänger legt eigenen Feuerwehrnamen (Pflicht) und optionales Wappen selbst fest.'
+          }
+        : {
+            label: '🚒 Standard-Link (eigene Feuerwehr)',
+            description: 'Startet mit dem Standard-Branding inkl. automatischer Updates.'
+          };
+    }
+    return {
+      label: '🔗 App-Einladungslink',
+      description: 'Einladungslink für deine Feuerwehr.'
+    };
+  }
+
   // Zeile für einen Einladungslink (Standard oder neutral) mit Kopieren, Erstellen und Entfernen
   renderInviteRow(brandingMode) {
     const mode = brandingMode === 'custom' ? 'custom' : 'standard';
     const inv = this.storage.getInviteByMode(mode);
-    const label = mode === 'custom' ? '🌐 Neutraler Link (andere Feuerwehr)' : '🚒 Standard-Link (eigene Feuerwehr)';
-    const description = mode === 'custom'
-      ? 'Startet neutral: Der Empfänger legt eigenen Feuerwehrnamen (Pflicht) und optionales Wappen selbst fest.'
-      : 'Startet mit dem Standard-Branding inkl. automatischer Updates.';
+    const { label, description } = this.getInviteTexts(mode);
+    // Beim Entwickler trennt ein farbiger Rand die beiden Link-Arten optisch
+    const accent = this.devUnlocked ? `border-left:6px solid ${mode === 'custom' ? '#0284C7' : '#DC2626'};` : '';
 
     return `
-      <div style="display:flex; align-items:center; justify-content:space-between; gap:14px; padding:14px 16px; border-radius:var(--radius-md); border:1.5px solid var(--border-color); background:var(--bg-subtle); flex-wrap:wrap;">
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:14px; padding:14px 16px; border-radius:var(--radius-md); border:1.5px solid var(--border-color); ${accent} background:var(--bg-subtle); flex-wrap:wrap;">
         <div style="flex:1; min-width:200px;">
           <div style="font-weight:800; font-size:0.92rem; margin-bottom:2px;">${label}</div>
           <div style="font-size:0.78rem; color:var(--text-muted); margin-bottom:6px;">${description}</div>
