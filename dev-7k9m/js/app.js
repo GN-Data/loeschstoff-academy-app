@@ -3201,7 +3201,7 @@ class FeuerwehrApp {
             </div>
           </div>
 
-          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:12px; margin-bottom:14px;">
+          <div style="display:grid; gap:12px; margin-bottom:14px;">
             <div class="input-group">
               <label>Titel des Fragebogens</label>
               <input type="text" id="dev-cat-title" class="form-input" value="${this.escapeHtml(editCat.title)}" />
