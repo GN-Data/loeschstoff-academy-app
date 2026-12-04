@@ -2729,7 +2729,7 @@ class FeuerwehrApp {
 
             if (isPractice) {
               let stateClass = '';
-              let statusHtml = '<span style="color:#94A3B8; font-size:0.8rem;">Antippen</span>';
+              let statusHtml = '';
 
               if (ans.clicked) {
                 if (ans.isCorrect) {
