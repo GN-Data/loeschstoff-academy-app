@@ -71,6 +71,7 @@ if (typeof FeuerwehrApp !== 'undefined') {
             <li>Tippe auf ${helpBtn('🔓 Fragebogen freischalten', 'primary')}. ${helpBtn('Abbrechen')} schließt die Eingabe ohne Freischaltung.</li>
           </ol>
           <p>Der Fragebogen bleibt danach auf diesem Gerät freigeschaltet, auch ohne Internet.</p>
+          <p>Der Code gilt nur 4 Stunden. Ist er abgelaufen, bitte deinen Admin um einen neuen Code. Der Link bleibt gleich.</p>
         `
       },
       {
@@ -229,12 +230,13 @@ if (typeof FeuerwehrApp !== 'undefined') {
           ${helpImg('admin-einladungslink.jpg', 'Zeile App-Einladungslink vor dem Erstellen')}
           <p>Mit dem Einladungslink und einer PIN schalten neue Teilnehmer die App auf ihrem Gerät frei.</p>
           <ul>
-            <li>${helpBtn('Link erstellen', 'primary')} erzeugt den Link mit einer zufälligen 4-stelligen PIN und kopiert beides.</li>
+            <li>${helpBtn('Link erstellen', 'primary')} erzeugt den Link mit einer 6-stelligen PIN und kopiert beides.</li>
             <li>${helpBtn('📋 Link + PIN kopieren', 'primary')} kopiert Link und PIN mit einem kurzen Text. Den fügst du z. B. in WhatsApp oder eine E-Mail ein.</li>
             <li>${helpBtn('🔗 Nur Link kopieren')} kopiert nur den Link. Die PIN gibst du dann getrennt weiter.</li>
-            <li>Das Papierkorb-Symbol entfernt den Link aus der Liste.</li>
+            <li>Das Papierkorb-Symbol löscht den Link.</li>
           </ul>
-          <p>Ein verschickter Link bleibt dauerhaft gültig, auch wenn du ihn hier löschst. Nach dem Löschen kannst du einen neuen Link mit neuer PIN erstellen, der alte funktioniert weiter.</p>
+          <p>Die PIN gilt 4 Stunden. Die Zeile zeigt, bis wann. Danach verschwindet die PIN, und es erscheint ${helpBtn('Neue PIN erstellen', 'primary')}. Der Link bleibt gleich, du schickst nur die neue PIN. Das gilt auch, wenn ein Teilnehmer später ein neues Gerät einrichtet.</p>
+          <p>Nach dem Löschen lassen sich für den alten Link keine neuen PINs mehr erstellen. ${helpBtn('Link erstellen', 'primary')} erzeugt dann einen neuen Link. Bereits freigeschaltete Geräte bleiben freigeschaltet.</p>
         `
       },
       {
@@ -243,9 +245,10 @@ if (typeof FeuerwehrApp !== 'undefined') {
           ${helpImg('admin-freischaltlinks.jpg', 'Zeile eines Freischaltlinks vor dem Erstellen')}
           <p>Gesperrte Fragebögen sehen Teilnehmer erst, wenn sie sie mit einem Freischaltlink freischalten. Für jeden gesperrten Fragebogen gibt es eine eigene Zeile.</p>
           <ul>
-            <li>${helpBtn('Link erstellen', 'primary')} erzeugt den Link mit einem zufälligen 6-stelligen Freischaltcode und kopiert beides.</li>
+            <li>${helpBtn('Link erstellen', 'primary')} erzeugt den Link mit einem 6-stelligen Freischaltcode und kopiert beides.</li>
             <li>${helpBtn('📋 Link + Code kopieren', 'primary')} und ${helpBtn('🔗 Nur Link kopieren')} funktionieren wie beim Einladungslink.</li>
-            <li>Das Papierkorb-Symbol entfernt den Link aus der Liste. Ein verschickter Link bleibt gültig, und bereits freigeschaltete Geräte behalten den Fragebogen.</li>
+            <li>Der Code gilt 4 Stunden. Danach erscheint ${helpBtn('Neuen Code erstellen', 'primary')}, der Link bleibt gleich.</li>
+            <li>Das Papierkorb-Symbol löscht den Link. Bereits freigeschaltete Geräte behalten den Fragebogen.</li>
           </ul>
           <p>Einladungslink und Freischaltlinks sind getrennt. Neue Teilnehmer bekommen zuerst den Einladungslink mit PIN und danach die Freischaltlinks ihrer Lehrgänge.</p>
           <p>Welche Fragebögen gesperrt sind, legt der Entwickler fest. Auf deinem Gerät sind immer alle Fragebögen sichtbar.</p>

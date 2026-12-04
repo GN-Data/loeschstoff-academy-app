@@ -490,8 +490,8 @@ class FeuerwehrApp {
           <div style="background:var(--bg-subtle); border-radius:12px; padding:14px; text-align:left; font-size:0.86rem; line-height:1.45; color:var(--text-main); margin-bottom:20px; border:1px solid var(--border-color);">
             ${hasToken
               ? (isNeutralLock
-                  ? `🔒 <strong>Neutraler Einladungslink erkannt:</strong><br/>Bitte gib die 4-stellige Zugangs-PIN ein. Direkt danach richtest du deine eigene Feuerwehr und dein Benutzerprofil ein (funktioniert danach auch komplett offline).`
-                  : `🔒 <strong>Einladungslink erkannt:</strong><br/>Bitte gib die 4-stellige Zugangs-PIN ein, um die App auf diesem Gerät dauerhaft freizuschalten (funktioniert danach auch komplett offline).`)
+                  ? `🔒 <strong>Neutraler Einladungslink erkannt:</strong><br/>Bitte gib die 6-stellige Zugangs-PIN ein. Direkt danach richtest du deine eigene Feuerwehr und dein Benutzerprofil ein (funktioniert danach auch komplett offline).`
+                  : `🔒 <strong>Einladungslink erkannt:</strong><br/>Bitte gib die 6-stellige Zugangs-PIN ein, um die App auf diesem Gerät dauerhaft freizuschalten (funktioniert danach auch komplett offline).`)
               : `🔒 <strong>Geschützter App-Zugang:</strong><br/>Bitte gib deine Zugangs-PIN ein:`}
           </div>
 
@@ -816,7 +816,7 @@ class FeuerwehrApp {
   renderInstallHintText() {
     return `
       <p style="margin:0 0 8px 0;">
-        Damit dein Profil und dein Lernstand sicher auf diesem Gerät bleiben, installiere die App am besten jetzt auf deinem Startbildschirm. Bewahre außerdem deinen Einladungslink und deine PIN gut auf.
+        Damit dein Profil und dein Lernstand sicher auf diesem Gerät bleiben, installiere die App am besten jetzt auf deinem Startbildschirm. Bewahre außerdem deinen Einladungslink gut auf. Die PIN gilt nur 4 Stunden. Brauchst du später eine neue, z. B. für ein neues Gerät, bekommst du sie von deinem Admin.
       </p>
       <p style="margin:0;">
         Über „Profile“ → „💾 Profil sichern“ kannst du deinen Stand zusätzlich als Datei aufbewahren und auf einem neuen Gerät wiederherstellen.
@@ -839,7 +839,7 @@ class FeuerwehrApp {
 
   // Hinweis für iPhone: Die installierte App sieht das Safari-Profil nicht, deshalb dort neu einrichten und Safari schließen
   renderIosInstallNote() {
-    return '🍎 Nach dem Installieren: Starte die App über das Symbol auf dem Home-Bildschirm und richte dich dort noch einmal ein (PIN eingeben, Profil anlegen oder Sicherungsdatei importieren). Dein bisheriges Profil aus Safari ist dort nicht zu sehen. Schließe danach den Safari-Tab und nutze nur noch die App.';
+    return '🍎 Nach dem Installieren: Starte die App über das Symbol auf dem Home-Bildschirm und richte dich dort noch einmal ein (PIN eingeben, Profil anlegen oder Sicherungsdatei importieren). Ist die PIN inzwischen abgelaufen, bitte deinen Admin um eine neue. Dein bisheriges Profil aus Safari ist dort nicht zu sehen. Schließe danach den Safari-Tab und nutze nur noch die App.';
   }
 
   // Ersteinrichtung abgeschlossen: erst der Installationshinweis (nur wenn nicht installiert), danach einmalig die Einführung
@@ -934,7 +934,7 @@ class FeuerwehrApp {
         html: `
           <p>Dein Profil und dein Lernstand liegen nur auf diesem Gerät.</p>
           <p>Über „Profile“ → „💾 Profil sichern“ bewahrst du deinen Stand als Datei auf. Auf einem neuen Gerät stellst du ihn nach Einladungslink und PIN über „Sicherungsdatei importieren“ wieder her.</p>
-          <p>Bewahre deinen Einladungslink und deine PIN gut auf.</p>
+          <p>Bewahre deinen Einladungslink gut auf. Die PIN gilt nur 4 Stunden. Eine neue PIN bekommst du von deinem Admin.</p>
         `
       },
       {
@@ -2198,6 +2198,7 @@ class FeuerwehrApp {
       </div>
     `;
     this.showCatalogUpdatePopupIfNeeded();
+    this.scheduleInviteExpiryRefresh();
   }
 
   // Navigation unten; Admin und Entwickler nur, wenn freigeschaltet
@@ -3248,7 +3249,7 @@ class FeuerwehrApp {
           <div>
             <h3 class="card-title">🎟 Einladungslinks für App-Zugang</h3>
             <p class="card-subtitle">
-              ${inviteIntro} Kopiere den Link zusammen mit der PIN und sende ihn weiter. Beim ersten Öffnen tippt der Nutzer die PIN ein und hat vollen Zugriff auf die gesamte App (auch 100 % offline). Ein verschickter Link bleibt dauerhaft gültig, auch wenn du ihn hier löschst.
+              ${inviteIntro} Kopiere den Link zusammen mit der PIN und sende ihn weiter. Beim ersten Öffnen tippt der Nutzer die PIN ein und hat vollen Zugriff auf die gesamte App (auch 100 % offline). Der Link bleibt fest. Die PIN gilt 4 Stunden, danach erstellst du hier eine neue. Löschen macht den Link unbrauchbar.
             </p>
           </div>
         </div>
@@ -3264,7 +3265,7 @@ class FeuerwehrApp {
           <div>
             <h3 class="card-title">🎓 Lehrgangs-Freischaltlinks (einzelne Fragebögen)</h3>
             <p class="card-subtitle">
-              Für jeden gesperrten Fragebogen gibt es einen Freischaltlink mit Zufallscode. Der Code gilt zusammen mit dem Link direkt für diesen Lehrgang (100 % offline). Ein verschickter Link bleibt dauerhaft gültig, auch wenn du ihn hier löschst.
+              Für jeden gesperrten Fragebogen gibt es einen Freischaltlink mit Code. Der Code gilt zusammen mit dem Link direkt für diesen Lehrgang (100 % offline). Der Link bleibt fest. Der Code gilt 4 Stunden, danach erstellst du hier einen neuen. Löschen macht den Link unbrauchbar.
             </p>
           </div>
         </div>
@@ -3648,28 +3649,76 @@ class FeuerwehrApp {
     };
   }
 
-  // Zeile für einen Einladungslink (Standard oder neutral) mit Kopieren, Erstellen und Entfernen
+  // Formatiert eine Ablaufzeit als „HH:MM“
+  formatInviteExpiry(timeMs) {
+    return new Date(timeMs).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+  }
+
+  // Zeigt PIN bzw. Code mit „gültig bis“, nach Ablauf den Hinweis darauf
+  renderInviteSecret(label, secret) {
+    if (!secret) {
+      return `
+        <div style="font-size:0.84rem; color:var(--text-muted); margin-bottom:4px;">${label} abgelaufen. Der Link bleibt gleich.</div>
+      `;
+    }
+    return `
+      <div style="display:flex; align-items:center; gap:8px; margin-bottom:4px; flex-wrap:wrap;">
+        <span style="font-size:0.8rem; font-weight:800; color:var(--text-muted); text-transform:uppercase;">${label}:</span>
+        <span class="badge badge-green" style="font-size:1.1rem; font-weight:900; letter-spacing:0.12em; padding:4px 12px;">
+          ${this.escapeHtml(secret.value)}
+        </span>
+        <span style="font-size:0.8rem; font-weight:700; color:var(--text-muted);">gültig bis ${this.formatInviteExpiry(secret.expiresAt)} Uhr</span>
+      </div>
+    `;
+  }
+
+  // Baut die Link-Zeilen im Admin-Bereich spätestens beim Ablauf der nächsten PIN bzw. des nächsten Codes neu auf,
+  // damit eine abgelaufene PIN nicht stehen bleibt. Nur die Zeilen, damit Eingaben im Admin-Bereich erhalten bleiben.
+  scheduleInviteExpiryRefresh() {
+    clearTimeout(this.inviteExpiryTimer);
+    this.inviteExpiryTimer = null;
+    if (typeof document === 'undefined' || !document.querySelector('[data-invite-row], [data-catalog-invite-row]')) return;
+    const now = Date.now();
+    const expiries = [...this.storage.getInvites(), ...this.storage.getCatalogInvites()]
+      .map(inv => this.storage.getCurrentInviteSecret(inv, now))
+      .filter(Boolean)
+      .map(secret => secret.expiresAt);
+    if (expiries.length === 0) return;
+    const delay = Math.min(...expiries) - now + 500;
+    this.inviteExpiryTimer = setTimeout(() => this.refreshInviteRows(), delay);
+  }
+
+  // Ersetzt die sichtbaren Link-Zeilen durch den aktuellen Stand und plant die nächste Aktualisierung
+  refreshInviteRows() {
+    document.querySelectorAll('[data-invite-row]').forEach(el => {
+      el.outerHTML = this.renderInviteRow(el.dataset.inviteRow);
+    });
+    const catalogs = this.storage.getCatalogs();
+    document.querySelectorAll('[data-catalog-invite-row]').forEach(el => {
+      const cat = catalogs.find(c => c.id === el.dataset.catalogInviteRow);
+      if (cat) el.outerHTML = this.renderCatalogInviteRow(cat);
+    });
+    this.scheduleInviteExpiryRefresh();
+  }
+
+  // Zeile für einen Einladungslink (Standard oder neutral) mit Kopieren, Erstellen, neuer PIN und Entfernen
   renderInviteRow(brandingMode) {
     const mode = brandingMode === 'custom' ? 'custom' : 'standard';
     const inv = this.storage.getInviteByMode(mode);
+    const secret = this.storage.getCurrentInviteSecret(inv);
     const { label, description } = this.getInviteTexts(mode);
     // Beim Entwickler trennt ein farbiger Rand die beiden Link-Arten optisch
     const accent = this.devUnlocked ? `border-left:6px solid ${mode === 'custom' ? '#0284C7' : '#DC2626'};` : '';
 
     return `
-      <div style="display:flex; align-items:center; justify-content:space-between; gap:14px; padding:14px 16px; border-radius:var(--radius-md); border:1.5px solid var(--border-color); ${accent} background:var(--bg-subtle); flex-wrap:wrap;">
+      <div data-invite-row="${mode}" style="display:flex; align-items:center; justify-content:space-between; gap:14px; padding:14px 16px; border-radius:var(--radius-md); border:1.5px solid var(--border-color); ${accent} background:var(--bg-subtle); flex-wrap:wrap;">
         <div style="flex:1; min-width:200px;">
           <div style="font-weight:800; font-size:0.92rem; margin-bottom:2px;">${label}</div>
           <div style="font-size:0.78rem; color:var(--text-muted); margin-bottom:6px;">${description}</div>
           ${inv ? `
-            <div style="display:flex; align-items:center; gap:8px; margin-bottom:4px; flex-wrap:wrap;">
-              <span style="font-size:0.8rem; font-weight:800; color:var(--text-muted); text-transform:uppercase;">Zugangs-PIN:</span>
-              <span class="badge badge-green" style="font-size:1.1rem; font-weight:900; letter-spacing:0.12em; padding:4px 12px;">
-                ${this.escapeHtml(inv.pin)}
-              </span>
-            </div>
+            ${this.renderInviteSecret('Zugangs-PIN', secret)}
             <div style="font-size:0.78rem; color:var(--text-muted);">
-              Erstellt am ${this.formatDate(inv.createdAt)}
+              Link erstellt am ${this.formatDate(inv.createdAt)}
             </div>
           ` : `
             <div style="font-size:0.84rem; color:var(--text-muted);">Noch kein Link erstellt.</div>
@@ -3678,9 +3727,15 @@ class FeuerwehrApp {
 
         <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
           ${inv ? `
-            <button class="btn btn-primary btn-sm" onclick="app.copyInvite('${mode}', true)">
-              📋 Link + PIN kopieren
-            </button>
+            ${secret ? `
+              <button class="btn btn-primary btn-sm" onclick="app.copyInvite('${mode}', true)">
+                📋 Link + PIN kopieren
+              </button>
+            ` : `
+              <button class="btn btn-primary btn-sm" onclick="app.renewInvitePin('${mode}')">
+                Neue PIN erstellen
+              </button>
+            `}
             <button class="btn btn-outline btn-sm" onclick="app.copyInvite('${mode}', false)">
               🔗 Nur Link kopieren
             </button>
@@ -3699,20 +3754,28 @@ class FeuerwehrApp {
 
   // Erstellt den Einladungslink dieser Art und kopiert Link und PIN
   createInviteLink(brandingMode) {
-    const invite = this.storage.createInvite(brandingMode);
+    this.storage.createInvite(brandingMode);
     this.render();
-    this.copyInviteWithPin(invite.token, invite.pin, invite.brandingMode);
+    this.copyInvite(brandingMode, true);
   }
 
-  // Kopiert den vorhandenen Einladungslink, wahlweise mit PIN
+  // Erstellt für den vorhandenen Einladungslink eine neue PIN und kopiert Link und PIN
+  renewInvitePin(brandingMode) {
+    if (!this.storage.renewInvitePin(brandingMode)) return;
+    this.render();
+    this.copyInvite(brandingMode, true);
+  }
+
+  // Kopiert den vorhandenen Einladungslink, wahlweise mit der aktuellen PIN
   copyInvite(brandingMode, includePin = true) {
     const inv = this.storage.getInviteByMode(brandingMode);
     if (!inv) return;
     const mode = inv.brandingMode === 'custom' ? 'custom' : 'standard';
-    if (includePin) {
-      this.copyInviteWithPin(inv.token, inv.pin, mode);
+    const secret = this.storage.getCurrentInviteSecret(inv);
+    if (includePin && secret) {
+      this.copyInviteWithPin(inv.key, secret, mode);
     } else {
-      this.copyInviteOnlyLink(inv.token, mode);
+      this.copyInviteOnlyLink(inv.key, mode);
     }
   }
 
@@ -3733,9 +3796,10 @@ class FeuerwehrApp {
     return `${baseUrl}?token=${encodeURIComponent(token)}${brandSuffix}`;
   }
 
-  // Kopiert Link und PIN als fertigen Text; ohne Zwischenablage zum Abschreiben anzeigen
-  copyInviteWithPin(token, pin, brandingMode = 'standard') {
+  // Kopiert Link und PIN mit Ablaufzeit als fertigen Text; ohne Zwischenablage zum Abschreiben anzeigen
+  copyInviteWithPin(token, secret, brandingMode = 'standard') {
     const url = this.buildInviteUrl(token, brandingMode);
+    const pin = `${secret.value} (gültig bis ${this.formatInviteExpiry(secret.expiresAt)} Uhr)`;
     const modeNote = brandingMode === 'custom'
       ? '\n(Neutraler Link – du kannst beim ersten Start deine eigene Feuerwehr einrichten.)'
       : '';
@@ -3767,9 +3831,9 @@ class FeuerwehrApp {
     }
   }
 
-  // Entfernt den Einladungslink nach Rückfrage aus der Liste; verschickte Links bleiben gültig
+  // Löscht den Einladungslink nach Rückfrage samt Schlüssel; für den alten Link gibt es danach keine neuen PINs mehr
   deleteInvite(brandingMode) {
-    if (!confirm('Link aus der Liste entfernen? Bereits verschickte Links bleiben gültig. Danach kannst du einen neuen Link mit neuer PIN erstellen.')) return;
+    if (!confirm('Link löschen? Für den alten Link lassen sich danach keine neuen PINs mehr erstellen. Eine bereits verschickte PIN gilt noch bis zu ihrem Ablauf. Danach kannst du einen neuen Link erstellen.')) return;
     this.storage.deleteInvite(brandingMode);
     this.render();
   }
@@ -3817,23 +3881,19 @@ class FeuerwehrApp {
   // Admin: Zeile für den Freischaltlink eines gesperrten Fragebogens
   renderCatalogInviteRow(catalog) {
     const inv = this.storage.getCatalogInviteFor(catalog.id);
+    const secret = this.storage.getCurrentInviteSecret(inv);
     const catId = this.escapeHtml(catalog.id);
 
     return `
-      <div style="display:flex; align-items:center; justify-content:space-between; gap:14px; padding:14px 16px; border-radius:var(--radius-md); border:1.5px solid var(--border-color); background:var(--bg-subtle); flex-wrap:wrap;">
+      <div data-catalog-invite-row="${catId}" style="display:flex; align-items:center; justify-content:space-between; gap:14px; padding:14px 16px; border-radius:var(--radius-md); border:1.5px solid var(--border-color); background:var(--bg-subtle); flex-wrap:wrap;">
         <div style="flex:1; min-width:200px;">
           <div style="font-weight:800; font-size:0.92rem; margin-bottom:4px;">
             ${this.escapeHtml(catalog.title)}
           </div>
           ${inv ? `
-            <div style="display:flex; align-items:center; gap:8px; margin-bottom:4px; flex-wrap:wrap;">
-              <span style="font-size:0.78rem; font-weight:800; color:var(--text-muted); text-transform:uppercase;">Freischaltcode:</span>
-              <span class="badge badge-green" style="font-size:1.05rem; font-weight:900; letter-spacing:0.12em; padding:4px 12px;">
-                ${this.escapeHtml(inv.code)}
-              </span>
-            </div>
+            ${this.renderInviteSecret('Freischaltcode', secret)}
             <div style="font-size:0.78rem; color:var(--text-muted);">
-              Erstellt am ${this.formatDate(inv.createdAt)}
+              Link erstellt am ${this.formatDate(inv.createdAt)}
             </div>
           ` : `
             <div style="font-size:0.84rem; color:var(--text-muted);">Noch kein Link erstellt.</div>
@@ -3842,9 +3902,15 @@ class FeuerwehrApp {
 
         <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
           ${inv ? `
-            <button class="btn btn-primary btn-sm" data-cat-id="${catId}" onclick="app.copyCatalogInvite(this.dataset.catId, true)">
-              📋 Link + Code kopieren
-            </button>
+            ${secret ? `
+              <button class="btn btn-primary btn-sm" data-cat-id="${catId}" onclick="app.copyCatalogInvite(this.dataset.catId, true)">
+                📋 Link + Code kopieren
+              </button>
+            ` : `
+              <button class="btn btn-primary btn-sm" data-cat-id="${catId}" onclick="app.renewCatalogCode(this.dataset.catId)">
+                Neuen Code erstellen
+              </button>
+            `}
             <button class="btn btn-outline btn-sm" data-cat-id="${catId}" onclick="app.copyCatalogInvite(this.dataset.catId, false)">
               🔗 Nur Link kopieren
             </button>
@@ -3863,31 +3929,38 @@ class FeuerwehrApp {
 
   // Erstellt den Freischaltlink eines Fragebogens und kopiert Link und Code
   createCatalogInviteLink(catalogId) {
-    const invite = this.storage.createCatalogInvite(catalogId);
-    if (!invite) {
+    if (!this.storage.createCatalogInvite(catalogId)) {
       alert('Der ausgewählte Fragebogen wurde nicht gefunden.');
       return;
     }
     this.render();
-    const cat = this.storage.getCatalogs().find(c => c.id === catalogId);
-    this.copyCatalogInviteWithCode(invite.catalogId, invite.token, invite.code, cat?.title || invite.catalogTitle);
+    this.copyCatalogInvite(catalogId, true);
   }
 
-  // Kopiert den vorhandenen Freischaltlink, wahlweise mit Code
+  // Erstellt für den vorhandenen Freischaltlink einen neuen Code und kopiert Link und Code
+  renewCatalogCode(catalogId) {
+    if (!this.storage.renewCatalogCode(catalogId)) return;
+    this.render();
+    this.copyCatalogInvite(catalogId, true);
+  }
+
+  // Kopiert den vorhandenen Freischaltlink, wahlweise mit dem aktuellen Code
   copyCatalogInvite(catalogId, includeCode = true) {
     const inv = this.storage.getCatalogInviteFor(catalogId);
     if (!inv) return;
     const cat = this.storage.getCatalogs().find(c => c.id === inv.catalogId);
     const title = cat?.title || inv.catalogTitle || inv.catalogId;
-    if (includeCode) {
-      this.copyCatalogInviteWithCode(inv.catalogId, inv.token, inv.code, title);
+    const secret = this.storage.getCurrentInviteSecret(inv);
+    if (includeCode && secret) {
+      this.copyCatalogInviteWithCode(inv.catalogId, inv.key, secret, title);
     } else {
-      this.copyCatalogInviteOnlyLink(inv.catalogId, inv.token);
+      this.copyCatalogInviteOnlyLink(inv.catalogId, inv.key);
     }
   }
 
-  // Kopiert Freischaltlink und Code als fertigen Text; ohne Zwischenablage zum Abschreiben anzeigen
-  copyCatalogInviteWithCode(catalogId, token, code, catalogTitle = '') {
+  // Kopiert Freischaltlink und Code mit Ablaufzeit als fertigen Text; ohne Zwischenablage zum Abschreiben anzeigen
+  copyCatalogInviteWithCode(catalogId, token, secret, catalogTitle = '') {
+    const code = `${secret.value} (gültig bis ${this.formatInviteExpiry(secret.expiresAt)} Uhr)`;
     const baseUrl = this.getBaseAppUrl();
     const url = `${baseUrl}?unlock=${encodeURIComponent(catalogId)}&ctoken=${encodeURIComponent(token)}`;
     const titleLine = catalogTitle ? ` für „${catalogTitle}“` : '';
@@ -3920,9 +3993,9 @@ class FeuerwehrApp {
     }
   }
 
-  // Entfernt den Freischaltlink nach Rückfrage aus der Liste; verschickte Links bleiben gültig
+  // Löscht den Freischaltlink nach Rückfrage samt Schlüssel; freigeschaltete Geräte behalten den Fragebogen
   deleteCatalogInvite(catalogId) {
-    if (!confirm('Link aus der Liste entfernen? Bereits verschickte Links bleiben gültig. Danach kannst du einen neuen Link mit neuem Code erstellen.')) return;
+    if (!confirm('Link löschen? Für den alten Link lassen sich danach keine neuen Codes mehr erstellen. Ein bereits verschickter Code gilt noch bis zu seinem Ablauf. Bereits freigeschaltete Geräte behalten den Fragebogen.')) return;
     this.storage.deleteCatalogInvite(catalogId);
     this.render();
   }
@@ -5167,7 +5240,7 @@ class FeuerwehrApp {
             <li><strong>Gerät mit vorhandenen Profilen:</strong> Reiter „Profile“ → „📂 Profil wiederherstellen“. Der Stand wird als zusätzliches Profil angelegt.</li>
           </ol>
           <p style="margin:0; font-size:0.8rem; color:var(--text-muted);">
-            Die Sicherung enthält immer den Stand vom Zeitpunkt des Sicherns. Für den Zugang brauchst du auf einem neuen Gerät weiterhin deinen Einladungslink und deine PIN.
+            Die Sicherung enthält immer den Stand vom Zeitpunkt des Sicherns. Für den Zugang brauchst du auf einem neuen Gerät weiterhin deinen Einladungslink und eine gültige PIN von deinem Admin.
           </p>
         </div>
       </div>

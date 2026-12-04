@@ -46,6 +46,12 @@ const QUESTION_REPORT_MAX_LENGTH = 1000;
 // So viele Tage bleibt „🆕 Neu“ nach dem ersten Üben bzw. der ersten Prüfung mit einem neuen Fragebogen stehen
 const NEW_CATALOG_KEEP_DAYS = 3;
 
+// Einladungs-PIN und Lehrgangs-Code gelten 4 Stunden ab Erstellung (abgerundet auf 10 Minuten).
+// Die Toleranz erlaubt, dass die Uhr des Admin-Geräts etwas vorgeht.
+const INVITE_VALIDITY_MS = 4 * 60 * 60 * 1000;
+const INVITE_SLOT_MS = 10 * 60 * 1000;
+const INVITE_CLOCK_SKEW_MS = 10 * 60 * 1000;
+
 // Zentrale Zugangs-PINs nur als Salt-Hash, nie im Klartext. server.js ersetzt die Werte, wenn eine PIN
 // im Entwickler-Bereich (Karte 5) geändert wird; lokal geänderte Admin- bzw. Partner-PINs haben Vorrang.
 // Ein leerer Hash heißt: Diese PIN wurde noch nicht festgelegt und öffnet nichts.
@@ -1259,51 +1265,82 @@ class AppStorage {
     return (h >>> 0).toString(16).padStart(8, '0');
   }
 
-  // Erzeugt den Token für einen Einladungslink: 4 Zeichen Salt plus Hash über PIN und Link-Art.
-  // Die Link-Art steckt im Hash, damit sich &brand=custom nicht von Hand entfernen oder anhängen lässt.
-  generateInviteToken(pin, brandingMode = 'standard') {
-    const mode = brandingMode === 'custom' ? 'custom' : 'standard';
-    const salt = Math.floor(1000 + Math.random() * 9000).toString(16).padStart(4, '0');
-    const hash = this.hashPinWithSalt(`${String(pin).trim()}|${mode}`, salt);
-    return `${salt}${hash}`;
+  // Erzeugt einen zufälligen Schlüssel für einen Link (12 Hex-Zeichen). Er steht im Link und bleibt fest.
+  generateInviteKey() {
+    const bytes = new Uint8Array(6);
+    if (typeof crypto !== 'undefined' && crypto.getRandomValues) {
+      crypto.getRandomValues(bytes);
+    } else {
+      for (let i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256);
+    }
+    return Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
   }
 
-  // Prüft offline, ob PIN und Link-Art zum Token im Einladungslink passen
-  verifyInviteToken(token, pin, brandingMode = 'standard') {
-    if (!token || token.length < 8) return false;
-    const mode = brandingMode === 'custom' ? 'custom' : 'standard';
-    const salt = token.slice(0, 4);
-    const expectedHash = token.slice(4);
-    return this.hashPinWithSalt(`${String(pin).trim()}|${mode}`, salt) === expectedHash;
+  // Liefert den Zeitabschnitt (10 Minuten) zu einem Zeitpunkt
+  getInviteSlot(timeMs = Date.now()) {
+    return Math.floor(timeMs / INVITE_SLOT_MS);
   }
 
-  // Erzeugt einen zufälligen Freischaltcode
-  generateRandomUnlockCode(length = 6) {
-    // Ohne verwechselbare Zeichen (0/O/1/I)
+  // Liefert das Ende der Gültigkeit (ms) einer PIN aus diesem Zeitabschnitt
+  getInviteSlotExpiry(slot) {
+    return slot * INVITE_SLOT_MS + INVITE_VALIDITY_MS;
+  }
+
+  // Liefert alle Zeitabschnitte, deren PIN jetzt gilt. Eine leicht vorgehende Uhr beim Admin wird toleriert.
+  getValidInviteSlots(timeMs = Date.now()) {
+    const slots = [];
+    const newest = this.getInviteSlot(timeMs + INVITE_CLOCK_SKEW_MS);
+    for (let slot = newest; this.getInviteSlotExpiry(slot) > timeMs; slot--) {
+      slots.push(slot);
+    }
+    return slots;
+  }
+
+  // Berechnet die 6-stellige Einladungs-PIN aus Schlüssel, Link-Art und Zeitabschnitt.
+  // Die Link-Art steckt in der Rechnung, damit sich &brand=custom nicht von Hand entfernen oder anhängen lässt.
+  computeInvitePin(key, brandingMode, slot) {
+    const mode = brandingMode === 'custom' ? 'custom' : 'standard';
+    const h = parseInt(this.hashPinWithSalt(`${String(key).trim()}|${mode}|${slot}`, 'invite'), 16);
+    return String(h % 1000000).padStart(6, '0');
+  }
+
+  // Prüft offline, ob die PIN in einem gültigen Zeitabschnitt zu Schlüssel und Link-Art passt
+  verifyInvitePin(key, pin, brandingMode = 'standard', timeMs = Date.now()) {
+    const cleanPin = String(pin || '').trim();
+    if (!key || !/^\d{6}$/.test(cleanPin)) return false;
+    return this.getValidInviteSlots(timeMs).some(slot => this.computeInvitePin(key, brandingMode, slot) === cleanPin);
+  }
+
+  // Berechnet den 6-stelligen Lehrgangs-Code aus Schlüssel, Fragebogen-ID und Zeitabschnitt.
+  // Ohne verwechselbare Zeichen (0/O/1/I).
+  computeCatalogCode(key, catalogId, slot) {
     const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    let h = parseInt(this.hashPinWithSalt(`${String(key).trim()}|${String(catalogId).trim()}|${slot}`, 'catalog'), 16);
     let code = '';
-    for (let i = 0; i < length; i++) {
-      code += chars[Math.floor(Math.random() * chars.length)];
+    // 32 Zeichen = 5 Bit je Zeichen; 6 Zeichen brauchen 30 der 32 Hash-Bits
+    for (let i = 0; i < 6; i++) {
+      code += chars[h & 31];
+      h >>>= 5;
     }
     return code;
   }
 
-  // Erzeugt den Token für einen Freischaltlink: Salt plus Hash aus Fragebogen-ID und Code
-  generateCatalogInviteToken(catalogId, code) {
+  // Prüft offline, ob der Code in einem gültigen Zeitabschnitt zu Schlüssel und Fragebogen passt
+  verifyCatalogCode(key, catalogId, code, timeMs = Date.now()) {
     const cleanCode = String(code || '').trim().toUpperCase();
-    const salt = Math.floor(0x1000 + Math.random() * 0xefff).toString(16).padStart(4, '0');
-    const hash = this.hashPinWithSalt(`${String(catalogId).trim()}|${cleanCode}`, salt);
-    return `${salt}${hash}`;
+    if (!key || !catalogId || !cleanCode) return false;
+    return this.getValidInviteSlots(timeMs).some(slot => this.computeCatalogCode(key, catalogId, slot) === cleanCode);
   }
 
-  // Prüft offline, ob ein Code zum Token im Freischaltlink dieses Fragebogens passt
-  verifyCatalogInviteToken(catalogId, token, code) {
-    if (!catalogId || !token || token.length < 8) return false;
-    const cleanCode = String(code || '').trim().toUpperCase();
-    if (!cleanCode) return false;
-    const salt = token.slice(0, 4);
-    const expectedHash = token.slice(4);
-    return this.hashPinWithSalt(`${String(catalogId).trim()}|${cleanCode}`, salt) === expectedHash;
+  // Liefert die aktuelle PIN bzw. den Code eines gespeicherten Links samt Ablaufzeit, oder null, wenn abgelaufen
+  getCurrentInviteSecret(invite, timeMs = Date.now()) {
+    if (!invite || !invite.key || !Number.isFinite(invite.pinSlot)) return null;
+    const expiresAt = this.getInviteSlotExpiry(invite.pinSlot);
+    if (expiresAt <= timeMs) return null;
+    const value = invite.catalogId
+      ? this.computeCatalogCode(invite.key, invite.catalogId, invite.pinSlot)
+      : this.computeInvitePin(invite.key, invite.brandingMode, invite.pinSlot);
+    return { value, expiresAt };
   }
 
   // ==================== EINLADUNGEN & ZUGANG ====================
@@ -1332,19 +1369,19 @@ class AppStorage {
     return this.getInvites().find(i => (i.brandingMode === 'custom' ? 'custom' : 'standard') === mode) || null;
   }
 
-  // PIN wird immer zufällig erzeugt. Gibt es für die Art schon einen Link, wird dieser zurückgegeben.
+  // Legt den Link dieser Art mit neuem Schlüssel und einer ab jetzt gültigen PIN an.
+  // Gibt es für die Art schon einen Link, wird dieser zurückgegeben.
   createInvite(brandingMode = 'standard') {
     const cleanBrandingMode = brandingMode === 'custom' ? 'custom' : 'standard';
     const existing = this.getInviteByMode(cleanBrandingMode);
     if (existing) return existing;
 
-    const pin = Math.floor(1000 + Math.random() * 9000).toString();
     const newInvite = {
       id: 'inv_' + Date.now(),
-      pin,
-      token: this.generateInviteToken(pin, cleanBrandingMode),
+      key: this.generateInviteKey(),
       brandingMode: cleanBrandingMode,
-      createdAt: new Date().toISOString().slice(0, 10)
+      pinSlot: this.getInviteSlot(),
+      createdAt: new Date().toISOString()
     };
 
     const invites = this.getInvites();
@@ -1353,7 +1390,18 @@ class AppStorage {
     return newInvite;
   }
 
-  // Entfernt den Link dieser Art aus der Liste. Bereits verschickte Links bleiben gültig.
+  // Erstellt für den vorhandenen Link dieser Art eine neue, ab jetzt gültige PIN. Der Link bleibt gleich.
+  renewInvitePin(brandingMode = 'standard') {
+    const mode = brandingMode === 'custom' ? 'custom' : 'standard';
+    const invites = this.getInvites();
+    const invite = invites.find(i => (i.brandingMode === 'custom' ? 'custom' : 'standard') === mode);
+    if (!invite) return null;
+    invite.pinSlot = this.getInviteSlot();
+    this.saveInvites(invites);
+    return invite;
+  }
+
+  // Entfernt den Link dieser Art samt Schlüssel. Danach lassen sich für den alten Link keine PINs mehr erstellen.
   deleteInvite(brandingMode = 'standard') {
     const mode = brandingMode === 'custom' ? 'custom' : 'standard';
     const invites = this.getInvites().filter(i => (i.brandingMode === 'custom' ? 'custom' : 'standard') !== mode);
@@ -1384,21 +1432,21 @@ class AppStorage {
     return this.getCatalogInvites().find(i => i.catalogId === catalogId) || null;
   }
 
-  // Code wird immer zufällig erzeugt. Gibt es für den Fragebogen schon einen Link, wird dieser zurückgegeben.
+  // Legt den Freischaltlink mit neuem Schlüssel und einem ab jetzt gültigen Code an.
+  // Gibt es für den Fragebogen schon einen Link, wird dieser zurückgegeben.
   createCatalogInvite(catalogId) {
     const catalog = this.catalogs.find(c => c.id === catalogId);
     if (!catalog) return null;
     const existing = this.getCatalogInviteFor(catalogId);
     if (existing) return existing;
 
-    const code = this.generateRandomUnlockCode(6);
     const newInvite = {
       id: 'cinv_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
       catalogId,
       catalogTitle: catalog.title,
-      code,
-      token: this.generateCatalogInviteToken(catalogId, code),
-      createdAt: new Date().toISOString().slice(0, 10)
+      key: this.generateInviteKey(),
+      pinSlot: this.getInviteSlot(),
+      createdAt: new Date().toISOString()
     };
 
     const invites = this.getCatalogInvites();
@@ -1407,7 +1455,17 @@ class AppStorage {
     return newInvite;
   }
 
-  // Entfernt den Link dieses Fragebogens aus der Liste. Bereits verschickte Links bleiben gültig.
+  // Erstellt für den vorhandenen Freischaltlink einen neuen, ab jetzt gültigen Code. Der Link bleibt gleich.
+  renewCatalogCode(catalogId) {
+    const invites = this.getCatalogInvites();
+    const invite = invites.find(i => i.catalogId === catalogId);
+    if (!invite) return null;
+    invite.pinSlot = this.getInviteSlot();
+    this.saveCatalogInvites(invites);
+    return invite;
+  }
+
+  // Entfernt den Freischaltlink samt Schlüssel. Bereits freigeschaltete Geräte behalten den Fragebogen.
   deleteCatalogInvite(catalogId) {
     const invites = this.getCatalogInvites().filter(i => i.catalogId !== catalogId);
     this.saveCatalogInvites(invites);
@@ -1617,7 +1675,8 @@ class AppStorage {
     this.saveSeenCatalogVersions(seen);
   }
 
-  // Schaltet einen Fragebogen per Code frei: zuerst über den Token im Link, sonst über lokal gespeicherte Codes
+  // Schaltet einen Fragebogen per Code frei: zuerst über den Schlüssel im Link, sonst über lokal gespeicherte Links.
+  // Ein abgelaufener Code bekommt dieselbe Meldung wie ein falscher.
   unlockCatalogWithCode(catalogId, enteredCode, urlToken = '') {
     const cleanCode = String(enteredCode || '').trim().toUpperCase();
     if (!cleanCode) {
@@ -1629,15 +1688,15 @@ class AppStorage {
       return { success: false, error: 'Dieser Fragebogen wurde in der App nicht gefunden.' };
     }
 
-    // 1. Prüfung gegen den Token im Freischaltlink (mathematisch & offline)
-    if (urlToken && this.verifyCatalogInviteToken(catalogId, urlToken, cleanCode)) {
+    // 1. Prüfung gegen den Schlüssel im Freischaltlink (mathematisch & offline)
+    if (urlToken && this.verifyCatalogCode(urlToken, catalogId, cleanCode)) {
       this.unlockCatalogLocally(catalogId);
       return { success: true, catalog };
     }
 
-    // 2. Prüfung gegen lokal auf dem Admin-Gerät gespeicherte Freischaltcodes
+    // 2. Prüfung gegen lokal auf dem Admin-Gerät gespeicherte Freischaltlinks
     const invites = this.getCatalogInvites();
-    const matchingInvite = invites.find(inv => inv.catalogId === catalogId && inv.code === cleanCode);
+    const matchingInvite = invites.find(inv => inv.catalogId === catalogId && this.verifyCatalogCode(inv.key, catalogId, cleanCode));
     if (matchingInvite) {
       this.unlockCatalogLocally(catalogId);
       return { success: true, catalog };
@@ -1697,7 +1756,8 @@ class AppStorage {
   }
 
   // Schaltet das Gerät mit einer PIN frei. Reihenfolge: Admin-, Partner- und Entwickler-PIN (über
-  // resolvePrivilegedPinRole), Token im Einladungslink, lokal gespeicherte Einladungs-PINs
+  // resolvePrivilegedPinRole), Schlüssel im Einladungslink, lokal gespeicherte Einladungslinks.
+  // Eine abgelaufene Einladungs-PIN bekommt dieselbe Meldung wie eine falsche.
   authorizeDevice(enteredPin, urlToken = '', brandingMode = 'standard') {
     const cleanPin = String(enteredPin || '').trim();
     if (!cleanPin) {
@@ -1716,8 +1776,8 @@ class AppStorage {
       return { success: true, role: privilegedRole };
     }
 
-    // 2. Token im Einladungslink: PIN und Link-Art aus der Adresse müssen passen (offline, ohne Backend)
-    if (urlToken && this.verifyInviteToken(urlToken, cleanPin, requestedMode)) {
+    // 2. Schlüssel im Einladungslink: PIN, Link-Art aus der Adresse und Zeitabschnitt müssen passen (offline, ohne Backend)
+    if (urlToken && this.verifyInvitePin(urlToken, cleanPin, requestedMode)) {
       if (requestedMode === 'custom') {
         this.enableCustomBrandingMode();
       }
@@ -1731,9 +1791,9 @@ class AppStorage {
       return { success: true, role: 'user', brandingMode: requestedMode };
     }
 
-    // 3. Lokal auf dem Admin-Gerät gespeicherte Einladungs-PINs; die Link-Art kommt aus dem gespeicherten Eintrag
+    // 3. Lokal auf dem Admin-Gerät gespeicherte Einladungslinks; die Link-Art kommt aus dem gespeicherten Eintrag
     const invites = this.getInvites();
-    const matchingInvite = invites.find(inv => inv.pin === cleanPin);
+    const matchingInvite = invites.find(inv => this.verifyInvitePin(inv.key, cleanPin, inv.brandingMode));
     if (matchingInvite) {
       const resolvedMode = matchingInvite.brandingMode === 'custom' ? 'custom' : 'standard';
       if (resolvedMode === 'custom') {
@@ -1741,7 +1801,7 @@ class AppStorage {
       }
       const authData = {
         role: 'user',
-        token: matchingInvite.token,
+        token: matchingInvite.key,
         brandingMode: resolvedMode,
         authorizedAt: new Date().toISOString()
       };
