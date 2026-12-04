@@ -3224,7 +3224,6 @@ class FeuerwehrApp {
     const inviteIntro = inviteModes.length > 1
       ? 'Es gibt je einen Link für die eigene Feuerwehr und einen neutralen Link für andere Feuerwehren.'
       : 'Hier erstellst du den Einladungslink für deine Feuerwehr.';
-    const pinLabel = this.partnerSession ? 'Partner-PIN' : 'Admin-PIN';
 
     return `
       <!-- TOP BAR ADMIN -->
@@ -3284,11 +3283,12 @@ class FeuerwehrApp {
       <!-- 3. GEMELDETE FEHLER IN FRAGEN -->
       ${this.renderQuestionReportsCard()}
 
-      <!-- 4. EIGENE PIN ÄNDERN (Admin- bzw. Partner-PIN je nach Sitzung) -->
+      <!-- 4. EIGENE PIN ÄNDERN: heißt auch in einer Partner-Sitzung „Admin-PIN“; gespeichert wird je Sitzung
+           die Admin- bzw. Partner-PIN. „Partner-PIN“ steht nur im Entwickler-Bereich (Karte 5). -->
       <div class="card">
         <div class="card-header">
           <div>
-            <h3 class="card-title">🔑 ${pinLabel} ändern</h3>
+            <h3 class="card-title">🔑 Admin-PIN ändern</h3>
             <p class="card-subtitle">PIN zum Entsperren dieses Admin-Bereichs</p>
           </div>
         </div>
@@ -3298,12 +3298,15 @@ class FeuerwehrApp {
           </button>
         </div>
         <div style="padding-top:12px; border-top:1px solid var(--border-color); display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
-          <span style="font-size:0.8rem; color:var(--text-muted);">${pinLabel} vergessen oder zurücksetzen?</span>
-          <button class="btn btn-outline btn-sm" onclick="app.${this.partnerSession ? 'resetPartnerPinPrompt' : 'resetAdminPinPrompt'}()">
+          <span style="font-size:0.8rem; color:var(--text-muted);">Admin-PIN vergessen oder zurücksetzen?</span>
+          <button class="btn btn-outline btn-sm" onclick="app.resetOwnPinPrompt()">
             PIN auf Standard zurücksetzen
           </button>
         </div>
       </div>
+
+      <!-- 5. ANLEITUNG FÜR DEN ADMIN-BEREICH (js/app-help.js) -->
+      ${this.renderAdminHelpCard()}
     `;
   }
 
@@ -3598,6 +3601,9 @@ class FeuerwehrApp {
         ${this.renderCentralPinField('admin', 'Admin-PIN ändern')}
         ${this.renderCentralPinField('partner', 'Partner-PIN ändern')}
       </div>
+
+      <!-- ANLEITUNG FÜR DEN ENTWICKLERBEREICH (js/app-help.js) -->
+      ${this.renderDevHelpCard()}
     `;
   }
 
@@ -3934,37 +3940,31 @@ class FeuerwehrApp {
     }
   }
 
-  // Setzt die Admin-PIN nach Rückfrage auf den Standard zurück
-  resetAdminPinPrompt() {
+  // Setzt die eigene PIN des Admin-Bereichs nach Rückfrage auf den Standard zurück (in einer Partner-Sitzung
+  // die Partner-PIN). Der Text sagt in beiden Fällen „Admin-PIN“, wie die Karte im Admin-Bereich.
+  resetOwnPinPrompt() {
     const confirmed = confirm(
       'Soll die Admin-PIN wirklich auf die Standard-PIN zurückgesetzt werden?\n\n' +
       'Falls du die Standard-PIN nicht kennst, wende dich bitte an den Entwickler.'
     );
     if (!confirmed) return;
-    this.storage.resetAdminPin();
+    if (this.partnerSession) {
+      this.storage.resetPartnerPin();
+    } else {
+      this.storage.resetAdminPin();
+    }
     alert('Die Admin-PIN wurde auf die Standard-PIN zurückgesetzt.');
     this.render();
   }
 
-  // Setzt die Partner-PIN nach Rückfrage auf den Standard zurück
-  resetPartnerPinPrompt() {
-    const confirmed = confirm(
-      'Soll die Partner-PIN wirklich auf die Standard-PIN zurückgesetzt werden?\n\n' +
-      'Falls du die Standard-PIN nicht kennst, wende dich bitte an den Entwickler.'
-    );
-    if (!confirmed) return;
-    this.storage.resetPartnerPin();
-    alert('Die Partner-PIN wurde auf die Standard-PIN zurückgesetzt.');
-    this.render();
-  }
-
-  // Öffnet das Fenster zum Ändern einer PIN: 'local-admin' bzw. 'local-partner' (eigene PIN dieses Geräts),
-  // 'central-dev', 'central-admin' oder 'central-partner' (zentrale PINs aus Karte 5)
+  // Öffnet das Fenster zum Ändern einer PIN: 'local-admin' bzw. 'local-partner' (eigene PIN dieses Geräts,
+  // beide als „Admin-PIN“ beschriftet), 'central-dev', 'central-admin' oder 'central-partner' (Karte 5)
   openPinChangeModal(target) {
     const centralHint = 'Gilt auf allen Geräten, sobald die Änderung committet und gemergt ist.';
+    const localConfig = { title: 'Admin-PIN ändern', hint: 'Gilt nur auf diesem Gerät. Auf anderen Geräten gilt weiter die bisherige Admin-PIN.' };
     const configs = {
-      'local-admin': { title: 'Admin-PIN ändern', hint: 'Gilt nur auf diesem Gerät. Auf anderen Geräten gilt weiter die bisherige Admin-PIN.' },
-      'local-partner': { title: 'Partner-PIN ändern', hint: 'Gilt nur auf diesem Gerät. Auf anderen Geräten gilt weiter die bisherige Partner-PIN.' },
+      'local-admin': localConfig,
+      'local-partner': localConfig,
       'central-dev': { title: 'Entwickler-PIN ändern', hint: centralHint },
       'central-admin': { title: 'Admin-PIN ändern', hint: centralHint },
       'central-partner': { title: 'Partner-PIN ändern', hint: centralHint }
@@ -4046,7 +4046,7 @@ class FeuerwehrApp {
       this.storage.setAdminPin(newPin);
     }
     this.closeModal();
-    alert(`${role === 'partner' ? 'Partner-PIN' : 'Admin-PIN'} erfolgreich geändert!`);
+    alert('Admin-PIN erfolgreich geändert!');
     this.render();
   }
 
@@ -5171,6 +5171,8 @@ class FeuerwehrApp {
           </p>
         </div>
       </div>
+
+      ${this.renderParticipantHelpCard()}
 
       <div class="card">
         <div class="card-header">

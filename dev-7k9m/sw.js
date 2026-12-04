@@ -5,10 +5,11 @@
 // damit sich Produktiv-App und Vorschau auf derselben Domain nicht gegenseitig die Caches löschen.
 const CACHE_PREFIX = 'loeschstoff-academy-dev-v';
 // Nach jeder Änderung an Skripten, Styles oder Daten hochzählen, damit installierte Apps die neue Version laden
-const CACHE_NAME = 'loeschstoff-academy-dev-v71';
+const CACHE_NAME = 'loeschstoff-academy-dev-v72';
 // Eigener Cache für PDFs ("Offline speichern" in js/app.js); passt nicht zum Präfix und bleibt bei Updates erhalten
 const PDF_CACHE_NAME = 'loeschstoff-academy-dev-pdfs-v1';
-// Dateien, die beim Installieren vorab gespeichert werden (neue Dateien hier ergänzen)
+// Dateien, die beim Installieren vorab gespeichert werden (neue Dateien hier ergänzen).
+// Dazu gehören alle Bilder der Anleitung (assets/hilfe, js/app-help.js); npm test prüft, dass keins fehlt.
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
@@ -23,10 +24,32 @@ const ASSETS_TO_CACHE = [
   './js/storage.js',
   './js/app.js',
   './js/app-exports.js',
+  './js/app-help.js',
   './assets/app-logo.jpg',
   './assets/icon-192.png',
   './assets/icon-512.png',
-  './assets/apple-touch-icon.png'
+  './assets/apple-touch-icon.png',
+  './assets/hilfe/start.jpg',
+  './assets/hilfe/ueben-start.jpg',
+  './assets/hilfe/ueben-frage.jpg',
+  './assets/hilfe/gezielt-ueben.jpg',
+  './assets/hilfe/pruefung.jpg',
+  './assets/hilfe/auswertung.jpg',
+  './assets/hilfe/statistik.jpg',
+  './assets/hilfe/lernmaterial.jpg',
+  './assets/hilfe/profile.jpg',
+  './assets/hilfe/admin-einladungslink.jpg',
+  './assets/hilfe/admin-freischaltlinks.jpg',
+  './assets/hilfe/admin-fehler-melden.jpg',
+  './assets/hilfe/admin-gemeldete-fehler.jpg',
+  './assets/hilfe/dev-exporte.jpg',
+  './assets/hilfe/dev-wappen-name.jpg',
+  './assets/hilfe/dev-fragebogen.jpg',
+  './assets/hilfe/dev-pruefungsbedingungen.jpg',
+  './assets/hilfe/dev-fragenliste.jpg',
+  './assets/hilfe/dev-frage-bearbeiten.jpg',
+  './assets/hilfe/dev-zugangs-pins.jpg',
+  './assets/hilfe/dev-dokument.jpg'
 ];
 
 // Prüft, ob ein Cache veraltet ist: nur frühere App-Caches mit eigenem Präfix, nie der aktuelle oder der PDF-Cache.
