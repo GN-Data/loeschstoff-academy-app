@@ -1,6 +1,6 @@
 {
   "name": "LÖSCHSTOFF ACADEMY – Wissen. Trainieren. Einsatzbereit.",
-  "short_name": "Löschstoff",
+  "short_name": "Löschstoff Academy",
   "description": "LÖSCHSTOFF ACADEMY – Prüfungstrainer & Lern-App für die Feuerwehr (Entwickelt von Nico Galicki)",
   "start_url": "./index.html",
   "scope": "./",
@@ -11,16 +11,16 @@
   "lang": "de-DE",
   "icons": [
     {
-      "src": "assets/app-logo.jpg",
-      "sizes": "512x512",
-      "type": "image/jpeg",
+      "src": "assets/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
       "purpose": "any maskable"
     },
     {
-      "src": "assets/icon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
-      "purpose": "any"
+      "src": "assets/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
     }
   ]
 }

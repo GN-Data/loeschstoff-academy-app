@@ -1,4 +1,15 @@
-const CACHE_NAME = 'loeschstoff-academy-v10';
+// Service Worker: hält die App offline verfügbar (Network-First, Cache als Rückfall)
+// und liefert manuell offline gespeicherte PDFs aus.
+
+// Für die dev-Vorschau ersetzt .github/workflows/pages.yml die Cache-Namen durch eine Fassung mit "-dev",
+// damit sich Produktiv-App und Vorschau auf derselben Domain nicht gegenseitig die Caches löschen.
+const CACHE_PREFIX = 'loeschstoff-academy-v';
+// Nach jeder Änderung an Skripten, Styles oder Daten hochzählen, damit installierte Apps die neue Version laden
+const CACHE_NAME = 'loeschstoff-academy-v75';
+// Eigener Cache für PDFs ("Offline speichern" in js/app.js); passt nicht zum Präfix und bleibt bei Updates erhalten
+const PDF_CACHE_NAME = 'loeschstoff-academy-pdfs-v1';
+// Dateien, die beim Installieren vorab gespeichert werden (neue Dateien hier ergänzen).
+// Dazu gehören alle Bilder der Anleitung (assets/hilfe, js/app-help.js); npm test prüft, dass keins fehlt.
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
@@ -11,32 +22,61 @@ const ASSETS_TO_CACHE = [
   './data/dokumente.json',
   './data/einstellungen.json',
   './js/storage.js',
-  './js/storage-exports.js',
   './js/app.js',
   './js/app-exports.js',
-  './js/pin-placeholders.js',
+  './js/app-help.js',
   './assets/app-logo.jpg',
-  './assets/icon.svg',
   './assets/icon-192.png',
   './assets/icon-512.png',
-  './assets/apple-touch-icon.png'
+  './assets/apple-touch-icon.png',
+  './assets/hilfe/start.jpg',
+  './assets/hilfe/ueben-start.jpg',
+  './assets/hilfe/ueben-frage.jpg',
+  './assets/hilfe/gezielt-ueben.jpg',
+  './assets/hilfe/pruefung.jpg',
+  './assets/hilfe/auswertung.jpg',
+  './assets/hilfe/statistik.jpg',
+  './assets/hilfe/lernmaterial.jpg',
+  './assets/hilfe/profile.jpg',
+  './assets/hilfe/admin-einladungslink.jpg',
+  './assets/hilfe/admin-freischaltlinks.jpg',
+  './assets/hilfe/admin-fehler-melden.jpg',
+  './assets/hilfe/admin-gemeldete-fehler.jpg',
+  './assets/hilfe/dev-exporte.jpg',
+  './assets/hilfe/dev-wappen-name.jpg',
+  './assets/hilfe/dev-fragebogen.jpg',
+  './assets/hilfe/dev-pruefungsbedingungen.jpg',
+  './assets/hilfe/dev-fragenliste.jpg',
+  './assets/hilfe/dev-frage-bearbeiten.jpg',
+  './assets/hilfe/dev-zugangs-pins.jpg',
+  './assets/hilfe/dev-dokument.jpg'
 ];
 
+// Prüft, ob ein Cache veraltet ist: nur frühere App-Caches mit eigenem Präfix, nie der aktuelle oder der PDF-Cache.
+function shouldDeleteCacheKey(key) {
+  return typeof key === 'string' && key.startsWith(CACHE_PREFIX) && key !== CACHE_NAME;
+}
+
+// Installieren: App-Dateien vorab speichern. Eine fehlende Datei bricht die Installation bewusst nicht ab;
+// skipWaiting lässt die neue Version aktiv werden, ohne dass alle Tabs geschlossen werden müssen.
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => {
-      return cache.addAll(ASSETS_TO_CACHE).catch(() => {});
-    })
+    caches.open(CACHE_NAME).then((cache) =>
+      Promise.allSettled(
+        ASSETS_TO_CACHE.map((asset) => cache.add(asset).catch(() => {}))
+      )
+    )
   );
   self.skipWaiting();
 });
 
+// Aktivieren: veraltete App-Caches löschen und bereits offene Seiten übernehmen.
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((keys) => {
       return Promise.all(
         keys
-          .filter((key) => key !== CACHE_NAME)
+          .filter(shouldDeleteCacheKey)
           .map((key) => caches.delete(key))
       );
     })
@@ -44,12 +84,173 @@ self.addEventListener('activate', (event) => {
   self.clients.claim();
 });
 
+// Prüft, ob eine Anfrage ein PDF unter docs/ der eigenen Seite betrifft.
+function isLocalPdfRequest(requestUrl, baseOrigin) {
+  try {
+    const parsed = new URL(requestUrl);
+    if (baseOrigin && parsed.origin !== baseOrigin) return false;
+    const pathLower = parsed.pathname.toLowerCase();
+    return pathLower.includes('/docs/') && pathLower.endsWith('.pdf');
+  } catch (e) {
+    return false;
+  }
+}
+
+// Wertet einen Range-Header wie "bytes=0-1023" aus. PDF-Betrachter laden große Dateien stückweise.
+function parseByteRange(rangeHeader, totalLength) {
+  if (!rangeHeader || typeof rangeHeader !== 'string' || !Number.isFinite(totalLength) || totalLength <= 0) {
+    return { valid: false };
+  }
+  const match = /^bytes=(\d*)-(\d*)$/i.exec(rangeHeader.trim());
+  if (!match) return { valid: false };
+
+  const startStr = match[1];
+  const endStr = match[2];
+  if (startStr === '' && endStr === '') return { valid: false };
+
+  let start;
+  let end;
+
+  // Form "bytes=-500" bedeutet: die letzten 500 Bytes der Datei
+  if (startStr === '') {
+    const suffixLength = parseInt(endStr, 10);
+    if (!Number.isFinite(suffixLength) || suffixLength <= 0) return { valid: false };
+    start = Math.max(0, totalLength - suffixLength);
+    end = totalLength - 1;
+  } else {
+    start = parseInt(startStr, 10);
+    end = endStr === '' ? totalLength - 1 : parseInt(endStr, 10);
+  }
+
+  if (!Number.isFinite(start) || !Number.isFinite(end) || start < 0 || start > end || start >= totalLength) {
+    return { valid: false };
+  }
+
+  return {
+    valid: true,
+    start,
+    end: Math.min(end, totalLength - 1)
+  };
+}
+
+// Liefert den angefragten Ausschnitt eines gespeicherten PDFs (206) oder 416 bei ungültigem Bereich.
+// Nötig, weil der Cache nur ganze Dateien zurückgibt.
+async function createRangeResponse(cachedResponse, rangeHeader) {
+  const buffer = await cachedResponse.arrayBuffer();
+  const total = buffer.byteLength;
+  const parsed = parseByteRange(rangeHeader, total);
+
+  if (!parsed.valid) {
+    return new Response(null, {
+      status: 416,
+      statusText: 'Range Not Satisfiable',
+      headers: {
+        'Content-Range': `bytes */${total}`,
+        'Accept-Ranges': 'bytes'
+      }
+    });
+  }
+
+  const sliced = buffer.slice(parsed.start, parsed.end + 1);
+  const headers = new Headers(cachedResponse.headers);
+  if (!headers.has('Content-Type')) {
+    headers.set('Content-Type', 'application/pdf');
+  }
+  headers.set('Content-Range', `bytes ${parsed.start}-${parsed.end}/${total}`);
+  headers.set('Content-Length', String(sliced.byteLength));
+  headers.set('Accept-Ranges', 'bytes');
+
+  return new Response(sliced, {
+    status: 206,
+    statusText: 'Partial Content',
+    headers
+  });
+}
+
+// Lokale PDFs: mit Netz immer die aktuelle Datei vom Server (Network-First),
+// ohne Netz die offline gespeicherte Fassung aus dem PDF-Cache.
+async function handleLocalPdfFetch(request) {
+  try {
+    return await fetch(request);
+  } catch (_) {
+    // Netz nicht erreichbar -> Offline-Fassung aus dem PDF-Cache
+  }
+  const pdfCache = await caches.open(PDF_CACHE_NAME);
+  const cachedPdf = await pdfCache.match(request.url);
+  if (cachedPdf) {
+    const rangeHeader = request.headers.get('range');
+    if (rangeHeader) {
+      return createRangeResponse(cachedPdf, rangeHeader);
+    }
+    return cachedPdf;
+  }
+  return new Response(
+    'Dieses PDF ist aktuell nicht offline gespeichert. Bitte verbinde dich mit dem Internet und tippe bei dem Dokument auf „Offline speichern“.',
+    { status: 503, statusText: 'Service Unavailable', headers: { 'Content-Type': 'text/plain; charset=utf-8' } }
+  );
+}
+
+// Prüft, ob ein Abruf die Sperr-Datei data/sperre.json betrifft (App-Sperre)
+function isAppLockRequest(requestUrl) {
+  try {
+    return /\/data\/sperre\.json$/.test(new URL(requestUrl).pathname);
+  } catch (e) {
+    return false;
+  }
+}
+
+// Prüft, ob eine Antwort im App-Cache landen darf: nur erfolgreiche eigene Dateien,
+// keine API-Aufrufe und keine Adressen mit Token, Einladung oder Freischaltung.
+function shouldCacheNetworkResponse(requestUrl, baseOrigin, response) {
+  if (!response || response.status !== 200) return false;
+  try {
+    const parsed = new URL(requestUrl);
+    if (baseOrigin && parsed.origin !== baseOrigin) return false;
+    if (parsed.pathname.includes('/api/')) return false;
+    const sensitiveParams = ['token', 'invite', 'ctoken', 'unlock'];
+    if (sensitiveParams.some((key) => parsed.searchParams.has(key))) return false;
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+// Sucht ohne Netz eine passende Antwort im App-Cache: erst genau, dann ohne Cache-Buster (?v=...),
+// bei Seitenaufrufen zuletzt index.html.
+async function matchCachedFallback(request) {
+  const cache = await caches.open(CACHE_NAME);
+  const exact = await cache.match(request);
+  if (exact) return exact;
+
+  const ignoreSearchMatch = await cache.match(request, { ignoreSearch: true });
+  if (ignoreSearchMatch) return ignoreSearchMatch;
+
+  if (request.mode === 'navigate') {
+    const indexFallback = await cache.match('./index.html');
+    if (indexFallback) return indexFallback;
+  }
+  return undefined;
+}
+
+// Alle Abrufe: PDFs gesondert, sonst Network-First. Erfolgreiche Antworten aktualisieren den Cache,
+// ohne Netz greift der Cache.
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
+
+  const baseOrigin = self.location && self.location.origin;
+  // App-Sperre nie aus dem Cache und nie hineinlegen: der Browser fragt direkt das Netz,
+  // ohne Netz scheitert der Abruf und die App nutzt den gemerkten Zustand.
+  if (isAppLockRequest(event.request.url)) return;
+
+  if (isLocalPdfRequest(event.request.url, baseOrigin)) {
+    event.respondWith(handleLocalPdfFetch(event.request));
+    return;
+  }
+
   event.respondWith(
     fetch(event.request)
       .then((networkResponse) => {
-        if (networkResponse && networkResponse.status === 200) {
+        if (shouldCacheNetworkResponse(event.request.url, baseOrigin, networkResponse)) {
           const responseClone = networkResponse.clone();
           caches.open(CACHE_NAME).then((cache) => {
             cache.put(event.request, responseClone);
@@ -57,8 +258,6 @@ self.addEventListener('fetch', (event) => {
         }
         return networkResponse;
       })
-      .catch(() => {
-        return caches.match(event.request);
-      })
+      .catch(() => matchCachedFallback(event.request))
   );
 });

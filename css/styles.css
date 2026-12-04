@@ -17,6 +17,10 @@
   --border-color: #E2E8F0;
   --input-border: #CBD5E1;
 
+  --accent-text: var(--fw-red);
+  --danger-label: #DC2626;
+  --exam-box-title: #EF4444;
+
   --success-bg: #DCFCE7;
   --success-border: #16A34A;
   --success-text: #14532D;
@@ -38,17 +42,21 @@
 }
 
 [data-theme="dark"] {
-  --fw-red-light: rgba(239, 68, 68, 0.2);
+  --fw-red-light: rgba(239, 68, 68, 0.18);
   --bg-main: #0B1120;
   --bg-card: #1E293B;
   --bg-subtle: #0F172A;
-  --bg-selected-red: rgba(220, 38, 38, 0.16);
-  --border-selected-red: rgba(248, 113, 113, 0.35);
+  --bg-selected-red: #273549;
+  --border-selected-red: #475569;
 
   --text-main: #F8FAFC;
   --text-muted: #94A3B8;
   --border-color: #334155;
   --input-border: #475569;
+
+  --accent-text: #FCA5A5;
+  --danger-label: #FCA5A5;
+  --exam-box-title: #F8FAFC;
 
   --success-bg: rgba(22, 163, 74, 0.22);
   --success-border: #22C55E;
@@ -312,6 +320,7 @@ html, body {
 }
 
 .badge-red { background: var(--fw-red-light); color: #EF4444; }
+[data-theme="dark"] .badge-red { background: var(--fw-red-light); color: #FCA5A5; border: 1px solid rgba(252, 165, 165, 0.28); }
 .badge-green { background: var(--success-bg); color: var(--success-border); }
 .badge-blue { background: var(--exam-bg); color: var(--exam-border); }
 .badge-slate { background: var(--bg-subtle); color: var(--text-muted); border: 1px solid var(--border-color); }
@@ -380,6 +389,11 @@ html, body {
   border: 1.5px solid rgba(239, 68, 68, 0.5);
 }
 
+[data-theme="dark"] .btn-danger-outline {
+  color: #FCA5A5;
+  border-color: rgba(252, 165, 165, 0.45);
+}
+
 .btn-sm {
   padding: 8px 12px;
   font-size: 0.82rem;
@@ -387,12 +401,6 @@ html, body {
 }
 
 /* ==================== CATALOG SELECTOR & PROGRESS ==================== */
-.catalog-grid {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 10px;
-}
-
 .catalog-item {
   display: flex;
   align-items: center;
@@ -410,6 +418,12 @@ html, body {
   border-color: #EF4444;
   background: var(--bg-selected-red);
   box-shadow: 0 2px 10px rgba(198, 40, 40, 0.12);
+}
+
+[data-theme="dark"] .catalog-item.selected {
+  border-color: #94A3B8;
+  background: var(--bg-selected-red);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25);
 }
 
 .catalog-icon {
@@ -440,6 +454,16 @@ html, body {
 .catalog-meta {
   font-size: 0.78rem;
   color: var(--text-muted);
+}
+
+/* Name des gewählten Fragebogens bei Übung und Prüfung; lange Titel mit „…“ kürzen */
+.catalog-label {
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: var(--text-main);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* ==================== PROGRESS BAR ==================== */
@@ -773,6 +797,12 @@ html, body {
   animation: fadeIn 0.22s ease;
 }
 
+.explanation-unverified {
+  margin-top: 8px;
+  font-size: 0.76rem;
+  color: var(--text-muted);
+}
+
 .practice-hint-banner {
   margin-top: 14px;
   padding: 12px 14px;
@@ -903,6 +933,133 @@ html, body {
   border-color: var(--fw-red);
 }
 
+/* ===== Merkliste (Stern) & Gezielt-üben-Auswahl ===== */
+.bookmark-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 32px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1.5px solid var(--border-color);
+  background: var(--bg-card);
+  color: var(--text-main);
+  font-size: 0.78rem;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.bookmark-btn.active {
+  border-color: #D97706;
+  background: #FEF3C7;
+  color: #92400E;
+}
+
+[data-theme="dark"] .bookmark-btn.active {
+  border-color: #F59E0B;
+  background: rgba(245, 158, 11, 0.18);
+  color: #FCD34D;
+}
+
+/* Fehler melden (Admin-, Partner- & Entwicklergeräte) */
+.report-btn.active {
+  border-color: var(--fw-red);
+  background: #FEE2E2;
+  color: #991B1B;
+}
+
+[data-theme="dark"] .report-btn.active {
+  border-color: #F87171;
+  background: rgba(248, 113, 113, 0.18);
+  color: #FCA5A5;
+}
+
+.report-excerpt {
+  margin: 0 0 10px 0;
+  font-size: 0.82rem;
+  font-style: italic;
+  color: var(--text-muted);
+}
+
+.report-item {
+  padding: 12px;
+  border: 1.5px solid var(--border-color);
+  border-radius: var(--radius-md);
+  background: var(--bg-subtle);
+}
+
+.targeted-list-options {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.targeted-list-option {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  border: 2px solid var(--border-color);
+  background: var(--bg-subtle);
+  color: var(--text-main);
+  cursor: pointer;
+  text-align: left;
+}
+
+.targeted-list-option input {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  accent-color: var(--fw-red);
+  cursor: pointer;
+}
+
+.targeted-list-option.selected {
+  border-color: #EF4444;
+  background: var(--bg-selected-red);
+}
+
+[data-theme="dark"] .targeted-list-option.selected {
+  border-color: #94A3B8;
+}
+
+.targeted-list-option.empty {
+  opacity: 0.65;
+}
+
+.targeted-list-text {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 0.88rem;
+}
+
+.targeted-list-text span {
+  font-size: 0.76rem;
+  color: var(--text-muted);
+}
+
+.targeted-list-count {
+  min-width: 34px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: var(--bg-card);
+  border: 1.5px solid var(--border-color);
+  font-weight: 900;
+  font-size: 0.85rem;
+  text-align: center;
+}
+
+.targeted-list-total {
+  font-size: 0.88rem;
+  color: var(--text-main);
+  margin-bottom: 14px;
+  text-align: center;
+}
+
 .review-item {
   border-radius: var(--radius-md);
   padding: 14px;
@@ -945,6 +1102,214 @@ html, body {
   box-shadow: var(--shadow-lg);
 }
 
+/* ==================== APP-SPERRE (data/sperre.json) ==================== */
+/* Vollflächig über der ganzen App; Hintergrund wie der Sperrbildschirm, Karte folgt Hell- und Dunkelmodus */
+.app-lock-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  overflow-y: auto;
+  background: linear-gradient(135deg, #0F172A 0%, #1E293B 100%);
+}
+
+.app-lock-box {
+  max-width: 440px;
+  width: 100%;
+  text-align: center;
+  padding: 32px 24px;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.55);
+}
+
+.app-lock-logo {
+  display: block;
+  width: 84px;
+  height: 84px;
+  margin: 0 auto 14px auto;
+  border-radius: 20px;
+  object-fit: cover;
+  border: 2px solid var(--border-color);
+  box-shadow: 0 6px 20px rgba(198, 40, 40, 0.35);
+}
+
+.app-lock-title {
+  margin: 0 0 4px 0;
+  font-size: 1.4rem;
+  font-weight: 900;
+  letter-spacing: 0.03em;
+  color: var(--text-main);
+}
+
+.app-lock-title span {
+  color: var(--accent-text);
+}
+
+.app-lock-claim {
+  margin-bottom: 20px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-muted);
+}
+
+.app-lock-text {
+  margin: 0 0 18px 0;
+  padding: 14px;
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--text-main);
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+}
+
+.app-lock-text:last-child {
+  margin-bottom: 0;
+}
+
+/* ==================== EINFÜHRUNG (BEDIENUNGSANLEITUNG) ==================== */
+.intro-box {
+  max-width: 440px;
+  touch-action: pan-y;
+}
+
+.intro-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 32px;
+  margin-bottom: 6px;
+}
+
+.intro-step {
+  font-size: 0.74rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.intro-skip {
+  background: none;
+  border: none;
+  padding: 6px 4px;
+  font: inherit;
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.intro-skip:hover {
+  color: var(--text-main);
+}
+
+.intro-page {
+  text-align: center;
+  min-height: 260px;
+  animation: fadeIn 0.25s ease;
+}
+
+.intro-icon {
+  display: inline-block;
+  font-size: 3.6rem;
+  line-height: 1;
+  margin: 6px 0 12px 0;
+  animation: introFloat 2.6s ease-in-out infinite;
+}
+
+.intro-title {
+  margin: 0 0 10px 0;
+  font-size: 1.25rem;
+  font-weight: 900;
+  color: var(--text-main);
+}
+
+.intro-text {
+  font-size: 0.9rem;
+  line-height: 1.55;
+  color: var(--text-main);
+  text-align: left;
+}
+
+.intro-text p {
+  margin: 0 0 10px 0;
+}
+
+.intro-dots {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin: 10px 0 16px 0;
+}
+
+.intro-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--border-color);
+  transition: width 0.2s ease, background 0.2s ease;
+}
+
+.intro-dot.active {
+  width: 22px;
+  border-radius: 4px;
+  background: var(--accent-text);
+}
+
+.intro-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.intro-actions .btn {
+  flex: 1;
+}
+
+/* Niedrige Bildschirme (z. B. iPhone): kompakter, damit die Schaltflächen ohne Scrollen sichtbar bleiben */
+@media (max-height: 760px) {
+  .intro-page {
+    min-height: 0;
+  }
+
+  .intro-icon {
+    font-size: 2.6rem;
+    margin: 2px 0 8px 0;
+  }
+
+  .intro-title {
+    margin-bottom: 8px;
+  }
+
+  .intro-dots {
+    margin: 6px 0 12px 0;
+  }
+}
+
+@keyframes introFloat {
+  0%, 100% { transform: translateY(0) scale(1); }
+  50% { transform: translateY(-6px) scale(1.06); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .intro-page,
+  .intro-icon {
+    animation: none;
+  }
+
+  .intro-dot {
+    transition: none;
+  }
+}
+
 /* ==================== DEVELOPER EDITOR ==================== */
 .dev-question-row {
   display: flex;
@@ -977,4 +1342,84 @@ html, body {
 .color-swatch.selected {
   border-color: var(--text-main);
   transform: scale(1.1);
+}
+
+/* ==================== ANLEITUNG (js/app-help.js) ==================== */
+.help-topics {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.help-topic {
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  background: var(--bg-subtle);
+}
+
+.help-topic summary {
+  padding: 12px 14px;
+  font-weight: 800;
+  font-size: 0.92rem;
+  color: var(--text-main);
+  cursor: pointer;
+}
+
+.help-topic[open] summary {
+  border-bottom: 1px solid var(--border-color);
+}
+
+.help-body {
+  padding: 12px 14px;
+  font-size: 0.88rem;
+  line-height: 1.6;
+  color: var(--text-main);
+}
+
+.help-body p {
+  margin: 0 0 10px 0;
+}
+
+.help-body ul,
+.help-body ol {
+  margin: 0 0 10px 0;
+  padding-left: 20px;
+}
+
+.help-body li {
+  margin-bottom: 6px;
+}
+
+.help-figure {
+  margin: 0 0 12px 0;
+  text-align: center;
+}
+
+.help-figure img {
+  max-width: 100%;
+  max-height: 520px;
+  border-radius: 10px;
+  border: 1px solid var(--border-color);
+  box-shadow: var(--shadow-sm);
+}
+
+/* Abbild eines Knopfs im Anleitungstext: sieht aus wie der Knopf, reagiert aber nicht */
+.help-btn-sample {
+  display: inline-flex;
+  padding: 2px 8px;
+  min-height: 0;
+  margin: 1px 0;
+  font-size: 0.78rem;
+  line-height: 1.5;
+  vertical-align: baseline;
+  white-space: nowrap;
+  pointer-events: none;
+  cursor: default;
+}
+
+.help-btn-lock {
+  background: #EF4444;
+  color: #FFFFFF;
+  border: none;
+  font-weight: 700;
 }

@@ -8,7 +8,7 @@ window.DEFAULT_DOCUMENTS = [
     "category": "Lehrgangsunterlage",
     "description": "",
     "url": "docs/MTA_Rechtsgrundlagen und Organisation.pdf",
-    "size": "",
+    "size": "179 KB",
     "date": "2026-10-30",
     "id": "doc_1793390145462"
   },
@@ -17,7 +17,7 @@ window.DEFAULT_DOCUMENTS = [
     "category": "Lehrgangsunterlage",
     "description": "",
     "url": "docs/MTA_Mindestausrüstung_persönliche_Schutzausrüstung.pdf",
-    "size": "",
+    "size": "715 KB",
     "date": "2026-10-30",
     "id": "doc_1793390118927"
   },
@@ -26,7 +26,7 @@ window.DEFAULT_DOCUMENTS = [
     "category": "Lehrgangsunterlage",
     "description": "",
     "url": "docs/MTA_Gerätekunde Schläuche.pdf",
-    "size": "",
+    "size": "808 KB",
     "date": "2026-10-30",
     "id": "doc_1793390075652"
   },
@@ -35,7 +35,7 @@ window.DEFAULT_DOCUMENTS = [
     "category": "Lehrgangsunterlage",
     "description": "",
     "url": "docs/MTA_Fahrzeugkunde.pdf",
-    "size": "",
+    "size": "955 KB",
     "date": "2026-10-30",
     "id": "doc_1793389905958"
   },
