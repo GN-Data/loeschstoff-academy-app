@@ -16,7 +16,7 @@
       {
         "number": 1,
         "question": "Mit welchem Gesetz wird das Feuerwehrwesen in Bayern geregelt?",
-        "explanation": "",
+        "explanation": "Das Feuerwehrwesen in Bayern ist im Bayerischen Feuerwehrgesetz (BayFwG) geregelt, ergänzt durch die zugehörige Ausführungsverordnung.",
         "answers": [
           {
             "text": "Bayerisches Katastrophenschutzgesetz",
@@ -35,7 +35,7 @@
       {
         "number": 2,
         "question": "Was zählt zu den Pflichtaufgaben der Feuerwehr?",
-        "explanation": "",
+        "explanation": "Pflichtaufgaben der gemeindlichen Feuerwehren sind der abwehrende Brandschutz und der technische Hilfsdienst bei Unglücksfällen und Notständen.",
         "answers": [
           {
             "text": "Anbringen von Dekorationen",
@@ -54,7 +54,7 @@
       {
         "number": 3,
         "question": "Wer darf Personen zur Hilfeleistung verpflichten?",
-        "explanation": "",
+        "explanation": "Der Einsatzleiter darf zur Gefahrenabwehr andere Personen zur Hilfeleistung heranziehen, wenn das erforderlich ist.",
         "answers": [
           {
             "text": "Nur der Einsatzleiter",
@@ -73,7 +73,7 @@
       {
         "number": 4,
         "question": "Wer hat für die ordnungsgemäße Ausrüstung der Feuerwehr zu sorgen?",
-        "explanation": "",
+        "explanation": "Die Gemeinde ist Träger der Feuerwehr und muss sie ordnungsgemäß aufstellen, ausrüsten und unterhalten.",
         "answers": [
           {
             "text": "Gemeinde",
@@ -92,7 +92,7 @@
       {
         "number": 5,
         "question": "Ab wann dürfen Feuerwehranwärter an Einsätzen teilnehmen?",
-        "explanation": "",
+        "explanation": "Feuerwehranwärter dürfen erst nach abgeschlossenem Basismodul, ab 16 Jahren und mit Zustimmung des Kommandanten an Einsätzen teilnehmen.",
         "answers": [
           {
             "text": "Truppführerausbildung muss abgeschlossen sein",
@@ -111,7 +111,7 @@
       {
         "number": 6,
         "question": "Welche Pflicht besteht für Feuerwehrdienstleistende?",
-        "explanation": "",
+        "explanation": "Nach der Alarmierung müssen sich Feuerwehrdienstleistende unverzüglich am Gerätehaus einfinden.",
         "answers": [
           {
             "text": "Unverzüglich am Gerätehaus einfinden",
@@ -130,7 +130,7 @@
       {
         "number": 7,
         "question": "Wer übernimmt die Lohnfortzahlung eines Arbeitnehmers während der Arbeitszeit?",
-        "explanation": "",
+        "explanation": "Der Arbeitgeber zahlt das Entgelt während des Einsatzes weiter und kann sich die Kosten von der Gemeinde erstatten lassen.",
         "answers": [
           {
             "text": "Feuerwehr",
@@ -149,7 +149,7 @@
       {
         "number": 8,
         "question": "Wer ist für die Ernennung von Dienstgraden in der Feuerwehr zuständig?",
-        "explanation": "",
+        "explanation": "Dienstgrade werden in der Feuerwehr vom Kommandanten verliehen.",
         "answers": [
           {
             "text": "Bürgermeister",
@@ -168,7 +168,7 @@
       {
         "number": 9,
         "question": "Wozu ist jeder Bürger bei Wahrnehmung eines Brandes verpflichtet?",
-        "explanation": "",
+        "explanation": "Wer einen Brand bemerkt, muss ihn unverzüglich melden und, soweit zumutbar, einen Löschversuch unternehmen.",
         "answers": [
           {
             "text": "Hat keine Verpflichtung",
@@ -187,7 +187,7 @@
       {
         "number": 10,
         "question": "Was ist bei Dienstverhinderung zu veranlassen?",
-        "explanation": "",
+        "explanation": "Wer nicht zum Dienst kommen kann, entschuldigt sich rechtzeitig beim Kommandanten oder beim nächsten Vorgesetzten.",
         "answers": [
           {
             "text": "Es ist nichts zu veranlassen",
@@ -206,7 +206,7 @@
       {
         "number": 11,
         "question": "Das Mindestalter für die Aufnahme in die Freiwillige Feuerwehr als gemeinschaftliche Einrichtung beträgt?",
-        "explanation": "",
+        "explanation": "In die Freiwillige Feuerwehr kann man ab 12 Jahren aufgenommen werden (Jugendfeuerwehr).",
         "answers": [
           {
             "text": "12 Jahre",
@@ -225,7 +225,7 @@
       {
         "number": 12,
         "question": "Bei welchem Versicherungsträger sind Feuerwehrdienstleistende gegen Körperschäden versichert?",
-        "explanation": "",
+        "explanation": "Feuerwehrdienstleistende sind bei der Kommunalen Unfallversicherung Bayern (KUVB) gesetzlich unfallversichert.",
         "answers": [
           {
             "text": "Berufsgenossenschaft Glas und Keramik",
@@ -244,7 +244,7 @@
       {
         "number": 13,
         "question": "Wer ist bei der Wahl des Kommandanten wahlberechtigt?",
-        "explanation": "",
+        "explanation": "Wahlberechtigt bei der Kommandantenwahl sind die Feuerwehrdienstleistenden und Feuerwehranwärter ab 16 Jahren, nicht die Vereinsmitglieder.",
         "answers": [
           {
             "text": "Alle Feuerwehrdienstleistenden und Feuerwehranwärter ab 16 Jahren",
@@ -263,7 +263,7 @@
       {
         "number": 14,
         "question": "Welche Arten von Feuerwehr nennt das bayerische Feuerwehrgesetz?",
-        "explanation": "",
+        "explanation": "Das BayFwG kennt Freiwillige Feuerwehren, Pflichtfeuerwehren, Berufsfeuerwehren und Werkfeuerwehren.",
         "answers": [
           {
             "text": "Bundesbahnfeuerwehr, Freiwillige Feuerwehr, Berufsfeuerwehr",
@@ -282,7 +282,7 @@
       {
         "number": 15,
         "question": "Rechte des Feuerwehrdienstleistenden sind?",
-        "explanation": "",
+        "explanation": "Zu den Rechten gehören Lohnfortzahlung, Versicherungsschutz bei Personen- und Sachschäden und die Freistellung vom Arbeitsplatz für Einsätze.",
         "answers": [
           {
             "text": "Lohnfortzahlung durch Arbeitgeber, Versicherungsschutz bei Personen- und Sachschäden, Freistellung bei Einsätzen",
@@ -301,7 +301,7 @@
       {
         "number": 16,
         "question": "Welche besonderen Aufgaben hat der Truppführer bei Anwendung der Unfallverhütungsvorschriften?",
-        "explanation": "",
+        "explanation": "Der Truppführer ist dafür verantwortlich, dass sein Trupp die zutreffenden Unfallverhütungsvorschriften einhält.",
         "answers": [
           {
             "text": "Der Truppführer muss prüfen, welche Bestimmungen der Unfallverhütungsvorschriften den Trupp betreffen",
@@ -320,7 +320,7 @@
       {
         "number": 17,
         "question": "Die Unfallverhütungsvorschrift (UVV) - Feuerwehr hat Gültigkeit …",
-        "explanation": "",
+        "explanation": "Die UVV Feuerwehren gilt für den gesamten Feuerwehrdienst, also für Einsätze, Übungen und Ausbildung.",
         "answers": [
           {
             "text": "Bei Einhaltung der Versicherungsbedingungen",
@@ -339,7 +339,7 @@
       {
         "number": 18,
         "question": "Sie bemerken als Truppführer, dass Ihr Truppmann die B-Druckschläuche falsch auswirft. Bis jetzt hat er sich noch nicht verletzt. Wie handeln Sie?",
-        "explanation": "",
+        "explanation": "Der Truppführer greift bei falschem Verhalten sofort ein, weist auf das richtige Vorgehen hin und überwacht es.",
         "answers": [
           {
             "text": "Ich muss ihn auf das fachgerechte Auswerfen hinweisen und überwachen",
@@ -358,7 +358,7 @@
       {
         "number": 19,
         "question": "Ein brennbarer, gasförmiger Stoff gehört zur Brandklasse…",
-        "explanation": "",
+        "explanation": "Brandklasse C umfasst Brände von Gasen, z. B. Propan, Methan oder Acetylen.",
         "answers": [
           {
             "text": "A",
@@ -377,7 +377,7 @@
       {
         "number": 20,
         "question": "Welche Aussage über brennbare Flüssigkeiten ist richtig?",
-        "explanation": "",
+        "explanation": "Bei brennbaren Flüssigkeiten brennen nur die Dämpfe über der Flüssigkeitsoberfläche, nicht die Flüssigkeit selbst.",
         "answers": [
           {
             "text": "Es brennen die Dämpfe und die Flüssigkeit selbst",
@@ -396,7 +396,7 @@
       {
         "number": 21,
         "question": "Wie kann sich die Verbrennungswärme ausbreiten?",
-        "explanation": "",
+        "explanation": "Wärme breitet sich durch Wärmestrahlung, Wärmeströmung (Konvektion) und Wärmeleitung aus.",
         "answers": [
           {
             "text": "Durch Wärmestrahlung, Wärmedurchfluss, Wärmeströmung",
@@ -415,7 +415,7 @@
       {
         "number": 22,
         "question": "Welche Stoffe gehören zur Brandklasse F?",
-        "explanation": "",
+        "explanation": "Brandklasse F umfasst Brände von Speiseölen und Speisefetten, z. B. in Fritteusen.",
         "answers": [
           {
             "text": "Feste Stoffe",
@@ -434,7 +434,7 @@
       {
         "number": 23,
         "question": "Wodurch kann ein Feuer gelöscht werden?",
-        "explanation": "",
+        "explanation": "Ein Feuer erlischt, wenn eine Voraussetzung fehlt; Wasser löscht vor allem durch Wärmeentzug (Abkühlen).",
         "answers": [
           {
             "text": "Entzug von Stickstoff",
@@ -453,7 +453,7 @@
       {
         "number": 24,
         "question": "Welche Voraussetzungen sind für das Brennen notwendig?",
-        "explanation": "",
+        "explanation": "Für eine Verbrennung müssen brennbarer Stoff, Sauerstoff und ausreichend Wärme (Zündtemperatur) zusammentreffen.",
         "answers": [
           {
             "text": "Es muss nur ein brennbarer Stoff vorhanden sein",
@@ -472,7 +472,7 @@
       {
         "number": 25,
         "question": "Welche Stoffe gehören zur Brandklasse B?",
-        "explanation": "",
+        "explanation": "Brandklasse B umfasst flüssige oder flüssig werdende Stoffe wie Benzin, Diesel oder Petroleum.",
         "answers": [
           {
             "text": "Benzin, Diesel, Petroleum",
@@ -491,7 +491,7 @@
       {
         "number": 26,
         "question": "Welche Stoffe gehören zur Brandklasse A?",
-        "explanation": "",
+        "explanation": "Brandklasse A umfasst feste, meist glutbildende Stoffe wie Holz, Papier oder Kohle.",
         "answers": [
           {
             "text": "Holz, Papier, Kohle",
@@ -510,7 +510,7 @@
       {
         "number": 27,
         "question": "Welcher Feuerlöscher ist für Brände fester glutbildender Stoffe besonders geeignet?",
-        "explanation": "",
+        "explanation": "Feste, glutbildende Stoffe (Brandklasse A) werden am besten mit Wasser gelöscht, weil es die Glut tief abkühlt.",
         "answers": [
           {
             "text": "Gaslöscher",
@@ -529,7 +529,7 @@
       {
         "number": 28,
         "question": "Wer ist für den feuerwehrtechnischen, richtigen Einsatz des befohlenen Löschmittels verantwortlich?",
-        "explanation": "",
+        "explanation": "Der Truppführer ist dafür verantwortlich, dass das befohlene Löschmittel richtig und wirksam eingesetzt wird.",
         "answers": [
           {
             "text": "Truppführer",
@@ -548,7 +548,7 @@
       {
         "number": 29,
         "question": "Wer ist für die Auswahl des einzusetzenden Löschmittels zuständig?",
-        "explanation": "",
+        "explanation": "Welches Löschmittel eingesetzt wird, entscheidet der Einheitsführer, also der Gruppen- oder Einsatzführer.",
         "answers": [
           {
             "text": "Gruppenführer oder Einsatzführer",
@@ -567,7 +567,7 @@
       {
         "number": 30,
         "question": "Wer ist für die Durchführung der Löschtechnik des Trupps verantwortlich?",
-        "explanation": "",
+        "explanation": "Wie der Trupp das Löschmittel einsetzt (Löschtechnik), verantwortet der Truppführer.",
         "answers": [
           {
             "text": "Truppführer",
@@ -586,7 +586,7 @@
       {
         "number": 31,
         "question": "Kann es durch falschen Strahlrohreinsatz bei der Brandbekämpfung zu einer Vergrößerung der Gefahr kommen?",
-        "explanation": "",
+        "explanation": "Falscher Strahlrohreinsatz kann Gefahren vergrößern, z. B. Wasser auf brennendes Fett (Fettexplosion) oder Aufwirbeln von Staub (Staubexplosion).",
         "answers": [
           {
             "text": "Ja, z. B. Fettexplosion oder Staubexplosion",
@@ -605,7 +605,7 @@
       {
         "number": 32,
         "question": "Wie verhält sich Wasser beim Verdampfen?",
-        "explanation": "",
+        "explanation": "Aus 1 Liter Wasser entstehen beim Verdampfen etwa 1.700 Liter Wasserdampf.",
         "answers": [
           {
             "text": "Sehr starke Volumenvergrößerung",
@@ -624,7 +624,7 @@
       {
         "number": 33,
         "question": "Untrügliches Zeichen dafür, dass das Löschmittel Wasser seine Wirkung getan hat, ist die Dampfbildung über dem Brandherd. Es gilt „Strahlrohr schließen“, wenn…",
-        "explanation": "",
+        "explanation": "Steigt nur noch weißer Wasserdampf statt dunklem Rauch auf, ist das Feuer abgekühlt und das Strahlrohr wird geschlossen, um Wasserschaden zu vermeiden.",
         "answers": [
           {
             "text": "kein dunkler Rauch, sondern nur weißer Wasserdampf aufsteigt",
@@ -643,7 +643,7 @@
       {
         "number": 34,
         "question": "Welchen Nachteil hat der Sprühstrahl gegenüber dem Vollstrahl?",
-        "explanation": "",
+        "explanation": "Der Sprühstrahl kühlt besser, hat aber eine geringere Wurfweite und Wurfhöhe als der Vollstrahl.",
         "answers": [
           {
             "text": "Der Sprühstrahl hat eine geringere Wurfweite und Wurfhöhe",
@@ -662,7 +662,7 @@
       {
         "number": 35,
         "question": "Welches Feuerwehrfahrzeug hat eine Löschgruppe als Besatzung?",
-        "explanation": "",
+        "explanation": "Das HLF ist ein Löschgruppenfahrzeug und hat eine Gruppe (1/8) als Besatzung.",
         "answers": [
           {
             "text": "TSF",
@@ -681,7 +681,7 @@
       {
         "number": 36,
         "question": "Welche Steckleiter befindet sich in der Regel auf dem Dach eines TSF-W?",
-        "explanation": "",
+        "explanation": "Auf dem Dach eines TSF-W wird in der Regel eine zweiteilige Steckleiter mitgeführt.",
         "answers": [
           {
             "text": "Einteilige Steckleiter",
@@ -700,7 +700,7 @@
       {
         "number": 37,
         "question": "Welches Feuerlöschfahrzeug besitzt keinen Löschwassertank?",
-        "explanation": "",
+        "explanation": "Das TSF hat keinen Löschwassertank; das TSF-W dagegen schon.",
         "answers": [
           {
             "text": "LF 20",
@@ -719,7 +719,7 @@
       {
         "number": 38,
         "question": "Auf welchem Feuerlöschfahrzeug ist die Ausstattung zur erweiterten technischen Hilfeleistung verladen?",
-        "explanation": "",
+        "explanation": "Das HLF führt zusätzlich Geräte für die erweiterte technische Hilfeleistung mit, z. B. Rettungsschere und Spreizer.",
         "answers": [
           {
             "text": "LF",
@@ -738,7 +738,7 @@
       {
         "number": 39,
         "question": "Für wie viel Feuerwehrdienstleistende ist die Beladung von TSA, TSF und TSF-W ausgelegt?",
-        "explanation": "",
+        "explanation": "TSA, TSF und TSF-W sind mit ihrer Beladung für eine Gruppe (1/8) ausgelegt, auch wenn das TSF nur eine Staffel befördert.",
         "answers": [
           {
             "text": "Für einen Trupp 1/1",
@@ -757,7 +757,7 @@
       {
         "number": 40,
         "question": "Wie viele Atemschutzgeräte werden üblicherweise auf Feuerlöschfahrzeugen (Tanklöschfahrzeuge ausgenommen) mit Atemschutzausstattung mitgeführt?",
-        "explanation": "",
+        "explanation": "Löschfahrzeuge mit Atemschutz führen üblicherweise 4 Atemschutzgeräte mit, also für zwei Trupps.",
         "answers": [
           {
             "text": "2",
@@ -776,7 +776,7 @@
       {
         "number": 41,
         "question": "Für wie viele Feuerwehrdienstleistende bietet die Atemschutzausstattung von Löschfahrzeugen (Tanklöschfahrzeuge ausgenommen) üblicherweise Schutz?",
-        "explanation": "",
+        "explanation": "Die Atemschutzausstattung reicht üblicherweise für zwei Trupps, z. B. Angriffs- und Wassertrupp.",
         "answers": [
           {
             "text": "Für einen Trupp",
@@ -795,7 +795,7 @@
       {
         "number": 42,
         "question": "Was bedeutet die Bezeichnung LF 10?",
-        "explanation": "",
+        "explanation": "Die Zahl im Fahrzeugnamen LF 10 steht für die eingebaute Pumpe FPN 10-1000.",
         "answers": [
           {
             "text": "Löschgruppenfahrzeug mit einer zulässigen Gesamtmasse von 10 t",
@@ -814,7 +814,7 @@
       {
         "number": 43,
         "question": "Was bedeutet die Bezeichnung FPN 10-1000?",
-        "explanation": "",
+        "explanation": "FPN 10-1000 bedeutet: Feuerlöschkreiselpumpe Normaldruck mit 1.000 l/min Nennförderstrom bei 10 bar Nennförderdruck.",
         "answers": [
           {
             "text": "Feuerlöschkreiselpumpe Normaldruck mit einer Nennförderstrecke von 1000 m bei einem Nennförderdruck von 10 bar",
@@ -833,7 +833,7 @@
       {
         "number": 44,
         "question": "Wie wird die Tragkraftspritze TS (tragbare Feuerlöschkreiselpumpe) nach Norm bezeichnet?",
-        "explanation": "",
+        "explanation": "Die Tragkraftspritze heißt nach Norm PFPN (Portable Fire Pump Normal Pressure), z. B. PFPN 10-1000.",
         "answers": [
           {
             "text": "FPN (Fire Pump Pressure)",
@@ -852,7 +852,7 @@
       {
         "number": 45,
         "question": "Welches Feuerwehrfahrzeug hat die Staffel als Besatzung?",
-        "explanation": "",
+        "explanation": "Das TSF ist ein Staffelfahrzeug und hat eine Staffel (1/5) als Besatzung.",
         "answers": [
           {
             "text": "HLF",
@@ -871,7 +871,7 @@
       {
         "number": 46,
         "question": "Welches Feuerwehrfahrzeug hat einen Trupp als Besatzung?",
-        "explanation": "",
+        "explanation": "Der Rüstwagen (RW) hat einen Trupp (1/2) als Besatzung.",
         "answers": [
           {
             "text": "TSF",
@@ -890,7 +890,7 @@
       {
         "number": 47,
         "question": "Welche Aussage trifft auf ein MLF zu?",
-        "explanation": "",
+        "explanation": "Das MLF befördert eine Staffel, ist aber für eine Gruppe beladen.",
         "answers": [
           {
             "text": "Besatzung für eine Gruppe; Beladung für eine Gruppe; 1200 l Löschwasserbehälter",
@@ -909,7 +909,7 @@
       {
         "number": 48,
         "question": "Welche aktuellen Fahrzeugtypen gehören zur Gruppe der Feuerlöschfahrzeuge?",
-        "explanation": "",
+        "explanation": "LF 10, HLF 10 und LF 20 sind aktuelle Löschgruppenfahrzeuge und gehören zu den Feuerlöschfahrzeugen.",
         "answers": [
           {
             "text": "GW-L; TSF; RW",
@@ -928,7 +928,7 @@
       {
         "number": 49,
         "question": "Welche Verwendung hat das LF 20 KatS?",
-        "explanation": "",
+        "explanation": "Das LF 20 KatS dient der Brandbekämpfung, der Wasserförderung über lange Wege und der technischen Hilfeleistung im Katastrophenschutz.",
         "answers": [
           {
             "text": "Rettung von Personen aus Höhen",
@@ -947,7 +947,7 @@
       {
         "number": 50,
         "question": "Welche Besatzung hat ein TLF 3000?",
-        "explanation": "",
+        "explanation": "Das TLF 3000 hat einen Trupp (1/2) als Besatzung.",
         "answers": [
           {
             "text": "Staffel 1/5",
@@ -966,7 +966,7 @@
       {
         "number": 51,
         "question": "Wie viel Liter Löschwasser führt ein TLF 4000 mit?",
-        "explanation": "",
+        "explanation": "Die Zahl beim TLF gibt den Löschwasservorrat an: Das TLF 4000 führt mindestens 4.000 Liter mit.",
         "answers": [
           {
             "text": "400 l Löschwasser",
@@ -985,7 +985,7 @@
       {
         "number": 52,
         "question": "Wie viel Liter Löschwasser führt ein TSF mit?",
-        "explanation": "",
+        "explanation": "Das TSF hat keinen Löschwasserbehälter und führt deshalb kein Löschwasser mit.",
         "answers": [
           {
             "text": "500 l Löschwasser",
@@ -1004,7 +1004,7 @@
       {
         "number": 53,
         "question": "Welche ergänzende Schutzausrüstung kann der Einheitsführer bei Einsätzen mit gefährlichen Stoffen anfordern?",
-        "explanation": "",
+        "explanation": "Bei gefährlichen Stoffen kann der Einheitsführer ergänzende Schutzausrüstung anfordern, vor allem umluftunabhängigen Atemschutz (Pressluftatmer).",
         "answers": [
           {
             "text": "Schutzanzug Bayern 2000",
@@ -1023,7 +1023,7 @@
       {
         "number": 54,
         "question": "Welche Schutzhandschuhe sind bei der Behandlung von Verletzten zu verwenden?",
-        "explanation": "",
+        "explanation": "Bei der Versorgung von Verletzten werden Infektionsschutzhandschuhe getragen, um sich vor Krankheitserregern zu schützen.",
         "answers": [
           {
             "text": "Infektionsschutzhandschuhe",
@@ -1042,7 +1042,7 @@
       {
         "number": 55,
         "question": "Wozu dient die Kübelspritze?",
-        "explanation": "",
+        "explanation": "Die Kübelspritze eignet sich für kleine Brände, z. B. zum Ablöschen von Brandnestern und Entstehungsbränden.",
         "answers": [
           {
             "text": "Zum Löschen eines Großbrandes",
@@ -1061,7 +1061,7 @@
       {
         "number": 56,
         "question": "Welche Funktionsart kennt man bei tragbaren Feuerlöschern?",
-        "explanation": "",
+        "explanation": "Bei tragbaren Feuerlöschern unterscheidet man Dauerdrucklöscher und Aufladelöscher.",
         "answers": [
           {
             "text": "Durchladelöscher",
@@ -1080,7 +1080,7 @@
       {
         "number": 57,
         "question": "Was ist nach Beendigung des Einsatzes bei tragbaren Feuerlöschern (Pulver) zu beachten?",
-        "explanation": "",
+        "explanation": "Nach dem Einsatz wird der Pulverlöscher auf den Kopf gestellt und drucklos gemacht; danach muss er neu befüllt und geprüft werden.",
         "answers": [
           {
             "text": "Wenn der Feuerlöscher nur teilweise entleert wurde, kann er ohne weitere Überprüfung wieder für den nächsten Einsatz benutzt werden",
@@ -1099,7 +1099,7 @@
       {
         "number": 58,
         "question": "Welche Schläuche werden bei der Wasserentnahme aus Hydranten verwendet?",
-        "explanation": "",
+        "explanation": "Bei der Entnahme aus Hydranten steht das Wasser unter Druck, deshalb werden Druckschläuche verwendet.",
         "answers": [
           {
             "text": "Druckschläuche",
@@ -1118,7 +1118,7 @@
       {
         "number": 59,
         "question": "Wozu findet das Standrohr Verwendung?",
-        "explanation": "",
+        "explanation": "Das Standrohr wird auf den Unterflurhydranten gesetzt, um daraus Wasser zu entnehmen.",
         "answers": [
           {
             "text": "Zur Wasserentnahme aus Überflurhydranten",
@@ -1137,7 +1137,7 @@
       {
         "number": 60,
         "question": "Armaturen zur Löschmittelfortleitung sind:",
-        "explanation": "",
+        "explanation": "Zu den Armaturen der Löschmittelfortleitung gehören Sammelstück, Verteiler und Stützkrümmer.",
         "answers": [
           {
             "text": "Strahlrohre",
@@ -1156,7 +1156,7 @@
       {
         "number": 61,
         "question": "Welche Längen haben B-Druckschläuche nach gültiger Norm?",
-        "explanation": "",
+        "explanation": "Nach Norm gibt es B-Druckschläuche in den Längen 5 m, 20 m und 35 m.",
         "answers": [
           {
             "text": "15, 20 und 30 m",
@@ -1175,7 +1175,7 @@
       {
         "number": 62,
         "question": "Warum sind Hohlstrahlrohre für den Innenangriff anstelle von Mehrzweckstrahlrohren zu bevorzugen?",
-        "explanation": "",
+        "explanation": "Hohlstrahlrohre erzeugen feine Tropfen und lassen sich fein einstellen; damit erzielen sie eine bessere Kühl- und Löschwirkung.",
         "answers": [
           {
             "text": "Hohlstrahlrohre sind teurer",
@@ -1194,7 +1194,7 @@
       {
         "number": 63,
         "question": "Welche maximale Steighöhe kann in der Regel mit vier Steckleitern erreicht werden?",
-        "explanation": "",
+        "explanation": "Mit vier Steckleiterteilen erreicht man in der Regel höchstens das 2. Obergeschoss.",
         "answers": [
           {
             "text": "2. Obergeschoss",
@@ -1213,7 +1213,7 @@
       {
         "number": 64,
         "question": "Wo darf eine Feuerwehrleine nicht eingesetzt werden?",
-        "explanation": "",
+        "explanation": "Die Feuerwehrleine ist kein Sicherungsseil gegen Absturz; dafür ist ein Gerätesatz Absturzsicherung nötig.",
         "answers": [
           {
             "text": "Zum Hochziehen von Geräten",
@@ -1232,7 +1232,7 @@
       {
         "number": 65,
         "question": "Wozu dient die Tauchpumpe?",
-        "explanation": "",
+        "explanation": "Die Tauchpumpe wird zum Auspumpen von überfluteten Kellern, Schächten, Gruben und Behältern eingesetzt.",
         "answers": [
           {
             "text": "Zur Luftversorgung für Taucher",
@@ -1251,7 +1251,7 @@
       {
         "number": 66,
         "question": "Worauf ist bei der Inbetriebnahme eines Unterflurhydranten zu achten?",
-        "explanation": "",
+        "explanation": "Nur mit ganz heruntergeschraubter Klauenmutter lässt sich das Standrohr richtig auf den Hydranten setzen und danach festziehen.",
         "answers": [
           {
             "text": "Bei Frostgefahr die Straßenkappe mit Sand füllen",
@@ -1270,7 +1270,7 @@
       {
         "number": 67,
         "question": "Wann ist Feuerschutzschuhwerk zu tragen?",
-        "explanation": "",
+        "explanation": "Feuerwehrschutzschuhwerk gehört zur persönlichen Schutzausrüstung und wird bei Einsätzen und Übungen getragen.",
         "answers": [
           {
             "text": "Beim Feuerwehrfest",
@@ -1289,7 +1289,7 @@
       {
         "number": 68,
         "question": "Welche Einsatzgrundsätze für tragbare Feuerlöscher sind richtig?",
-        "explanation": "",
+        "explanation": "Größere Brände löscht man nach Möglichkeit mit mehreren Feuerlöschern gleichzeitig statt nacheinander.",
         "answers": [
           {
             "text": "Nach Möglichkeit mehrere Löscher gleichzeitig einsetzen",
@@ -1308,7 +1308,7 @@
       {
         "number": 69,
         "question": "Wie groß ist die Wasserabgabe bei CM-Strahlrohren mit Mundstück bei einem Strahlrohrdruck von ca. 5 bar?",
-        "explanation": "",
+        "explanation": "Ein CM-Strahlrohr mit Mundstück gibt bei etwa 5 bar rund 100 l/min ab, ohne Mundstück etwa 200 l/min.",
         "answers": [
           {
             "text": "ca. 200 l/min",
@@ -1327,7 +1327,7 @@
       {
         "number": 70,
         "question": "Welche Behandlung von Druckschläuchen nach dem Gebrauch (Einsatz) ist richtig?",
-        "explanation": "",
+        "explanation": "Druckschläuche werden nach jedem Gebrauch gereinigt, geprüft und getrocknet.",
         "answers": [
           {
             "text": "Nach jedem Gebrauch reinigen und trocknen",
@@ -1346,7 +1346,7 @@
       {
         "number": 71,
         "question": "Wie viele C-Schläuche befinden sich in der Regel in einem Schlauchtragekorb?",
-        "explanation": "",
+        "explanation": "Im Schlauchtragekorb befinden sich in der Regel drei C-Schläuche.",
         "answers": [
           {
             "text": "2",
@@ -1365,7 +1365,7 @@
       {
         "number": 72,
         "question": "Wie ist eine Person, die über tragbare Leitern gerettet werden soll, zu sichern?",
-        "explanation": "",
+        "explanation": "Eine Person, die über tragbare Leitern gerettet wird, sichert man mit einem Brustbund und Spierenstich als Knotensicherung.",
         "answers": [
           {
             "text": "Mit Brustbund und Spierenstich als Knotensicherung",
@@ -1384,15 +1384,15 @@
       {
         "number": 73,
         "question": "Welche ergänzende persönliche Ausrüstung ist beim Hilfeleistungseinsatz erforderlich?",
-        "explanation": "",
+        "explanation": "Bei der technischen Hilfeleistung schützen Gesichtsschutz vor Splittern und Infektionsschutzhandschuhe vor Krankheitserregern.",
         "answers": [
           {
             "text": "Vollschutzanzug, Gesichtsschutz",
-            "isCorrect": true
+            "isCorrect": false
           },
           {
             "text": "Gesichtsschutz, Infektionsschutzhandschuhe",
-            "isCorrect": false
+            "isCorrect": true
           },
           {
             "text": "Schnittschutz (Beinlinge), Infektionsschutzhandschuhe",
@@ -1403,7 +1403,7 @@
       {
         "number": 74,
         "question": "Wie groß muss der Abstand des Warndreiecks zur Unfallstelle sein, wenn sich der Unfall auf einer Straße mit Gegenverkehr außerhalb geschlossener Ortschaften ereignete?",
-        "explanation": "",
+        "explanation": "Außerhalb geschlossener Ortschaften wird das Warndreieck etwa 100 m vor der Unfallstelle aufgestellt.",
         "answers": [
           {
             "text": "ca. 50 m",
@@ -1422,7 +1422,7 @@
       {
         "number": 75,
         "question": "Warum wird beim Einsatz des B-Strahlrohres der Stützkrümmer verwendet?",
-        "explanation": "",
+        "explanation": "Der Stützkrümmer leitet die Rückstoßkräfte des B-Strahlrohres in den Boden ab und entlastet so den Trupp.",
         "answers": [
           {
             "text": "Um den Wasserdurchfluss zu vergrößern",
@@ -1441,7 +1441,7 @@
       {
         "number": 76,
         "question": "Wozu dient der Unterflurhydrantenschlüssel?",
-        "explanation": "",
+        "explanation": "Mit dem Unterflurhydrantenschlüssel öffnet man die Hydrantenabdeckung und das Ventil des Hydranten.",
         "answers": [
           {
             "text": "Öffnen der Hydrantenabdeckung und des Hydranten",
@@ -1460,7 +1460,7 @@
       {
         "number": 77,
         "question": "Wie viele Steckleiterteile dürfen höchstens zusammengesteckt werden?",
-        "explanation": "",
+        "explanation": "Es dürfen höchstens vier Steckleiterteile zusammengesteckt werden.",
         "answers": [
           {
             "text": "Drei Leiterteile",
@@ -1479,7 +1479,7 @@
       {
         "number": 78,
         "question": "Für welche Rettungshöhe ist ein Sprungpolster (SP16) maximal zugelassen?",
-        "explanation": "",
+        "explanation": "Das Sprungpolster SP 16 ist für Rettungshöhen bis höchstens 16 m zugelassen.",
         "answers": [
           {
             "text": "Max. 8 m",
@@ -1498,7 +1498,7 @@
       {
         "number": 79,
         "question": "Wer ordnet dem Truppführer die zu benutzende Schutzausrüstung an?",
-        "explanation": "",
+        "explanation": "Welche Schutzausrüstung zu benutzen ist, ordnet der Einheitsführer an.",
         "answers": [
           {
             "text": "Truppführer entscheidet selbst",
@@ -1517,7 +1517,7 @@
       {
         "number": 80,
         "question": "Auf was muss beim Aufstellen einer tragbaren Leiter u.a. geachtet werden?",
-        "explanation": "",
+        "explanation": "Eine tragbare Leiter braucht einen festen, ebenen und rutschsicheren Standplatz.",
         "answers": [
           {
             "text": "Auf einen Einstellwinkel von 15°",
@@ -1536,7 +1536,7 @@
       {
         "number": 81,
         "question": "In welchem Anstellwinkel soll eine tragbare Leiter aufgestellt werden?",
-        "explanation": "",
+        "explanation": "Tragbare Leitern werden mit einem Anstellwinkel von 65° bis 75° aufgestellt.",
         "answers": [
           {
             "text": "45° - 65°",
@@ -1555,7 +1555,7 @@
       {
         "number": 82,
         "question": "Mit welchem Knoten soll eine Schlauchleitung mit Strahlrohr befestigt werden, um sie in ein Obergeschoss hochzuziehen?",
-        "explanation": "",
+        "explanation": "Eine Schlauchleitung mit Strahlrohr wird mit Mastwurf und Halbschlag zum Hochziehen befestigt.",
         "answers": [
           {
             "text": "Kreuzknoten",
@@ -1574,7 +1574,7 @@
       {
         "number": 83,
         "question": "Was müssen Sie als Truppführer beim Aufstellen einer tragbaren Leiter u.a. beachten?",
-        "explanation": "",
+        "explanation": "Tragbare Leitern werden grundsätzlich immer gegen Umfallen und Wegrutschen gesichert.",
         "answers": [
           {
             "text": "Fußteil so nahe wie möglich an das Gebäude",
@@ -1593,7 +1593,7 @@
       {
         "number": 84,
         "question": "Wie viele Einsatzkräfte werden benötigt, um eine 4-teilige Steckleiter aufzustellen?",
-        "explanation": "",
+        "explanation": "Eine vierteilige Steckleiter wird von drei oder vier Einsatzkräften aufgestellt.",
         "answers": [
           {
             "text": "Zwei Personen",
@@ -1612,7 +1612,7 @@
       {
         "number": 85,
         "question": "Der Einsatzführer befiehlt Ihrem Trupp, mit einem Pulverlöscher im Freien einen Brand zu löschen. Was ist zu beachten?",
-        "explanation": "",
+        "explanation": "Im Freien wird mit dem Pulverlöscher in Windrichtung angegriffen, damit das Pulver nicht zurückgeweht wird.",
         "answers": [
           {
             "text": "Feuer gegen Windrichtung angreifen",
@@ -1631,7 +1631,7 @@
       {
         "number": 86,
         "question": "Zur Rettung und Sicherung wird ein Brustbund angelegt. Welche Knoten/Stiche werden zur Sicherung verwendet?",
-        "explanation": "",
+        "explanation": "Der Brustbund wird mit Pfahlstich und Spierenstich oder mit Pfahlstich und Kreuzschlag gesichert.",
         "answers": [
           {
             "text": "Zimmermannsschlag",
@@ -1650,7 +1650,7 @@
       {
         "number": 87,
         "question": "Es wird die Rettung einer Person über die Steckleiter befohlen. Welche Leine darf zur Sicherung der Person verwendet werden?",
-        "explanation": "",
+        "explanation": "Zum Retten und Sichern von Personen darf nur die Feuerwehrleine verwendet werden, nicht die Mehrzweckleine.",
         "answers": [
           {
             "text": "Mehrzweckleine",
@@ -1669,7 +1669,7 @@
       {
         "number": 88,
         "question": "Für welche Einsatzmöglichkeiten findet die Brechstange Anwendung?",
-        "explanation": "",
+        "explanation": "Die Brechstange wird als Hebel eingesetzt, z. B. zum Anheben oder Aufbrechen.",
         "answers": [
           {
             "text": "Um eine Kraft abzufedern",
@@ -1688,7 +1688,7 @@
       {
         "number": 89,
         "question": "Mit welcher Gangart können tragbare Leitern nach FwDV 10 „tragbare Leiter“ bestiegen werden?",
-        "explanation": "",
+        "explanation": "Tragbare Leitern werden im Pass- oder Kreuzgang bestiegen; die Hände umfassen dabei die Sprossen im Klammergriff.",
         "answers": [
           {
             "text": "Erlaubt ist nur der Kreuzgang, wobei die Sprossen im Klammergriff zu umfassen sind",
@@ -1707,7 +1707,7 @@
       {
         "number": 90,
         "question": "Welche Schaltmöglichkeiten müssen bei einem genormten Hohlstrahlrohr gegeben sein?",
-        "explanation": "",
+        "explanation": "Ein genormtes Hohlstrahlrohr lässt sich öffnen und schließen und in Strahlform und Durchflussmenge einstellen.",
         "answers": [
           {
             "text": "Sprühstrahl und Vollstrahl, Einstellmöglichkeit der Wasserstrahlform",
@@ -1726,7 +1726,7 @@
       {
         "number": 91,
         "question": "Welche Schaltstellungen besitzt ein Mehrzweckstrahlrohr?",
-        "explanation": "",
+        "explanation": "Das Mehrzweckstrahlrohr hat die Schaltstellungen Zu, Sprühstrahl und Vollstrahl.",
         "answers": [
           {
             "text": "Mittelstrahl, Strahlrohr auf/zu",
@@ -1745,7 +1745,7 @@
       {
         "number": 92,
         "question": "Sie haben als Trupp den Auftrag, mit einem Pulverlöscher einen Flüssigkeitsbrand zu bekämpfen. Auf was haben Sie zu achten?",
-        "explanation": "",
+        "explanation": "Bei Flüssigkeitsbränden wird das Pulver fächerförmig über die Oberfläche verteilt, damit die Flüssigkeit nicht aufgewirbelt wird.",
         "answers": [
           {
             "text": "Der Löschstrahl sollte direkt in die brennende Flüssigkeit geführt werden",
@@ -1764,7 +1764,7 @@
       {
         "number": 93,
         "question": "Darf der vorgehende Trupp die Steckleiter selbst sichern?",
-        "explanation": "",
+        "explanation": "Der Trupp darf die Steckleiter selbst sichern: Erst sichert der Truppmann und der Truppführer steigt auf, dann umgekehrt.",
         "answers": [
           {
             "text": "Nein, grundsätzlich nicht",
@@ -1783,7 +1783,7 @@
       {
         "number": 94,
         "question": "Wer kann eine Abweichung von der persönlichen Schutzausrüstung anordnen?",
-        "explanation": "",
+        "explanation": "Abweichungen von der vorgeschriebenen persönlichen Schutzausrüstung darf nur der Einheitsführer anordnen.",
         "answers": [
           {
             "text": "Der Truppführer",
@@ -1802,7 +1802,7 @@
       {
         "number": 95,
         "question": "Welche Lagerung für eine bewusstlose Person ist richtig?",
-        "explanation": "",
+        "explanation": "Bewusstlose mit normaler Atmung werden in die stabile Seitenlage gebracht, damit die Atemwege frei bleiben.",
         "answers": [
           {
             "text": "Kopf tief lagern",
@@ -1821,7 +1821,7 @@
       {
         "number": 96,
         "question": "Welche Aussage zu verletzten Personen, die noch im Fahrzeug sitzen, ist richtig?",
-        "explanation": "",
+        "explanation": "Ohne akute Gefahr bleiben Verletzte im Fahrzeug, bis der Rettungsdienst über die schonende Rettung entschieden hat.",
         "answers": [
           {
             "text": "Verletzte müssen immer schnellstmöglich aus dem Fahrzeug geholt werden",
@@ -1840,7 +1840,7 @@
       {
         "number": 97,
         "question": "Was gehört zur Überprüfung der lebenswichtigen Körperfunktionen?",
-        "explanation": "",
+        "explanation": "Zur Prüfung der Lebensfunktionen gehören Ansprechen, Anfassen bzw. Schütteln, Kontrolle des Mund- und Rachenraums und Prüfen der Atmung.",
         "answers": [
           {
             "text": "Ich sorge mit Rettungsdecke oder Krankenhausdecke für Wärmeerhalt",
@@ -1859,7 +1859,7 @@
       {
         "number": 98,
         "question": "Wie betreue ich als Ersthelfer (Feuerwehrdienstleistender) eine verletzte Person?",
-        "explanation": "",
+        "explanation": "Zur Betreuung gehört, Erste Hilfe zu leisten, beim Verletzten zu bleiben, ihn zu beruhigen und ihm zuzuhören.",
         "answers": [
           {
             "text": "Das ist nicht Aufgabe der Feuerwehr",
@@ -1878,7 +1878,7 @@
       {
         "number": 99,
         "question": "Wie erkenne ich die sichtbaren Schockanzeichen?",
-        "explanation": "",
+        "explanation": "Typische Schockanzeichen sind fahle Blässe, Frieren und kalter Schweiß auf der Stirn.",
         "answers": [
           {
             "text": "Schneller und gut tastbarer Puls",
@@ -1897,7 +1897,7 @@
       {
         "number": 100,
         "question": "Was unternehmen Sie bei einer starken Blutung (Schnittwunde)?",
-        "explanation": "",
+        "explanation": "Starke Blutungen werden mit einem Druckverband gestillt; der Rettungsdienst wird trotzdem verständigt.",
         "answers": [
           {
             "text": "Abbinden der Blutung z. B. am Arm",
@@ -1916,7 +1916,7 @@
       {
         "number": 101,
         "question": "Wie gehen Sie beim Vorfinden einer bewusstlosen Person vor?",
-        "explanation": "",
+        "explanation": "Bei Bewusstlosen werden zuerst Atmung und Mundraum kontrolliert, dann folgen stabile Seitenlage und Betreuung bis zum Eintreffen des Rettungsdienstes.",
         "answers": [
           {
             "text": "Den Verletzten in die stabile Seitenlage bringen",
@@ -1935,7 +1935,7 @@
       {
         "number": 102,
         "question": "Welche Einsatzgrundsätze gelten u. a. an der Einsatzstelle bezüglich der Einsatzhygiene?",
-        "explanation": "",
+        "explanation": "Im Gefahrenbereich wird nicht gegessen, getrunken oder geraucht, damit keine Schadstoffe in den Körper gelangen.",
         "answers": [
           {
             "text": "Wird erst durch den Einheitsführer bestimmt",
@@ -1954,7 +1954,7 @@
       {
         "number": 103,
         "question": "Welche Hygienemaßnahme ist beim Umgang mit Verletzten zu beachten?",
-        "explanation": "",
+        "explanation": "Beim Umgang mit Verletzten werden Infektionsschutzhandschuhe getragen; Feuerwehrhandschuhe schützen nicht vor Krankheitserregern.",
         "answers": [
           {
             "text": "Es ist ausreichend, nach dem Einsatz gründlich die Hände zu waschen",
@@ -1973,7 +1973,7 @@
       {
         "number": 104,
         "question": "Ein Feuerwehrangehöriger nimmt unter Medikamenteneinfluss an einem Einsatz teil. Welche Folgen kann dies haben?",
-        "explanation": "",
+        "explanation": "Medikamente können die Leistungsfähigkeit verändern; hohe körperliche Belastung kann dann zur Überlastung führen.",
         "answers": [
           {
             "text": "Da die Krankheitssymptome ausgeschaltet sind, ist mit keinerlei Folgen zu rechnen",
@@ -1992,7 +1992,7 @@
       {
         "number": 105,
         "question": "Nach einem Feuerwehreinsatz ist Ihre Einsatzkleidung stark verschmutzt. Wie verhalten Sie sich vor dem Abrücken?",
-        "explanation": "",
+        "explanation": "Stark verschmutzte Einsatzkleidung wird nicht in der Mannschaftskabine, sondern verpackt in einem Behälter oder Sack transportiert.",
         "answers": [
           {
             "text": "Es ist nichts Besonderes zu beachten, lediglich die Fenster der Mannschaftskabine öffnen",
@@ -2011,7 +2011,7 @@
       {
         "number": 106,
         "question": "Sie rücken nach einem Feuerwehreinsatz im Gerätehaus ein, wie verhalten Sie sich richtig?",
-        "explanation": "",
+        "explanation": "Mit verschmutzter Einsatzkleidung werden keine Aufenthalts- und Sozialräume betreten (Schwarz-Weiß-Trennung).",
         "answers": [
           {
             "text": "Nach dem Einrücken ist die Verpflegung zu organisieren",
@@ -2030,7 +2030,7 @@
       {
         "number": 107,
         "question": "Welche Faktoren können die persönliche Einsatzfähigkeit negativ beeinflussen?",
-        "explanation": "",
+        "explanation": "Krankheit, Alkohol und Rauschmittel beeinträchtigen die Einsatzfähigkeit und sind eine Gefahr für einen selbst und andere.",
         "answers": [
           {
             "text": "Ausreichend Schlaf",
@@ -2049,7 +2049,7 @@
       {
         "number": 108,
         "question": "Worauf achten Sie bei Fahrzeugen, die zum Einsatz aus der Fahrzeughalle fahren?",
-        "explanation": "",
+        "explanation": "Auf anfahrende Fahrzeuge darf man nicht aufspringen; man steigt nur bei stehendem Fahrzeug ein.",
         "answers": [
           {
             "text": "Vollständige Besatzung",
@@ -2068,7 +2068,7 @@
       {
         "number": 109,
         "question": "Warum müssen Sie Ihrem Einheitsführer bei der Mannschaftseinteilung während der Anfahrt mitteilen, wenn Ihre Einsatzbereitschaft z. B. durch eine Erkältung beeinträchtigt ist?",
-        "explanation": "",
+        "explanation": "Nur wenn der Einheitsführer von Einschränkungen weiß, kann er die Mannschaft passend einteilen.",
         "answers": [
           {
             "text": "Ich muss es dem Einheitsführer nicht mitteilen, weil ich erwarten kann, dass er meine verminderte Einsatzfähigkeit selbst erkennt",
@@ -2087,7 +2087,7 @@
       {
         "number": 110,
         "question": "Zu welcher Fahrzeugseite hin wird die Mannschaft bei Eintreffen an der Einsatzstelle im Regelfall absitzen, wenn der Einheitsführer keine anderen Anweisungen gibt?",
-        "explanation": "",
+        "explanation": "Ohne andere Anweisung sitzt die Mannschaft zur verkehrsabgewandten Seite ab, um nicht vom Verkehr gefährdet zu werden.",
         "answers": [
           {
             "text": "Zur verkehrszugewandten Seite",
@@ -2106,7 +2106,7 @@
       {
         "number": 111,
         "question": "Wie verhalten Sie sich, wenn Sie den Einsatzbefehl des Einheitsführers nicht richtig verstanden haben?",
-        "explanation": "",
+        "explanation": "Wer einen Befehl nicht richtig verstanden hat, fragt beim Einheitsführer nach.",
         "answers": [
           {
             "text": "Ich bestätige mit „Verstanden!“",
@@ -2125,7 +2125,7 @@
       {
         "number": 112,
         "question": "Welche Einsatzgrundsätze gelten beim Vorgehen eines Angriffstrupps?",
-        "explanation": "",
+        "explanation": "Der Angriffstrupp bleibt zusammen und achtet auf die Eigensicherung.",
         "answers": [
           {
             "text": "Trupp teilt sich immer auf und jeder führt seine Aufgaben eigenständig durch",
@@ -2144,7 +2144,7 @@
       {
         "number": 113,
         "question": "Wie verhalten Sie sich als Truppführer, wenn Einsturzgefahr besteht?",
-        "explanation": "",
+        "explanation": "Bei Einsturzgefahr warnt der Truppführer den Truppmann, sucht Schutz an standfesten Bauteilen, sichert den Rückzugsweg und meldet dem Einheitsführer.",
         "answers": [
           {
             "text": "Ein Hinweis an den Einheitsführer ist ausreichend",
@@ -2163,7 +2163,7 @@
       {
         "number": 114,
         "question": "An der Einsatzstelle ertönt das Signal „Gefahr-Alles zurück“! Wie verhalten Sie sich?",
-        "explanation": "",
+        "explanation": "Beim Signal „Gefahr – alle sofort zurück!“ wird es wiederholt, der Sammelplatz am Fahrzeug aufgesucht und sich beim Einheitsführer gemeldet.",
         "answers": [
           {
             "text": "Es reicht völlig aus, wenn ich nur das Signal wiederhole",
@@ -2182,7 +2182,7 @@
       {
         "number": 115,
         "question": "Warum wird nach Einsätzen eine Einsatznachbesprechung durchgeführt?",
-        "explanation": "",
+        "explanation": "Die Einsatznachbesprechung dient dazu, Fehler zu erkennen, Abläufe zu verbessern und belastende Erlebnisse zu verarbeiten.",
         "answers": [
           {
             "text": "Um Truppführer, die sich falsch verhalten haben, vor der gesamten Mannschaft zu tadeln",
@@ -2201,7 +2201,7 @@
       {
         "number": 116,
         "question": "Wie verhalten Sie sich als Wassertruppmann beim Eintreffen an der Einsatzstelle?",
-        "explanation": "",
+        "explanation": "Beim Eintreffen wartet jeder ruhig auf den Einsatzbefehl, statt eigenmächtig zu handeln.",
         "answers": [
           {
             "text": "Ich springe sofort aus dem Fahrzeug und suche eine Wasserentnahmestelle, denn Wasser wird für den Feuerwehreinsatz immer dringend benötigt",
@@ -2220,7 +2220,7 @@
       {
         "number": 117,
         "question": "Was versteht man unter Kontamination?",
-        "explanation": "",
+        "explanation": "Kontamination ist die Verunreinigung von Oberflächen, Lebewesen, Boden, Gewässern oder Gegenständen mit ABC-Gefahrstoffen.",
         "answers": [
           {
             "text": "Reinigung der Oberfläche von Lebewesen, des Bodens, von Gewässern und Gegenständen bei Verunreinigungen mit ABC-Gefahrstoffen",
@@ -2239,7 +2239,7 @@
       {
         "number": 118,
         "question": "Was versteht man unter Inkorporation?",
-        "explanation": "",
+        "explanation": "Inkorporation ist die Aufnahme von Schadstoffen in den Körper, z. B. über Atemwege, Haut oder Nahrung.",
         "answers": [
           {
             "text": "Reinigung der Oberfläche von Lebewesen, des Bodens, von Gewässern und Gegenständen bei Verunreinigungen mit ABC-Gefahrstoffen",
@@ -2258,7 +2258,7 @@
       {
         "number": 119,
         "question": "Wie erfolgt die Übertragung von Krankheitserregern bei einer Tröpfcheninfektion?",
-        "explanation": "",
+        "explanation": "Bei der Tröpfcheninfektion gelangen Erreger beim Husten, Niesen oder Sprechen über feinste Tröpfchen zu anderen.",
         "answers": [
           {
             "text": "Durch den Kontakt mit Körperflüssigkeiten eines Verletzten (z. B. Blut, Erbrochenes)",
@@ -2277,7 +2277,7 @@
       {
         "number": 120,
         "question": "Wie werden Kanülen nach Gebrauch entsorgt?",
-        "explanation": "",
+        "explanation": "Gebrauchte Kanülen werden in speziellen, stichfesten Abwurfbehältern entsorgt.",
         "answers": [
           {
             "text": "Zusammen mit dem Schrott der Unfallfahrzeuge",
@@ -2296,7 +2296,7 @@
       {
         "number": 121,
         "question": "Warum wird der Einsatzführer versuchen, die Anzahl der Einsatzkräfte im Gefahrenbereich auf das erforderliche Mindestmaß zu reduzieren?",
-        "explanation": "",
+        "explanation": "Je weniger Einsatzkräfte im Gefahrenbereich sind, desto geringer sind Infektionsgefahr und Eigengefährdung.",
         "answers": [
           {
             "text": "Damit alle gleichmäßig mit Arbeit belastet werden",
@@ -2315,7 +2315,7 @@
       {
         "number": 122,
         "question": "Wie werden stark verschmutzte Geräte nach Einsatzende von der Einsatzstelle zum Feuerwehrhaus transportiert?",
-        "explanation": "",
+        "explanation": "Stark verschmutzte Geräte werden in einem Kunststoffsack oder dicht schließenden Behälter zurück ins Feuerwehrhaus gebracht.",
         "answers": [
           {
             "text": "Im Mannschaftsraum des Löschfahrzeugs",
@@ -2334,7 +2334,7 @@
       {
         "number": 123,
         "question": "Worauf ist bei Einsturzgefahr besonders zu achten?",
-        "explanation": "",
+        "explanation": "Bei Einsturzgefahr ist der Trümmerschatten zu beachten, also der Bereich, in den Trümmer fallen können.",
         "answers": [
           {
             "text": "Trümmerschatten beachten",
@@ -2353,7 +2353,7 @@
       {
         "number": 124,
         "question": "Wie kann ich mich vor der Gefahr durch Erkrankung / Ansteckung schützen?",
-        "explanation": "",
+        "explanation": "Beim Umgang mit Verletzten schützen Infektionsschutzhandschuhe vor Ansteckung.",
         "answers": [
           {
             "text": "Immer Atemschutz tragen",
@@ -2372,7 +2372,7 @@
       {
         "number": 125,
         "question": "Welche Abstände sind von spannungsführenden Teilen beim Einsatz von CM-Strahlrohren zu halten?",
-        "explanation": "",
+        "explanation": "Mit CM-Strahlrohren gelten z. B. 1 m Abstand im Sprühstrahl bei Niederspannung und 10 m im Vollstrahl bei Hochspannung.",
         "answers": [
           {
             "text": "1 m für Sprühstrahl bei Niederspannung und 10 m für Vollstrahl bei Hochspannung",
@@ -2391,7 +2391,7 @@
       {
         "number": 126,
         "question": "Welche Gefahr fehlt in folgendem Merkschema für die Gefahren der Einsatzstelle? Atemgifte, Angstreaktionen, atomare Gefahren, Ausbreitung, chemische Stoffe, Erkrankung, Explosion, Einsturz",
-        "explanation": "",
+        "explanation": "Im Merkschema AAAA-C-EEEE fehlt hier die Elektrizität.",
         "answers": [
           {
             "text": "Elektrizität",
@@ -2410,7 +2410,7 @@
       {
         "number": 127,
         "question": "Wie lässt sich die Strahlenbelastung bei atomaren Gefahren verringern?",
-        "explanation": "",
+        "explanation": "Gegen Strahlung helfen Abstand halten, Aufenthaltszeit begrenzen und Abschirmung nutzen.",
         "answers": [
           {
             "text": "Abstand halten, Einsatzzeit begrenzen, Abschirmung nutzen",
@@ -2429,7 +2429,7 @@
       {
         "number": 128,
         "question": "Wie kann sich der Angriffstrupp vor der Gefahr durch Brandausbreitung schützen?",
-        "explanation": "",
+        "explanation": "Wegen der Gefahr der Brandausbreitung geht der Angriffstrupp nur mit Wasser am Rohr vor.",
         "answers": [
           {
             "text": "Nur mit Wasser am Rohr vorgehen",
@@ -2448,7 +2448,7 @@
       {
         "number": 129,
         "question": "Welches Verhalten kann bei Stressbewältigung hilfreich sein?",
-        "explanation": "",
+        "explanation": "Pausen und Ablösung helfen, Stress abzubauen und handlungsfähig zu bleiben.",
         "answers": [
           {
             "text": "Pausen einlegen, sich ablösen lassen",
@@ -2467,7 +2467,7 @@
       {
         "number": 130,
         "question": "Welche der folgenden Symptome sind bei negativen Stressreaktionen üblicherweise anzutreffen?",
-        "explanation": "",
+        "explanation": "Typische körperliche Zeichen negativer Stressreaktionen sind Zittern und Schwitzen.",
         "answers": [
           {
             "text": "Zittern, Schwitzen",
@@ -2486,7 +2486,7 @@
       {
         "number": 131,
         "question": "Was ist Stress?",
-        "explanation": "",
+        "explanation": "Stress ist eine Reaktion des Körpers auf Belastungen.",
         "answers": [
           {
             "text": "Eine Reaktion des Körpers",
@@ -2505,7 +2505,7 @@
       {
         "number": 132,
         "question": "Was hat der Truppführer beim Vorgehen des Trupps zu beachten?",
-        "explanation": "",
+        "explanation": "Der Truppführer achtet beim Vorgehen ständig auf mögliche Gefahren für seinen Trupp.",
         "answers": [
           {
             "text": "Ständig auf mögliche Gefahrensituationen achten",
@@ -2524,7 +2524,7 @@
       {
         "number": 133,
         "question": "Welcher Sicherheitsabstand muss mindestens zu spannungsführenden Anlagen mit einer Spannung von 380 kV eingehalten werden?",
-        "explanation": "",
+        "explanation": "Ohne Löschmitteleinsatz gilt zu Anlagen bis 380 kV ein Sicherheitsabstand von mindestens 5 m.",
         "answers": [
           {
             "text": "5 m",
@@ -2543,7 +2543,7 @@
       {
         "number": 134,
         "question": "Was ist der Trümmerschatten?",
-        "explanation": "",
+        "explanation": "Der Trümmerschatten ist der Bereich, der durch Einsturz oder herabfallende Trümmer bedroht ist.",
         "answers": [
           {
             "text": "Ein durch Einsturz bedrohter Bereich, nur im Innern eines Gebäudes",
@@ -2562,7 +2562,7 @@
       {
         "number": 135,
         "question": "Welche Schutzmaßnahmen beachten Sie als Truppführer bei der Gefahr durch Elektrizität?",
-        "explanation": "",
+        "explanation": "Bei elektrischen Anlagen schützt vor allem das Einhalten der Mindestabstände.",
         "answers": [
           {
             "text": "Die Einhaltung erforderlicher Mindestabstände",
@@ -2581,7 +2581,7 @@
       {
         "number": 136,
         "question": "Welcher Trupp stellt in der Regel die Wasserversorgung zwischen Löschfahrzeug und Wasserentnahme her?",
-        "explanation": "",
+        "explanation": "Die Wasserversorgung vom Löschfahrzeug zur Wasserentnahmestelle stellt in der Regel der Wassertrupp her.",
         "answers": [
           {
             "text": "Wassertrupp",
@@ -2600,7 +2600,7 @@
       {
         "number": 137,
         "question": "Mit welcher Ausrüstung geht der Angriffstrupp bei einem Brandeinsatz (Außenangriff) im Regelfall vor?",
-        "explanation": "",
+        "explanation": "Beim Außenangriff geht der Angriffstrupp mit Strahlrohr, Schlauchhalter und Beleuchtungsgerät vor.",
         "answers": [
           {
             "text": "Pulverlöscher",
@@ -2619,7 +2619,7 @@
       {
         "number": 138,
         "question": "Wo wird am Verteiler das zweite C-Rohr angeschlossen (in Fließrichtung des Wassers betrachtet)?",
-        "explanation": "",
+        "explanation": "In Fließrichtung gesehen wird das erste Rohr links, das zweite rechts und ein Sonderrohr in der Mitte angeschlossen.",
         "answers": [
           {
             "text": "links",
@@ -2638,7 +2638,7 @@
       {
         "number": 139,
         "question": "Nach dem Kommando „Gefahr-Alle sofort zurück!“ sammeln sich alle Einsatzkräfte…",
-        "explanation": "",
+        "explanation": "Nach „Gefahr – alle sofort zurück!“ sammeln sich alle Einsatzkräfte am Feuerwehrfahrzeug.",
         "answers": [
           {
             "text": "am Verteiler",
@@ -2657,7 +2657,7 @@
       {
         "number": 140,
         "question": "Welche Angaben sind auf dem Hinweisschild zu einem Unterflurhydranten enthalten?",
-        "explanation": "",
+        "explanation": "Das Hinweisschild zeigt die Lage des Hydranten und den Durchmesser der Wasserleitung.",
         "answers": [
           {
             "text": "Betriebsdruck und Wasserlieferung",
@@ -2676,7 +2676,7 @@
       {
         "number": 141,
         "question": "Wer kuppelt bei einer Gruppe, bei der Wasserentnahme aus offenen Gewässern, die Saugleitung?",
-        "explanation": "",
+        "explanation": "Die Saugleitung kuppelt der Wassertrupp, unterstützt vom Schlauchtrupp.",
         "answers": [
           {
             "text": "Angriffstrupp, der Wassertrupp unterstützt",
@@ -2695,11 +2695,11 @@
       {
         "number": 142,
         "question": "In welcher Reihenfolge wird die Wasserversorgung bei Löschfahrzeugen mit Löschwasserbehälter (z. B. LF 20) verlegt?",
-        "explanation": "",
+        "explanation": "Bei Fahrzeugen mit Löschwasserbehälter wird zuerst zum Verteiler verlegt, damit der Angriff sofort mit Tankwasser beginnen kann; danach folgt die Wasserversorgung.",
         "answers": [
           {
             "text": "Zuerst von der Wasserentnahmestelle zum Löschfahrzeug und danach zum Verteiler",
-            "isCorrect": true
+            "isCorrect": false
           },
           {
             "text": "Keine Festlegung, da der Arbeitsaufwand gleich ist",
@@ -2707,14 +2707,14 @@
           },
           {
             "text": "Zuerst vom Löschfahrzeug zum Verteiler und danach zur Wasserleitung",
-            "isCorrect": false
+            "isCorrect": true
           }
         ]
       },
       {
         "number": 143,
         "question": "Der Gruppenführer verlangt, dass Sie einen Befehl wiederholen. Warum?",
-        "explanation": "",
+        "explanation": "Durch das Wiederholen des Befehls erkennt der Gruppenführer, ob der Befehl richtig verstanden wurde.",
         "answers": [
           {
             "text": "Zeitersparnis",
@@ -2733,7 +2733,7 @@
       {
         "number": 144,
         "question": "Welcher Trupp setzt im Brandeinsatz den Verteiler?",
-        "explanation": "",
+        "explanation": "Im Brandeinsatz setzt der Angriffstrupp den Verteiler.",
         "answers": [
           {
             "text": "Wassertrupp",
@@ -2752,7 +2752,7 @@
       {
         "number": 145,
         "question": "Welchen Vorteil hat die festgelegte Sitzordnung im Löschgruppenfahrzeug?",
-        "explanation": "",
+        "explanation": "Durch die feste Sitzordnung weiß jeder seine Funktion und kann sich bei der Anfahrt darauf vorbereiten.",
         "answers": [
           {
             "text": "Keinen",
@@ -2771,7 +2771,7 @@
       {
         "number": 146,
         "question": "Eine angetretene Gruppe erhält den Einsatzbefehl: „Wasserentnahmestelle der Überflurhydrant, Verteiler neben Hauseingang, zum Einsatz fertig!“ Welche Aufgaben haben Sie als Angriffstruppführer?",
-        "explanation": "",
+        "explanation": "Beim Einsatz mit Bereitstellung bringt der Angriffstrupp Verteiler und C-Schläuche an die befohlene Stelle.",
         "answers": [
           {
             "text": "Ausrüsten und bis zum Hauseingang vorgehen",
@@ -2790,7 +2790,7 @@
       {
         "number": 147,
         "question": "Welche Maßnahme führt der Trupp auf den Befehl „…trupp mit C-Rohr zur/zum …, über …, vor!“ aus?",
-        "explanation": "",
+        "explanation": "Auf diesen Befehl wird die C-Schlauchleitung an einem Abgang des Verteilers angeschlossen und zum befohlenen Ziel vorgenommen.",
         "answers": [
           {
             "text": "C-Schlauchleitung wird an einem der drei Abgänge des Verteilers angeschlossen",
@@ -2809,7 +2809,7 @@
       {
         "number": 148,
         "question": "Wer verlegt im Regelfall bei der Staffel im Löscheinsatz die B-Schlauchleitung zum Verteiler?",
-        "explanation": "",
+        "explanation": "Bei der Staffel verlegt der Wassertrupp im Regelfall die B-Schlauchleitung zum Verteiler.",
         "answers": [
           {
             "text": "Angriffstrupp",
@@ -2828,7 +2828,7 @@
       {
         "number": 149,
         "question": "Wie verhalten Sie sich als Truppführer beim Erkennen einer Eigengefährdung des Trupps?",
-        "explanation": "",
+        "explanation": "Bei Gefahr geht der Trupp geschlossen zurück und meldet dem Einheitsführer.",
         "answers": [
           {
             "text": "Der Trupp geht geschlossen zurück, Rückmeldung an den Einheitsführer",
@@ -2847,15 +2847,15 @@
       {
         "number": 150,
         "question": "Wer bestimmt bei einer Wasserentnahme aus offenem Gewässer die Anzahl der Saugschläuche?",
-        "explanation": "",
+        "explanation": "Die Anzahl der Saugschläuche bestimmt der Wassertruppführer, weil sein Trupp die Saugleitung aufbaut.",
         "answers": [
           {
             "text": "Der Wassertruppführer",
-            "isCorrect": false
+            "isCorrect": true
           },
           {
             "text": "Der Einheitsführer",
-            "isCorrect": true
+            "isCorrect": false
           },
           {
             "text": "Der Schlauchtruppführer",
@@ -2866,7 +2866,7 @@
       {
         "number": 151,
         "question": "Welche Aufgabe hat der Angriffstruppführer bei der Vornahme des Verteilers?",
-        "explanation": "",
+        "explanation": "Der Angriffstruppführer bestimmt die genaue Lage des Verteilers.",
         "answers": [
           {
             "text": "Er bestimmt die genaue Lage des Verteilers",
@@ -2885,7 +2885,7 @@
       {
         "number": 152,
         "question": "Welchen Einsatz hat der Einheitsführer gewählt, wenn ein Befehl wie folgt lautet: „Wasserentnahmestelle der Überflurhydrant, Verteiler 5 m neben die Eingangstür, zum Einsatz fertig!“?",
-        "explanation": "",
+        "explanation": "Endet der Befehl mit „zum Einsatz fertig!“, ist es ein Einsatz mit Bereitstellung.",
         "answers": [
           {
             "text": "Einen Einsatz mit Bereitstellung",
@@ -2904,7 +2904,7 @@
       {
         "number": 153,
         "question": "Dürfen Sie eigenverantwortlich, während der Löscharbeiten das Mundstück Ihres BM-Strahlrohrs abschrauben?",
-        "explanation": "",
+        "explanation": "Ohne Mundstück steigt der Wasserdurchfluss deutlich; das muss vorher mit dem Einheitsführer abgesprochen werden.",
         "answers": [
           {
             "text": "Nein, der dadurch erhöhte Wasserdurchfluss muss vorher mit dem Einheitsführer abgesprochen werden",
@@ -2923,7 +2923,7 @@
       {
         "number": 154,
         "question": "Wie erkennen Sie, dass der Einheitsführer einen Einsatz ohne Bereitstellung durchführen will?",
-        "explanation": "",
+        "explanation": "Enthält der Befehl das Wort „vor“, handelt es sich um einen Einsatz ohne Bereitstellung.",
         "answers": [
           {
             "text": "Durch das Wort \"vor\"",
@@ -2942,7 +2942,7 @@
       {
         "number": 155,
         "question": "Die Schlauchreserve bei einem Angriff mit einem Strahlrohr muss berücksichtigt werden…",
-        "explanation": "",
+        "explanation": "Die Schlauchreserve gibt dem vorgehenden Trupp die nötige Beweglichkeit und Reichweite.",
         "answers": [
           {
             "text": "damit der vorgehende Trupp eine notwendige Beweglichkeit und Reichweite erhält",
@@ -2961,7 +2961,7 @@
       {
         "number": 156,
         "question": "Als Angriffstrupp bekommen Sie den Einsatzbefehl einen brennenden Palettenstapel abzulöschen. Welche Löschtaktik verwenden Sie?",
-        "explanation": "",
+        "explanation": "Einen brennenden Palettenstapel löscht man mit Sprühstrahl und bewegt sich dabei um das Brandobjekt.",
         "answers": [
           {
             "text": "Mit Sprühstrahl, um das Brandobjekt bewegend",
@@ -2980,7 +2980,7 @@
       {
         "number": 157,
         "question": "Die Schläuche für Sonderrohre werden am Verteiler (in Fließrichtung)…",
-        "explanation": "",
+        "explanation": "Sonderrohre werden in der Mitte des Verteilers angeschlossen.",
         "answers": [
           {
             "text": "In der Mitte angeschlossen",
@@ -2999,7 +2999,7 @@
       {
         "number": 158,
         "question": "An welchem Abgang am Verteiler wird das erste Rohr angeschlossen?",
-        "explanation": "",
+        "explanation": "In Fließrichtung gesehen wird das erste Rohr am linken Abgang des Verteilers angeschlossen.",
         "answers": [
           {
             "text": "Am linken Abgang",
@@ -3018,7 +3018,7 @@
       {
         "number": 159,
         "question": "Welche Aussage zur Löschtaktik ist bei einem Feststoffbrand richtig?",
-        "explanation": "",
+        "explanation": "Feststoffbrände werden von vorne nach hinten abgelöscht.",
         "answers": [
           {
             "text": "Feuer muss von vorne nach hinten bekämpft werden",
@@ -3037,7 +3037,7 @@
       {
         "number": 160,
         "question": "Der Einheitsführer befiehlt: „Wasserentnahmestelle der Überflurhydrant am Bürgersteig, Verteiler zur Gartentür, zum Einsatz fertig!“ Sie sind Angriffstruppführer, wie platzieren Sie den Verteiler?",
-        "explanation": "",
+        "explanation": "Der Verteiler wird seitlich versetzt platziert, damit der Zugang zum Gebäude frei bleibt.",
         "answers": [
           {
             "text": "Seitlich versetzt, damit der Zugang zum Gebäude nicht behindert wird",
@@ -3056,7 +3056,7 @@
       {
         "number": 161,
         "question": "Gemäß FwDV 3 „Einheiten im Löscheinsatz“ unterscheidet man die Einsatzformen…",
-        "explanation": "",
+        "explanation": "Die FwDV 3 unterscheidet den Einsatz mit Bereitstellung und den Einsatz ohne Bereitstellung.",
         "answers": [
           {
             "text": "Einsatz mit Bereitstellung und ohne Bereitstellung",
@@ -3075,7 +3075,7 @@
       {
         "number": 162,
         "question": "Der Strahlrohrführer öffnet das Strahlrohr zur Brandbekämpfung…",
-        "explanation": "",
+        "explanation": "Der Strahlrohrführer öffnet das Strahlrohr erst auf Weisung des Truppführers.",
         "answers": [
           {
             "text": "unter Beachtung von Weisungen des Truppführers",
@@ -3094,7 +3094,7 @@
       {
         "number": 163,
         "question": "Welche Länge hat eine Feuerwehrleine?",
-        "explanation": "",
+        "explanation": "Die Feuerwehrleine ist 30 Meter lang.",
         "answers": [
           {
             "text": "30 Meter",
@@ -3113,7 +3113,7 @@
       {
         "number": 164,
         "question": "Welche Verwendung hat der Feuerwehr-Haltegurt?",
-        "explanation": "",
+        "explanation": "Der Feuerwehr-Haltegurt dient zum Halten und Rückhalten, also zum Schutz vor dem Stürzen, nicht zum Auffangen eines Absturzes.",
         "answers": [
           {
             "text": "Sichern gegen die Gefahr des Stürzens durch Halten/Rückhalten",
@@ -3132,7 +3132,7 @@
       {
         "number": 165,
         "question": "Welche Sicherungsmethoden kennen Sie?",
-        "explanation": "",
+        "explanation": "Mit Haltegurt und Feuerwehrleine kennt die Feuerwehr die Sicherungsmethoden Halten und Rückhalten.",
         "answers": [
           {
             "text": "Halten/Rückhalten",
@@ -3151,7 +3151,7 @@
       {
         "number": 166,
         "question": "Welchen Zweck hat die Feuerwehrleine?",
-        "explanation": "",
+        "explanation": "Die Feuerwehrleine dient zum Retten, zur Selbstrettung und zum Sichern oder Hochziehen von Geräten.",
         "answers": [
           {
             "text": "Rettung; Selbstrettung; Sicherung/Aufziehen von Geräten",
@@ -3170,7 +3170,7 @@
       {
         "number": 167,
         "question": "Nennen Sie den Mindestabstand zur Absturzkante beim Rückhalten:",
-        "explanation": "",
+        "explanation": "Beim Rückhalten wird ein Abstand von mindestens zwei Metern zur Absturzkante eingehalten.",
         "answers": [
           {
             "text": "Zwei Meter",
@@ -3189,7 +3189,7 @@
       {
         "number": 168,
         "question": "Was ist beim Sichern einer Person zu beachten?",
-        "explanation": "",
+        "explanation": "Der Anschlagpunkt wird oberhalb der zu sichernden Person angebracht, damit ein Sturz möglichst kurz bleibt.",
         "answers": [
           {
             "text": "Der Anschlagpunkt ist oberhalb der zu sichernden Person anzubringen",
@@ -3208,7 +3208,7 @@
       {
         "number": 169,
         "question": "Wie weit darf man beim Rückhalten an die Absturzkante herantreten?",
-        "explanation": "",
+        "explanation": "Beim Rückhalten hält man zwei Meter Abstand zur Absturzkante ein, damit man sie nicht erreichen kann.",
         "answers": [
           {
             "text": "Ein Abstand von zwei Metern zur Absturzkante ist einzuhalten",
@@ -3227,7 +3227,7 @@
       {
         "number": 170,
         "question": "Wann darf eine Feuerwehrleine nicht eingesetzt werden?",
-        "explanation": "",
+        "explanation": "Kann ein Absturz nicht ausgeschlossen werden, reicht die Feuerwehrleine nicht; dann ist eine Absturzsicherung nötig.",
         "answers": [
           {
             "text": "Wenn ein Absturz nicht ausgeschlossen werden kann",
@@ -3246,7 +3246,7 @@
       {
         "number": 171,
         "question": "Darf der Feuerwehr-Haltegurt als Auffanggurt benutzt werden?",
-        "explanation": "",
+        "explanation": "Der Feuerwehr-Haltegurt ist kein Auffanggurt und darf nicht zum Auffangen eines Absturzes benutzt werden.",
         "answers": [
           {
             "text": "Nein, ein Feuerwehr-Haltegurt darf grundsätzlich nicht als Auffanggurt genutzt werden",
@@ -3265,7 +3265,7 @@
       {
         "number": 172,
         "question": "Kann das Halten mit Feuerwehr-Haltegurt und Feuerwehrleine durchgeführt werden?",
-        "explanation": "",
+        "explanation": "Für das Halten genügen Feuerwehrleine und Feuerwehr-Haltegurt.",
         "answers": [
           {
             "text": "Ja, es genügt eine Feuerwehrleine und der Feuerwehr-Haltegurt",
@@ -3284,7 +3284,7 @@
       {
         "number": 173,
         "question": "Was ist beim Rückhalten zu beachten?",
-        "explanation": "",
+        "explanation": "Beim Rückhalten ist die Leine so bemessen, dass die Absturzkante gar nicht erreicht werden kann.",
         "answers": [
           {
             "text": "Ein Absturz wird ausgeschlossen, weil die Absturzkante durch das Rückhalten nicht erreicht werden kann",
@@ -3303,7 +3303,7 @@
       {
         "number": 174,
         "question": "Was ist beim Sichern einer Person zu beachten?",
-        "explanation": "",
+        "explanation": "Der Anschlagpunkt wird oberhalb der zu sichernden Person angebracht, damit ein Sturz möglichst kurz bleibt.",
         "answers": [
           {
             "text": "Der Anschlagpunkt ist oberhalb der zu sichernden Person anzubringen",
@@ -3322,7 +3322,7 @@
       {
         "number": 175,
         "question": "Wie schützt sich die Mannschaft bei der technischen Hilfeleistung auf öffentlichen Verkehrsflächen vor Gefahren durch den Verkehr?",
-        "explanation": "",
+        "explanation": "Auf öffentlichen Verkehrsflächen steigt die Mannschaft nur auf Befehl und zur verkehrsabgewandten Seite aus.",
         "answers": [
           {
             "text": "Mannschaft bleibt im Löschfahrzeug",
@@ -3341,7 +3341,7 @@
       {
         "number": 176,
         "question": "Welcher Trupp ist im technischen Hilfeleistungseinsatz grundsätzlich erster Rettungstrupp?",
-        "explanation": "",
+        "explanation": "Bei der technischen Hilfeleistung ist der Angriffstrupp grundsätzlich der erste Rettungstrupp.",
         "answers": [
           {
             "text": "Angriffstrupp",
@@ -3360,7 +3360,7 @@
       {
         "number": 177,
         "question": "Welcher Trupp ist bei der technischen Hilfeleistung für Sicherungsaufgaben zuständig?",
-        "explanation": "",
+        "explanation": "Bei der technischen Hilfeleistung übernimmt der Wassertrupp die Sicherungsaufgaben, z. B. den Brandschutz.",
         "answers": [
           {
             "text": "Wassertrupp",
@@ -3379,7 +3379,7 @@
       {
         "number": 178,
         "question": "Welche Aufgabe hat der Wassertrupp bei einem Hilfeleistungseinsatz?",
-        "explanation": "",
+        "explanation": "Der Wassertrupp sichert die Einsatzstelle, z. B. gegen Brandgefahr oder den fließenden Verkehr.",
         "answers": [
           {
             "text": "Sichern der Einsatzstelle, zum Beispiel gegen Brandgefahr",
@@ -3398,7 +3398,7 @@
       {
         "number": 179,
         "question": "Sie erhalten als Angriffstrupp vom Einsatzführer den Befehl: „Angriffstrupp zur Versorgung der Person im PKW vor!“ Welche erste Maßnahme führen Sie durch?",
-        "explanation": "",
+        "explanation": "Bei der Versorgung einer Person werden zuerst die Vitalfunktionen überprüft.",
         "answers": [
           {
             "text": "Überprüfen der Vitalfunktionen",
@@ -3417,7 +3417,7 @@
       {
         "number": 180,
         "question": "Welche Aufgabe übernimmt der Schlauchtrupp bei einem Hilfeleistungseinsatz?",
-        "explanation": "",
+        "explanation": "Bei der technischen Hilfeleistung stellt der Schlauchtrupp die benötigten Geräte bereit.",
         "answers": [
           {
             "text": "Die Gerätebereitstellung",
@@ -3436,7 +3436,7 @@
       {
         "number": 181,
         "question": "Welche Aussage über den Angriffstrupp im Hilfeleistungseinsatz ist richtig?",
-        "explanation": "",
+        "explanation": "Im Hilfeleistungseinsatz rettet der Angriffstrupp und leistet technische Hilfe.",
         "answers": [
           {
             "text": "Er rettet und leistet technische Hilfe",
@@ -3455,7 +3455,7 @@
       {
         "number": 182,
         "question": "Worauf achten Sie beim Absitzen an der Einsatzstelle?",
-        "explanation": "",
+        "explanation": "Beim Absitzen ist besonders auf Gefahren durch den fließenden Verkehr zu achten.",
         "answers": [
           {
             "text": "Auf Gefahren durch den fließenden Verkehr",
@@ -3474,7 +3474,7 @@
       {
         "number": 183,
         "question": "Eine in einem LKW eingeklemmte Person soll durch Ihren Trupp betreut werden. Das Fahrzeug ist noch nicht gesichert und könnte abrutschen. Wie verhalten Sie sich?",
-        "explanation": "",
+        "explanation": "Die Betreuung im Fahrzeug beginnt erst, wenn das Fahrzeug gegen Abrutschen gesichert ist; Eigenschutz geht vor.",
         "answers": [
           {
             "text": "Mit der Betreuung der Person wird unverzüglich von außerhalb begonnen",
@@ -3493,7 +3493,7 @@
       {
         "number": 184,
         "question": "Was wird mit orangefarbenen Warntafeln gekennzeichnet?",
-        "explanation": "",
+        "explanation": "Orangefarbene Warntafeln kennzeichnen Straßen- und Schienenfahrzeuge, die gefährliche Güter ab bestimmten Mengen befördern.",
         "answers": [
           {
             "text": "Straßen- und Schienenfahrzeuge, die gefährliche Stoffe ab bestimmten Mengen befördern",
@@ -3512,7 +3512,7 @@
       {
         "number": 185,
         "question": "Sie sehen auf einer Kiste der Ladung eines verunglückten LKW folgendes Schild. Was melden Sie Ihrem Gruppenführer?",
-        "explanation": "",
+        "explanation": "Dieses Gefahrzeichen der Klasse 6.2 kennzeichnet ansteckungsgefährliche Stoffe.",
         "answers": [
           {
             "text": "Brandgefahr",
@@ -3532,7 +3532,7 @@
       {
         "number": 186,
         "question": "Sie sehen an der Tür eines Gebäudes folgendes Schild (schwarz auf gelbem Hintergrund). Womit müssen Sie rechnen?",
-        "explanation": "",
+        "explanation": "Das gelbe Warnzeichen mit explodierendem Körper warnt vor explosionsfähiger Atmosphäre bzw. Explosionsgefahr.",
         "answers": [
           {
             "text": "Verätzungsgefahr",
@@ -3552,7 +3552,7 @@
       {
         "number": 187,
         "question": "Welche Nummernsysteme befinden sich auf einer orangefarbenen Warntafel?",
-        "explanation": "",
+        "explanation": "Auf der orangefarbenen Warntafel steht oben die Nummer zur Kennzeichnung der Gefahr und unten die Stoffnummer (UN-Nummer).",
         "answers": [
           {
             "text": "Gefährdungsnummer und Einsatznummer",
@@ -3572,7 +3572,7 @@
       {
         "number": 188,
         "question": "Sie sehen auf einem Fass in einem Lager folgendes Schild (schwarz auf weiß-rotem Hintergrund). Welche Gefahr kann von diesem Stoff ausgehen?",
-        "explanation": "",
+        "explanation": "Das Zeichen mit Flamme kennzeichnet entzündbare Stoffe, also Brandgefahr.",
         "answers": [
           {
             "text": "Vergiftungsgefahr",
@@ -3592,7 +3592,7 @@
       {
         "number": 189,
         "question": "Eine Gefahrgutumschließung ist mit folgendem Symbol gekennzeichnet (schwarz auf rotem Hintergrund). Was enthält diese Verpackung?",
-        "explanation": "",
+        "explanation": "Das rote Gefahrzeichen mit Flamme und der Ziffer 3 kennzeichnet entzündbare flüssige Stoffe.",
         "answers": [
           {
             "text": "Einen festen brennbaren Stoff",
@@ -3612,7 +3612,7 @@
       {
         "number": 190,
         "question": "Wie verhalten Sie sich, wenn Sie im Gefahrguteinsatz einen verletzten Menschen im Gefahrenbereich entdecken?",
-        "explanation": "",
+        "explanation": "Menschenrettung hat Vorrang; der Verletzte wird unter Beachtung der Eigensicherung aus dem Gefahrenbereich gebracht.",
         "answers": [
           {
             "text": "Ich rette den Menschen sofort aus dem Gefahrenbereich",
@@ -3631,7 +3631,7 @@
       {
         "number": 191,
         "question": "Welche Einsatzmaßnahmen beschreibt die GAMS-Regel?",
-        "explanation": "",
+        "explanation": "Die GAMS-Regel steht für Gefahr erkennen, Absperren, Menschenrettung durchführen und Spezialkräfte alarmieren.",
         "answers": [
           {
             "text": "Gase absorbieren, Mineralöle separieren",
@@ -3650,7 +3650,7 @@
       {
         "number": 192,
         "question": "Was bedeutet folgende Kennzeichnung (schwarz-weiß)?",
-        "explanation": "",
+        "explanation": "Dieses Kennzeichen steht für Gefahrgut in begrenzten Mengen (Limited Quantities) in kleineren Innenverpackungen.",
         "answers": [
           {
             "text": "Tank enthält wassergefährdende Stoffe",
@@ -3670,7 +3670,7 @@
       {
         "number": 193,
         "question": "Welche Gefahr besteht bei folgender Kennzeichnung (schwarz-weiß)?",
-        "explanation": "",
+        "explanation": "Das Zeichen mit der zerfressenen Hand und Oberfläche kennzeichnet ätzende Stoffe (Verätzungsgefahr).",
         "answers": [
           {
             "text": "Gesundheitsgefahr",
@@ -3690,7 +3690,7 @@
       {
         "number": 194,
         "question": "Welche Erkennungsmöglichkeit von außen besteht bei einem Fahrzeug, das mit Flüssiggas betrieben wird?",
-        "explanation": "",
+        "explanation": "Fahrzeuge mit Flüssiggas sind oft an Beschriftungen wie LPG, BiFuel, Flüssiggas oder Autogas zu erkennen.",
         "answers": [
           {
             "text": "Von außen nicht erkennbar",
@@ -3709,7 +3709,7 @@
       {
         "number": 195,
         "question": "Welche alternativen Antriebe werden derzeit in der Fahrzeugtechnik verwendet?",
-        "explanation": "",
+        "explanation": "Alternative Antriebe sind z. B. Erdgas (CNG), Flüssiggas (LPG) und Hybridantrieb.",
         "answers": [
           {
             "text": "Diesel; Benzin; Biodiesel",
@@ -3728,7 +3728,7 @@
       {
         "number": 196,
         "question": "Wo kann man Erkennungshinweise auf alternative Antriebstechnik an einem PKW finden?",
-        "explanation": "",
+        "explanation": "Hinweise auf alternative Antriebe findet man z. B. auf der Rettungskarte hinter der Sonnenblende, am Tankdeckel oder im Motorraum.",
         "answers": [
           {
             "text": "Es gibt keine Erkennungshinweise auf alternative Antriebstechnik an einem PKW",
@@ -3747,7 +3747,7 @@
       {
         "number": 197,
         "question": "Welche besonderen Maßnahmen sind an einem verunfallten, gasbetriebenen PKW (LPG oder CNG) erforderlich?",
-        "explanation": "",
+        "explanation": "Bei gasbetriebenen Fahrzeugen wird der Gefahrenbereich weiträumig abgesperrt, der Motor abgestellt und das Gasabsperrventil geschlossen.",
         "answers": [
           {
             "text": "Es sind keine besonderen Maßnahmen erforderlich",
@@ -3766,7 +3766,7 @@
       {
         "number": 198,
         "question": "Wofür werden Handfunkgeräte in der Regel verwendet?",
-        "explanation": "",
+        "explanation": "Handfunkgeräte dienen vor allem der Verbindung zwischen Einsatzkräften an der Einsatzstelle.",
         "answers": [
           {
             "text": "Funkverbindung von Feststation zu Fahrzeug",
@@ -3785,7 +3785,7 @@
       {
         "number": 199,
         "question": "Was ist zu tun, wenn im Sprechfunk eine Notfallmeldung abgesetzt wird?",
-        "explanation": "",
+        "explanation": "Bei einer Notfallmeldung wird der laufende Funkverkehr sofort unterbrochen, damit sie Vorrang hat.",
         "answers": [
           {
             "text": "Nichts, der normale Sprechfunkverkehr kann fortgesetzt werden",
@@ -3804,7 +3804,7 @@
       {
         "number": 200,
         "question": "Bei welcher Aufzählung gehören sämtliche Behörden/Organisationen zu den Behörden und Organisationen mit Sicherheitsaufgaben?",
-        "explanation": "",
+        "explanation": "Polizei, Zollverwaltung und Feuerwehren gehören zu den Behörden und Organisationen mit Sicherheitsaufgaben (BOS).",
         "answers": [
           {
             "text": "Malteser-Hilfsdienst, ADAC, Luftrettungsstaffel Bayern",
@@ -3823,7 +3823,7 @@
       {
         "number": 201,
         "question": "Ein Anruf ist durch folgende Anrufantwort zu bestätigen…",
-        "explanation": "",
+        "explanation": "Ein Anruf wird mit „Hier (Rufname), kommen!“ beantwortet.",
         "answers": [
           {
             "text": "\"(Rufname) hört!\"",
@@ -3842,7 +3842,7 @@
       {
         "number": 202,
         "question": "Wie wird ein Gespräch im Funkverkehr beendet?",
-        "explanation": "",
+        "explanation": "Ein Funkgespräch wird mit dem Wort „Ende“ beendet.",
         "answers": [
           {
             "text": "\"Ende mit Florian Würzburg\"",
@@ -3861,7 +3861,7 @@
       {
         "number": 203,
         "question": "Von welchen Faktoren hängt die Reichweite einer Funkverbindung ab?",
-        "explanation": "",
+        "explanation": "Die Reichweite hängt vor allem von Bebauung, Geländeform und gegebenenfalls Witterung ab.",
         "answers": [
           {
             "text": "Gruppeneinteilung/Kanaleinteilung",
@@ -3880,7 +3880,7 @@
       {
         "number": 204,
         "question": "Der Sprechfunkverkehr wird eröffnet durch…",
-        "explanation": "",
+        "explanation": "Der Sprechfunkverkehr wird durch den Anruf eröffnet.",
         "answers": [
           {
             "text": "die Gegenstelle",
@@ -3899,7 +3899,7 @@
       {
         "number": 205,
         "question": "Welcher Grundsatz ist unter anderem beim Sprechfunkverkehr zu beachten?",
-        "explanation": "",
+        "explanation": "Im Sprechfunk wird deutlich, nicht zu schnell und nicht zu laut gesprochen.",
         "answers": [
           {
             "text": "Schnell und deutlich sprechen",
@@ -3918,7 +3918,7 @@
       {
         "number": 206,
         "question": "Am Einsatzort angekommen, stellen Sie fest, dass Sie eine schlechte Verbindung zur Leitstelle haben. Welche Maßnahme ist jetzt richtig?",
-        "explanation": "",
+        "explanation": "Bei schlechter Funkverbindung hilft es oft, den Standort zu verändern.",
         "answers": [
           {
             "text": "Ausfall der Relaisfunkstelle/Basisstation über Telefon melden",
@@ -3937,7 +3937,7 @@
       {
         "number": 207,
         "question": "Eine formlose Nachricht ist…",
-        "explanation": "",
+        "explanation": "Eine Durchsage ist eine formlose Nachricht.",
         "answers": [
           {
             "text": "eine Meldung",
@@ -3956,7 +3956,7 @@
       {
         "number": 208,
         "question": "Eine Lagemeldung enthält in der Regel folgende Angaben:",
-        "explanation": "",
+        "explanation": "Eine Lagemeldung enthält Einsatzort, Lage, getroffene Maßnahmen und den Bedarf an Zeit oder Kräften.",
         "answers": [
           {
             "text": "Einsatzort, Lage, Schadenshöhe",
@@ -3975,7 +3975,7 @@
       {
         "number": 209,
         "question": "Bei der Durchsage einer Nachricht hat sich der Sprechfunker versprochen und will den Fehler richtig stellen. Welche Formulierung ist richtig?",
-        "explanation": "",
+        "explanation": "Versprecher werden im Funk mit „ich berichtige“ korrigiert.",
         "answers": [
           {
             "text": "Die Verpflegung trifft in einer Stunde - ich berichtige - in einer halben Stunde ein, kommen",
@@ -3994,7 +3994,7 @@
       {
         "number": 210,
         "question": "Wann ist eine Lagemeldung erforderlich?",
-        "explanation": "",
+        "explanation": "Eine Lagemeldung wird abgegeben, wenn die Lage erkundet ist oder sich wesentlich verändert hat.",
         "answers": [
           {
             "text": "Wenn die Lage festgestellt (erkundet) wurde oder sich wesentlich verändert hat",
@@ -4013,7 +4013,7 @@
       {
         "number": 211,
         "question": "Die Funkalarmierung ist ein Verfahren zum…",
-        "explanation": "",
+        "explanation": "Mit der Funkalarmierung werden Führungs- und Einsatzkräfte alarmiert, z. B. über Funkmeldeempfänger.",
         "answers": [
           {
             "text": "Übermitteln von Nachrichtentexten",
@@ -4032,7 +4032,7 @@
       {
         "number": 212,
         "question": "Welches ist die richtige Buchstabierweise des Wortes „Duplex“?",
-        "explanation": "",
+        "explanation": "Nach der deutschen Buchstabiertafel heißt Duplex: Dora, Ulrich, Paula, Ludwig, Emil, Xanthippe.",
         "answers": [
           {
             "text": "Dora-Ulrich-Paula-Ludwig-Emil-Xanthippe",
@@ -4051,7 +4051,7 @@
       {
         "number": 213,
         "question": "Welche Vorschrift regelt die Durchführung des Sprechfunkverkehrs?",
-        "explanation": "",
+        "explanation": "Die Durchführung des Sprechfunkverkehrs regelt die PDV/DV 810.",
         "answers": [
           {
             "text": "BOS-Funkrichtlinie",
@@ -4070,7 +4070,7 @@
       {
         "number": 214,
         "question": "Nach welchen Gesetzmäßigkeiten breiten sich UKW-Funkwellen aus?",
-        "explanation": "",
+        "explanation": "UKW-Funkwellen breiten sich fast geradlinig wie Lichtstrahlen aus; Hindernisse und Gelände schirmen sie ab.",
         "answers": [
           {
             "text": "Sie folgen dem Verlauf der Erdkrümmung",
@@ -4089,7 +4089,7 @@
       {
         "number": 215,
         "question": "Eigenhändiges Ändern einer Nachricht ist dem Betriebspersonal…",
-        "explanation": "",
+        "explanation": "Nachrichten dürfen vom Betriebspersonal nicht eigenmächtig geändert werden.",
         "answers": [
           {
             "text": "in Einzelfällen erlaubt",
