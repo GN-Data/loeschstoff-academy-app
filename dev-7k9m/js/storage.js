@@ -37,12 +37,12 @@ const NEW_CATALOG_KEEP_DAYS = 3;
 // im Entwickler-Bereich (Karte 5) geändert wird; lokal geänderte Admin- bzw. Partner-PINs haben Vorrang.
 // Ein leerer Hash heißt: Diese PIN wurde noch nicht festgelegt und öffnet nichts.
 const DEFAULT_PIN_HASHES = {
-  DEV_SALT: 'la_dev_v1',
-  DEV_HASH: '9f5ce726',
-  ADMIN_SALT: 'la_adm_v1',
-  ADMIN_HASH: '5ff59941',
-  PARTNER_SALT: 'la_par_v1',
-  PARTNER_HASH: ''
+  DEV_SALT: 'la_dev_345a899a',
+  DEV_HASH: '15c22669',
+  ADMIN_SALT: 'la_adm_c4e5dc85',
+  ADMIN_HASH: '3d6bf3d5',
+  PARTNER_SALT: 'la_par_cc111d30',
+  PARTNER_HASH: 'b57e5299'
 };
 
 // Rangfolge der Gerätevermerke: Ein höherer Vermerk wird nie heruntergestuft
