@@ -14,7 +14,8 @@ class FeuerwehrApp {
   constructor() {
     this.storage = window.appStorage;
     this.currentTab = 'home'; // 'home' | 'docs' | 'stats' | 'profiles' | 'admin' | 'dev' | 'install'
-    this.selectedCatalogId = (this.storage.getCatalogs()[0]?.id) || 'mta-zwischenpruefung';
+    this.selectedCatalogId = this.storage.getPreferredCatalogId();
+    this.catalogProfileId = null; // Profil, zu dem die aktuelle Fragebogen-Auswahl gehört
 
     // Einstellungen für die Übung
     this.practiceModeType = 'all'; // 'all' | 'range' | 'mistakes'
@@ -141,13 +142,10 @@ class FeuerwehrApp {
 
     // Fragebögen nachladen, danach gültigen Fragebogen auswählen
     await this.storage.syncExternalJsonIfAvailable();
+    this.selectedCatalogId = this.storage.getPreferredCatalogId();
     if (this.pendingCatalogUnlock && this.storage.isCatalogUnlocked(this.pendingCatalogUnlock.catalogId)) {
-      this.selectedCatalogId = this.pendingCatalogUnlock.catalogId;
+      this.rememberCatalog(this.pendingCatalogUnlock.catalogId);
       this.pendingCatalogUnlock = null;
-    }
-    const visibleCatalogs = this.getVisibleCatalogs();
-    if (!visibleCatalogs.some(c => c.id === this.selectedCatalogId)) {
-      this.selectedCatalogId = visibleCatalogs[0]?.id || '';
     }
 
     this.render();
@@ -426,9 +424,28 @@ class FeuerwehrApp {
     this.render();
   }
 
+  // Wählt einen Fragebogen und merkt ihn beim aktiven Profil
+  rememberCatalog(catalogId) {
+    this.selectedCatalogId = catalogId;
+    this.storage.setLastCatalogId(catalogId);
+  }
+
+  // Übernimmt nach einem Profilwechsel den gemerkten Fragebogen des neuen Profils
+  syncSelectedCatalog() {
+    const prof = this.storage.getActiveProfile();
+    if (!prof || prof.id === this.catalogProfileId) return;
+    this.catalogProfileId = prof.id;
+    // Profil ohne gemerkten Bogen (neu angelegt oder aus Sicherung) übernimmt die aktuelle Auswahl
+    if (!prof.lastCatalogId && this.getVisibleCatalogs().some(c => c.id === this.selectedCatalogId)) {
+      this.storage.setLastCatalogId(this.selectedCatalogId);
+      return;
+    }
+    this.selectedCatalogId = this.storage.getPreferredCatalogId();
+  }
+
   // Wählt einen Fragebogen und passt den Fragenbereich an dessen Fragenzahl an
   selectCatalog(catalogId) {
-    this.selectedCatalogId = catalogId;
+    this.rememberCatalog(catalogId);
     const cat = this.getSelectedCatalog();
     if (cat && cat.questions.length > 0) {
       const maxNum = Math.max(...cat.questions.map(q => q.number));
@@ -1877,6 +1894,7 @@ class FeuerwehrApp {
       root.innerHTML = this.renderMandatoryProfileSetupScreen();
       return;
     }
+    this.syncSelectedCatalog();
 
     // Grundgerüst mit Kopfzeile, Ansicht und Navigation
     const activeProfile = this.storage.getActiveProfile();
@@ -2156,13 +2174,10 @@ class FeuerwehrApp {
         </div>
       ` : ''}
 
-      <!-- FRAGEBOGEN AUSWAHL -->
+      <!-- FRAGEBOGEN AUSWAHL: ab 2 Bögen per Dropdown, darunter der gewählte Bogen mit Lernstand -->
       <div class="card">
         <div class="card-header">
-          <div>
-            <h2 class="card-title">1. Fragebogen wählen</h2>
-            <p class="card-subtitle">Wähle den Fragenkatalog aus, für den du üben möchtest</p>
-          </div>
+          <h2 class="card-title">${catalogs.length > 1 ? '1. Fragebogen wählen' : '1. Fragebogen'}</h2>
           <span class="badge badge-slate">${catalogs.length} ${catalogs.length === 1 ? 'Katalog' : 'Kataloge'}</span>
         </div>
 
@@ -2174,52 +2189,48 @@ class FeuerwehrApp {
             </p>
           </div>
         ` : `
-          <div class="catalog-grid">
-            ${catalogs.map(cat => {
-              const catStats = this.storage.getCatalogStatsForProfile(cat.id, activeProfile);
-              const isSelected = cat.id === activeCatalog?.id;
-              return `
-                <div class="catalog-item ${isSelected ? 'selected' : ''}"
-                     data-cat-id="${this.escapeHtml(cat.id)}"
-                     onclick="app.selectCatalog(this.dataset.catId)">
-                  <div class="catalog-icon">${cat.icon || '🚒'}</div>
-                  <div class="catalog-info">
-                    <div class="catalog-name">
-                      ${this.escapeHtml(cat.title)}
-                      ${newCatalogIds.includes(cat.id) ? `<span class="badge" style="margin-left:6px; font-size:0.7rem; background:var(--fw-gold); color:#0F172A; font-weight:800;">🆕 Neu</span>` : ''}
-                    </div>
-                    <div class="catalog-meta">
-                      ${cat.questions.length} Fragen im Katalog ·
-                      Prüfung: ${Math.min(cat.examConfig?.questionCount || 50, cat.questions.length)} Fragen (${cat.examConfig?.passPercentage || 75}% zum Bestehen)
-                    </div>
-                    ${activeProfile ? `
-                      <div style="margin-top:6px; font-size:0.76rem; font-weight:700; color:${catStats.masteredPercent >= 75 ? 'var(--success-border)' : 'var(--text-muted)'};">
-                        Lernstand (${this.escapeHtml(activeProfile.name)}): ${catStats.masteredCount}/${catStats.totalQuestions} gemeistert (${catStats.masteredPercent}%)
-                      </div>
-                    ` : ''}
-                  </div>
-                  <div style="font-size:1.2rem; color:${isSelected ? 'var(--accent-text)' : '#CBD5E1'};">
-                    ${isSelected ? '●' : '○'}
-                  </div>
-                </div>
-              `;
-            }).join('')}
-          </div>
-        `}
+          ${catalogs.length > 1 ? `
+            <select class="form-input" aria-label="Fragebogen wählen" style="margin-bottom:14px; font-weight:700;"
+                    onchange="app.selectCatalog(this.value)">
+              ${catalogs.map(cat => {
+                const pct = this.storage.getCatalogStatsForProfile(cat.id, activeProfile).masteredPercent;
+                // 🆕 vorne, damit es bei abgeschnittenen langen Titeln sichtbar bleibt
+                const label = `${newCatalogIds.includes(cat.id) ? '🆕 ' : ''}${cat.icon || '🚒'} ${cat.title} · ${pct} %`;
+                return `<option value="${this.escapeHtml(cat.id)}" ${cat.id === activeCatalog?.id ? 'selected' : ''}>${this.escapeHtml(label)}</option>`;
+              }).join('')}
+            </select>
+          ` : ''}
 
-        ${activeCatalog && stats ? `
-          <div style="margin-top:14px; padding-top:14px; border-top:1px solid var(--border-color);">
-            <div style="display:flex; justify-content:space-between; font-size:0.8rem; font-weight:700; margin-bottom:6px;">
-              <span style="color:#16A34A;">✓ ${stats.masteredCount} Sicher gewusst</span>
-              <span style="color:var(--danger-label);">✗ ${stats.wrongCount} Fehlerfragen</span>
-              <span style="color:var(--text-muted);">○ ${stats.unseenCount} Offen</span>
+          ${activeCatalog ? `
+            <div style="display:flex; align-items:center; gap:14px;">
+              <div class="catalog-icon">${activeCatalog.icon || '🚒'}</div>
+              <div class="catalog-info">
+                <div class="catalog-name">
+                  ${this.escapeHtml(activeCatalog.title)}
+                  ${newCatalogIds.includes(activeCatalog.id) ? `<span class="badge" style="margin-left:6px; font-size:0.7rem; background:var(--fw-gold); color:#0F172A; font-weight:800;">🆕 Neu</span>` : ''}
+                </div>
+                <div class="catalog-meta">
+                  ${activeCatalog.questions.length} Fragen im Katalog ·
+                  Prüfung: ${Math.min(activeCatalog.examConfig?.questionCount || 50, activeCatalog.questions.length)} Fragen (${activeCatalog.examConfig?.passPercentage || 75}% zum Bestehen)
+                </div>
+              </div>
             </div>
-            <div class="progress-bar-track">
-              <div class="progress-seg-correct" style="width:${correctPct}%"></div>
-              <div class="progress-seg-wrong" style="width:${wrongPct}%"></div>
+          ` : ''}
+
+          ${activeCatalog && stats ? `
+            <div style="margin-top:14px; padding-top:14px; border-top:1px solid var(--border-color);">
+              <div style="display:flex; justify-content:space-between; font-size:0.8rem; font-weight:700; margin-bottom:6px;">
+                <span style="color:#16A34A;">✓ ${stats.masteredCount} Sicher gewusst</span>
+                <span style="color:var(--danger-label);">✗ ${stats.wrongCount} Fehlerfragen</span>
+                <span style="color:var(--text-muted);">○ ${stats.unseenCount} Offen</span>
+              </div>
+              <div class="progress-bar-track">
+                <div class="progress-seg-correct" style="width:${correctPct}%"></div>
+                <div class="progress-seg-wrong" style="width:${wrongPct}%"></div>
+              </div>
             </div>
-          </div>
-        ` : ''}
+          ` : ''}
+        `}
       </div>
 
       ${activeCatalog ? `
@@ -2232,7 +2243,8 @@ class FeuerwehrApp {
                 <span class="badge badge-green">Lernmodus</span>
                 <span style="font-size:0.78rem; color:var(--text-muted); font-weight:700;">Sofort-Feedback</span>
               </div>
-              <h3 style="margin:0 0 6px 0; font-size:1.15rem;">📚 Fragen üben</h3>
+              <h3 style="margin:0 0 4px 0; font-size:1.15rem;">📚 Fragen üben</h3>
+              <div class="catalog-label" style="margin:0 0 8px 0;">${this.escapeHtml(activeCatalog.icon || '🚒')} ${this.escapeHtml(activeCatalog.title)}</div>
               <p style="margin:0 0 14px 0; font-size:0.84rem; color:var(--text-muted); line-height:1.4;">
                 Jede angetippte Antwort wird <strong>sofort grün oder rot</strong> ausgewertet. Der Weiter-Button erscheint erst, wenn alle richtigen Antworten gefunden wurden.
               </p>
@@ -2311,14 +2323,15 @@ class FeuerwehrApp {
                 <span class="badge badge-red">Ernstfall-Simulation</span>
                 <span style="font-size:0.78rem; color:var(--text-muted); font-weight:700;">Auswertung am Ende</span>
               </div>
-              <h3 style="margin:0 0 6px 0; font-size:1.15rem;">🎓 Prüfungssimulation</h3>
+              <h3 style="margin:0 0 4px 0; font-size:1.15rem;">🎓 Prüfungssimulation</h3>
+              <div class="catalog-label" style="margin:0 0 8px 0;">${this.escapeHtml(activeCatalog.icon || '🚒')} ${this.escapeHtml(activeCatalog.title)}</div>
               <p style="margin:0 0 14px 0; font-size:0.84rem; color:var(--text-muted); line-height:1.4;">
                 Übe unter echten Prüfungsbedingungen wie beim schriftlichen Leistungsnachweis. Während des Tests gibt es keine Hilfe – erst bei Abgabe folgt die Endauswertung!
               </p>
 
               <div style="background:var(--bg-selected-red); border:1px solid var(--border-selected-red); border-radius:var(--radius-md); padding:12px 14px; margin-bottom:14px;">
                 <div style="font-size:0.8rem; font-weight:800; color:var(--exam-box-title); text-transform:uppercase; margin-bottom:8px;">
-                  Prüfungsbedingungen (${this.escapeHtml(activeCatalog.title)})
+                  Prüfungsbedingungen
                 </div>
                 <div style="display:flex; justify-content:space-between; font-size:0.86rem; padding:4px 0; border-bottom:1px dashed var(--border-selected-red);">
                   <span>Zufällige Fragen:</span>
@@ -2373,7 +2386,8 @@ class FeuerwehrApp {
         <button class="btn btn-outline btn-sm" onclick="app.switchTab('home')">
           ✕ Beenden
         </button>
-        <div style="text-align:center;">
+        <div style="text-align:center; flex:1; min-width:0;">
+          <div class="catalog-label">${this.escapeHtml(this.storage.getCatalogById(s.catalogId)?.icon || '🚒')} ${this.escapeHtml(s.catalogTitle)}</div>
           <div style="font-size:0.75rem; font-weight:800; color:var(--text-muted); text-transform:uppercase;">
             ${this.escapeHtml(s.modeLabel)}
           </div>
@@ -3474,7 +3488,7 @@ class FeuerwehrApp {
       this.pendingCatalogUnlock.token
     );
     if (res.success) {
-      this.selectedCatalogId = res.catalog.id;
+      this.rememberCatalog(res.catalog.id);
       this.pendingCatalogUnlock = null;
       try {
         // Freischalt-Parameter aus der Adresszeile entfernen

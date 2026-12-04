@@ -401,12 +401,6 @@ html, body {
 }
 
 /* ==================== CATALOG SELECTOR & PROGRESS ==================== */
-.catalog-grid {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 10px;
-}
-
 .catalog-item {
   display: flex;
   align-items: center;
@@ -460,6 +454,16 @@ html, body {
 .catalog-meta {
   font-size: 0.78rem;
   color: var(--text-muted);
+}
+
+/* Name des gewählten Fragebogens bei Übung und Prüfung; lange Titel mit „…“ kürzen */
+.catalog-label {
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: var(--text-main);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* ==================== PROGRESS BAR ==================== */

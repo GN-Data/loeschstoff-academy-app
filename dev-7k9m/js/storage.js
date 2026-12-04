@@ -638,6 +638,21 @@ class AppStorage {
     return null;
   }
 
+  // Merkt beim aktiven Profil den zuletzt gewählten Fragebogen
+  setLastCatalogId(catalogId) {
+    const prof = this.getActiveProfile();
+    if (!prof || !catalogId || prof.lastCatalogId === catalogId) return;
+    prof.lastCatalogId = catalogId;
+    this.saveProfiles();
+  }
+
+  // Liefert den gemerkten Fragebogen des aktiven Profils, wenn er sichtbar ist, sonst den ersten sichtbaren
+  getPreferredCatalogId() {
+    const visible = this.getVisibleCatalogs();
+    const lastId = this.getActiveProfile()?.lastCatalogId;
+    return (visible.find(c => c.id === lastId) || visible[0])?.id || '';
+  }
+
   // Legt ein neues Profil an und macht es zum aktiven Profil
   createProfile(name, color = null) {
     const cleanName = (name || '').trim();
