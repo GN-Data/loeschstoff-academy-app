@@ -1,7 +1,7 @@
 /**
  * Storage & Data Layer – LÖSCHSTOFF ACADEMY
  * Verwaltet Profile, individuellen Lernfortschritt, Prüfungsstatistiken,
- * Einladungslinks & Zugangsberechtigungen, Admin- & Dev-Rollen,
+ * Einladungslinks & Zugangsberechtigungen, Admin-, Partner- & Dev-Rollen,
  * Fragebögen sowie JSON-, CSV- und Excel-(.xlsx)-Import/Export.
  */
 
@@ -11,6 +11,7 @@ const STORAGE_KEYS = {
   ACTIVE_PROFILE: 'fw_trainer_active_profile_v1',
   CUSTOM_CATALOGS: 'fw_trainer_catalogs_v1',
   ADMIN_PIN: 'fw_trainer_admin_pin_v1',
+  PARTNER_PIN: 'fw_trainer_partner_pin_v1',
   INVITES: 'fw_trainer_invites_v1',
   AUTH_TOKEN: 'fw_trainer_auth_v1',
   APP_CONFIG: 'fw_trainer_app_config_v1',
@@ -33,13 +34,19 @@ const STORAGE_KEYS = {
 const NEW_CATALOG_KEEP_DAYS = 3;
 
 // Zentrale Zugangs-PINs nur als Salt-Hash, nie im Klartext. server.js ersetzt die Werte, wenn eine PIN
-// im Entwickler-Bereich (Karte 5) geändert wird; eine lokal geänderte Admin-PIN hat Vorrang.
+// im Entwickler-Bereich (Karte 5) geändert wird; lokal geänderte Admin- bzw. Partner-PINs haben Vorrang.
+// Ein leerer Hash heißt: Diese PIN wurde noch nicht festgelegt und öffnet nichts.
 const DEFAULT_PIN_HASHES = {
   DEV_SALT: 'la_dev_v1',
   DEV_HASH: '9f5ce726',
   ADMIN_SALT: 'la_adm_v1',
-  ADMIN_HASH: '5ff59941'
+  ADMIN_HASH: '5ff59941',
+  PARTNER_SALT: 'la_par_v1',
+  PARTNER_HASH: ''
 };
+
+// Rangfolge der Gerätevermerke: Ein höherer Vermerk wird nie heruntergestuft
+const PRIVILEGED_ROLE_RANK = { partner: 1, admin: 2, dev: 3 };
 
 // Farben, die neue Profile der Reihe nach automatisch bekommen
 const AVATAR_COLORS = [
@@ -1064,7 +1071,7 @@ class AppStorage {
     };
   }
 
-  // ==================== ROLLEN & PINS (ENTWICKLER & ADMIN) ====================
+  // ==================== ROLLEN & PINS (ENTWICKLER, ADMIN & PARTNER) ====================
 
   // Erzeugt für eine eigene PIN einen Eintrag mit zufälligem Salt und Hash (nie Klartext)
   createHashedPinRecord(pin) {
@@ -1103,14 +1110,19 @@ class AppStorage {
     return false;
   }
 
-  // Prüft die Entwickler-PIN gegen den zentralen Hash (gilt auf allen Geräten gleich)
-  verifyDevPin(pin) {
-    const cleanPin = String(pin || '').trim();
-    if (!cleanPin) return false;
-    return this.hashPinWithSalt(cleanPin, DEFAULT_PIN_HASHES.DEV_SALT) === DEFAULT_PIN_HASHES.DEV_HASH;
+  // Prüft eine PIN gegen den zentralen Hash einer Rolle ('DEV', 'ADMIN' oder 'PARTNER'); leerer Hash passt nie
+  matchesCentralPin(cleanPin, rolePrefix) {
+    const hash = DEFAULT_PIN_HASHES[`${rolePrefix}_HASH`];
+    if (!cleanPin || !hash) return false;
+    return this.hashPinWithSalt(cleanPin, DEFAULT_PIN_HASHES[`${rolePrefix}_SALT`]) === hash;
   }
 
-  // Lässt den lokalen Server eine zentrale PIN ('dev' oder 'admin') in js/storage.js und PRIVAT_ADMIN.md schreiben.
+  // Prüft die Entwickler-PIN gegen den zentralen Hash (gilt auf allen Geräten gleich)
+  verifyDevPin(pin) {
+    return this.matchesCentralPin(String(pin || '').trim(), 'DEV');
+  }
+
+  // Lässt den lokalen Server eine zentrale PIN ('dev', 'admin' oder 'partner') in js/storage.js und PRIVAT_ADMIN.md schreiben.
   // Liefert { ok, error }; die PIN steht nur im Request-Body.
   async saveCentralPin(role, pin) {
     if (!this.isLocalDevServerHost()) {
@@ -1136,14 +1148,31 @@ class AppStorage {
     if (!cleanPin) return false;
     const customCheck = this.verifyStoredCustomPin(STORAGE_KEYS.ADMIN_PIN, cleanPin);
     if (customCheck !== null) return customCheck;
-    return this.hashPinWithSalt(cleanPin, DEFAULT_PIN_HASHES.ADMIN_SALT) === DEFAULT_PIN_HASHES.ADMIN_HASH;
+    return this.matchesCentralPin(cleanPin, 'ADMIN');
   }
 
-  // Ordnet eine PIN der Rolle 'admin' oder 'dev' zu (sonst null). Die Entwickler-PIN wird zuletzt geprüft:
-  // Wählt ein Admin als eigene PIN zufällig die Entwickler-PIN, landet er so trotzdem nur im Admin-Bereich.
+  // Prüft die Partner-PIN (eigene PIN, sonst Standard-Hash; ohne Standard-Hash gibt es keine Partner-PIN)
+  verifyPartnerPin(pin) {
+    const cleanPin = String(pin || '').trim();
+    if (!cleanPin) return false;
+    const customCheck = this.verifyStoredCustomPin(STORAGE_KEYS.PARTNER_PIN, cleanPin);
+    if (customCheck !== null) return customCheck;
+    return this.matchesCentralPin(cleanPin, 'PARTNER');
+  }
+
+  // Ordnet eine PIN der Rolle 'admin', 'partner' oder 'dev' zu (sonst null). Auf diesem Gerät selbst gewählte
+  // PINs gehen vor: Trifft jemand dabei zufällig eine zentrale PIN, landet er trotzdem in seiner eigenen Rolle.
+  // Die Entwickler-PIN kommt zuletzt, weil sie nur zentral existiert.
   resolvePrivilegedPinRole(pin) {
-    if (this.verifyAdminPin(pin)) return 'admin';
-    if (this.verifyDevPin(pin)) return 'dev';
+    const cleanPin = String(pin || '').trim();
+    if (!cleanPin) return null;
+    const ownAdmin = this.verifyStoredCustomPin(STORAGE_KEYS.ADMIN_PIN, cleanPin);
+    const ownPartner = this.verifyStoredCustomPin(STORAGE_KEYS.PARTNER_PIN, cleanPin);
+    if (ownAdmin === true) return 'admin';
+    if (ownPartner === true) return 'partner';
+    if (ownAdmin === null && this.matchesCentralPin(cleanPin, 'ADMIN')) return 'admin';
+    if (ownPartner === null && this.matchesCentralPin(cleanPin, 'PARTNER')) return 'partner';
+    if (this.verifyDevPin(cleanPin)) return 'dev';
     return null;
   }
 
@@ -1157,6 +1186,18 @@ class AppStorage {
   // Entfernt die eigene Admin-PIN; danach gilt wieder die Standard-PIN
   resetAdminPin() {
     localStorage.removeItem(STORAGE_KEYS.ADMIN_PIN);
+  }
+
+  // Speichert eine eigene Partner-PIN als Hash
+  setPartnerPin(newPin) {
+    const cleanPin = String(newPin || '').trim();
+    if (!cleanPin) return;
+    localStorage.setItem(STORAGE_KEYS.PARTNER_PIN, JSON.stringify(this.createHashedPinRecord(cleanPin)));
+  }
+
+  // Entfernt die eigene Partner-PIN; danach gilt wieder die Standard-Partner-PIN
+  resetPartnerPin() {
+    localStorage.removeItem(STORAGE_KEYS.PARTNER_PIN);
   }
 
   // ==================== TOKENS (OHNE BACKEND / SERVER) ====================
@@ -1173,19 +1214,22 @@ class AppStorage {
     return (h >>> 0).toString(16).padStart(8, '0');
   }
 
-  // Erzeugt den Token für einen Einladungslink: 4 Zeichen Salt plus Hash der PIN
-  generateInviteToken(pin) {
+  // Erzeugt den Token für einen Einladungslink: 4 Zeichen Salt plus Hash über PIN und Link-Art.
+  // Die Link-Art steckt im Hash, damit sich &brand=custom nicht von Hand entfernen oder anhängen lässt.
+  generateInviteToken(pin, brandingMode = 'standard') {
+    const mode = brandingMode === 'custom' ? 'custom' : 'standard';
     const salt = Math.floor(1000 + Math.random() * 9000).toString(16).padStart(4, '0');
-    const hash = this.hashPinWithSalt(pin, salt);
+    const hash = this.hashPinWithSalt(`${String(pin).trim()}|${mode}`, salt);
     return `${salt}${hash}`;
   }
 
-  // Prüft offline, ob eine PIN zum Token im Einladungslink passt
-  verifyInviteToken(token, pin) {
+  // Prüft offline, ob PIN und Link-Art zum Token im Einladungslink passen
+  verifyInviteToken(token, pin, brandingMode = 'standard') {
     if (!token || token.length < 8) return false;
+    const mode = brandingMode === 'custom' ? 'custom' : 'standard';
     const salt = token.slice(0, 4);
     const expectedHash = token.slice(4);
-    return this.hashPinWithSalt(pin, salt) === expectedHash;
+    return this.hashPinWithSalt(`${String(pin).trim()}|${mode}`, salt) === expectedHash;
   }
 
   // Erzeugt einen zufälligen Freischaltcode
@@ -1253,7 +1297,7 @@ class AppStorage {
     const newInvite = {
       id: 'inv_' + Date.now(),
       pin,
-      token: this.generateInviteToken(pin),
+      token: this.generateInviteToken(pin, cleanBrandingMode),
       brandingMode: cleanBrandingMode,
       createdAt: new Date().toISOString().slice(0, 10)
     };
@@ -1336,7 +1380,7 @@ class AppStorage {
     return [];
   }
 
-  // Prüft, ob ein Fragebogen sichtbar ist: offen, Admin-/Entwicklergerät oder freigeschaltet
+  // Prüft, ob ein Fragebogen sichtbar ist: offen, Admin-/Partner-/Entwicklergerät oder freigeschaltet
   isCatalogUnlocked(catalogId) {
     const catalog = this.catalogs.find(c => c.id === catalogId);
     if (!catalog) return false;
@@ -1350,28 +1394,28 @@ class AppStorage {
     return this.catalogs.filter(c => this.isCatalogUnlocked(c.id));
   }
 
-  // Dauerhafter Vermerk „Admin- bzw. Entwicklergerät“ (eigener Schlüssel, nie in der Profilsicherung)
+  // Dauerhafter Vermerk „Admin-, Partner- bzw. Entwicklergerät“ (eigener Schlüssel, nie in der Profilsicherung)
   getPrivilegedDeviceRole() {
     try {
       const raw = localStorage.getItem(STORAGE_KEYS.PRIVILEGED_DEVICE);
       if (raw) {
         const parsed = JSON.parse(raw);
-        if (parsed && (parsed.role === 'admin' || parsed.role === 'dev')) return parsed.role;
+        if (parsed && PRIVILEGED_ROLE_RANK[parsed.role]) return parsed.role;
       }
     } catch (_) {}
     return null;
   }
 
-  // Prüft, ob das Gerät als Admin- oder Entwicklergerät vermerkt ist
+  // Prüft, ob das Gerät als Admin-, Partner- oder Entwicklergerät vermerkt ist
   isPrivilegedDevice() {
     return this.getPrivilegedDeviceRole() !== null;
   }
 
-  // Nach erfolgreicher Admin- oder Entwickler-PIN: Gerät dauerhaft merken ('admin' stuft 'dev' nicht herunter)
+  // Nach erfolgreicher Admin-, Partner- oder Entwickler-PIN: Gerät dauerhaft merken (nie herunterstufen)
   markPrivilegedDevice(role) {
-    if (role !== 'admin' && role !== 'dev') return;
+    if (!PRIVILEGED_ROLE_RANK[role]) return;
     const current = this.getPrivilegedDeviceRole();
-    if (current === role || current === 'dev') return;
+    if (current && PRIVILEGED_ROLE_RANK[current] >= PRIVILEGED_ROLE_RANK[role]) return;
 
     const visibleBefore = new Set(this.getVisibleCatalogs().map(c => c.id));
     localStorage.setItem(STORAGE_KEYS.PRIVILEGED_DEVICE, JSON.stringify({ role, since: new Date().toISOString() }));
@@ -1607,7 +1651,7 @@ class AppStorage {
     return null;
   }
 
-  // Schaltet das Gerät mit einer PIN frei. Reihenfolge: Admin-PIN, Entwickler-PIN (beide über
+  // Schaltet das Gerät mit einer PIN frei. Reihenfolge: Admin-, Partner- und Entwickler-PIN (über
   // resolvePrivilegedPinRole), Token im Einladungslink, lokal gespeicherte Einladungs-PINs
   authorizeDevice(enteredPin, urlToken = '', brandingMode = 'standard') {
     const cleanPin = String(enteredPin || '').trim();
@@ -1616,17 +1660,19 @@ class AppStorage {
     }
     const requestedMode = brandingMode === 'custom' ? 'custom' : 'standard';
 
-    // 1.–2. Admin- oder Entwickler-PIN
+    // 1. Admin-, Partner- oder Entwickler-PIN; die Partner-PIN setzt das Gerät fest in den neutralen Modus
     const privilegedRole = this.resolvePrivilegedPinRole(cleanPin);
     if (privilegedRole) {
-      const title = privilegedRole === 'dev' ? 'Entwickler-Vollzugriff' : 'Administrator';
+      if (privilegedRole === 'partner') this.enableCustomBrandingMode();
+      const titles = { dev: 'Entwickler-Vollzugriff', admin: 'Administrator', partner: 'Partner-Admin' };
+      const title = titles[privilegedRole];
       const authData = { role: privilegedRole, title, authorizedAt: new Date().toISOString() };
       localStorage.setItem(STORAGE_KEYS.AUTH_TOKEN, JSON.stringify(authData));
       return { success: true, role: privilegedRole };
     }
 
-    // 3. Prüfung gegen den Token im Einladungslink (mathematisch & offline ohne Backend!)
-    if (urlToken && this.verifyInviteToken(urlToken, cleanPin)) {
+    // 2. Token im Einladungslink: PIN und Link-Art aus der Adresse müssen passen (offline, ohne Backend)
+    if (urlToken && this.verifyInviteToken(urlToken, cleanPin, requestedMode)) {
       if (requestedMode === 'custom') {
         this.enableCustomBrandingMode();
       }
@@ -1640,13 +1686,11 @@ class AppStorage {
       return { success: true, role: 'user', brandingMode: requestedMode };
     }
 
-    // 4. Prüfung gegen lokal auf dem Admin-Gerät gespeicherte Einladungs-PINs
+    // 3. Lokal auf dem Admin-Gerät gespeicherte Einladungs-PINs; die Link-Art kommt aus dem gespeicherten Eintrag
     const invites = this.getInvites();
     const matchingInvite = invites.find(inv => inv.pin === cleanPin);
     if (matchingInvite) {
-      const resolvedMode = (requestedMode === 'custom' || matchingInvite.brandingMode === 'custom')
-        ? 'custom'
-        : 'standard';
+      const resolvedMode = matchingInvite.brandingMode === 'custom' ? 'custom' : 'standard';
       if (resolvedMode === 'custom') {
         this.enableCustomBrandingMode();
       }
