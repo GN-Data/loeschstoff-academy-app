@@ -33,6 +33,7 @@ class FeuerwehrApp {
     // Rollen, Admin- und Entwickler-Bereich, Einrichtung und Einführung
     this.adminUnlocked = false;
     this.devUnlocked = false;
+    this.devPendingLogo = null; // ausgewähltes, noch nicht gespeichertes Wappen im Entwickler-Bereich
     this.partnerSession = false; // Admin-Bereich wurde mit der Partner-PIN geöffnet
     this.reportDraft = null; // Frage im offenen Melde-Fenster
     this.pendingReportIds = null; // Meldungen im Fenster zum manuellen Kopieren
@@ -1999,15 +2000,23 @@ class FeuerwehrApp {
     this.render();
   }
 
-  // Löscht ein Dokument nach Rückfrage, samt Offline-Fassung
-  confirmDeleteDocument(docId) {
+  // Löscht ein Dokument nach Rückfrage über den lokalen Server, samt Offline-Fassung (die PDF kommt nach docs/archiv/)
+  async confirmDeleteDocument(docId) {
     const doc = this.storage.getDocumentById(docId);
     if (!doc) return;
-    if (!confirm(`Dokument „${doc.title}“ wirklich löschen?`)) return;
-    if (this.isLocalPdfDoc(doc)) {
+    const isLocalPdf = this.isLocalPdfDoc(doc);
+    const question = isLocalPdf
+      ? `Dokument „${doc.title}“ und PDF-Datei wirklich löschen? Die PDF wird nach docs/archiv/ verschoben.`
+      : `Dokument „${doc.title}“ wirklich löschen?`;
+    if (!confirm(question)) return;
+    const result = await this.storage.deleteDocument(docId);
+    if (!result.ok) {
+      alert(`Löschen fehlgeschlagen. Läuft START_APP.bat? (Fehler: ${result.error})`);
+      return;
+    }
+    if (isLocalPdf) {
       this.removeDocOffline(doc.url);
     }
-    this.storage.deleteDocument(docId);
     this.render();
   }
 
@@ -3324,16 +3333,12 @@ class FeuerwehrApp {
 
         <div style="background:var(--bg-subtle); border:1px solid var(--border-color); border-radius:8px; padding:12px 14px;">
           <div style="font-size:0.75rem; color:var(--text-muted); font-weight:800; margin-bottom:8px; text-transform:uppercase; letter-spacing:0.5px;">
-            Exporte für GitHub / Web-Ablage:
+            Exporte (Backup oder Arbeit ohne Server):
           </div>
           <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
             <button style="${btnStyleJs}" onclick="app.downloadDefaultCatalogsJs()" title="Empfohlen: In data/defaultCatalogs.js speichern">💾 Fragen (.js)</button>
             <button style="${btnStyleJson}" onclick="app.downloadCatalogsJson()" title="Backup: In data/frageboegen.json speichern">💾 Fragen (.json)</button>
-            <button style="${btnStyleJs}" onclick="app.downloadDefaultDocumentsJs()" title="Empfohlen: In data/defaultDocuments.js speichern">📄 Dokumente (.js)</button>
-            <button style="${btnStyleJson}" onclick="app.downloadDocumentsJson()" title="Backup: In data/dokumente.json speichern">📄 Dokumente (.json)</button>
-            <button style="${btnStyleJs}" onclick="app.downloadDefaultConfigJs()" title="Empfohlen: In data/defaultConfig.js speichern">⚙️ Einstellungen (.js)</button>
-            <button style="${btnStyleJson}" onclick="app.downloadConfigJson()" title="Backup: In data/einstellungen.json speichern">⚙️ Einstellungen (.json)</button>
-            <button class="btn btn-sm" style="background:#0284C7; color:#FFFFFF; font-weight:800; border:none; padding:6px 12px; border-radius:6px; cursor:pointer;" onclick="app.openExportInfoModal()" title="Erklärung: Warum .js vs .json?">ℹ️ Info</button>
+            <button class="btn btn-sm" style="background:#0284C7; color:#FFFFFF; font-weight:800; border:none; padding:6px 12px; border-radius:6px; cursor:pointer;" onclick="app.openExportInfoModal()" title="Erklärung: Wofür sind die Exporte?">ℹ️ Info</button>
           </div>
         </div>
       </div>
@@ -3342,6 +3347,7 @@ class FeuerwehrApp {
       ${(() => {
         const devCfg = this.storage.getDevAppConfig();
         const isCustomTest = this.storage.isCustomBrandingMode();
+        const canEdit = this.storage.isLocalDevServerHost();
         return `
       <div class="card">
         <div class="card-header">
@@ -3349,10 +3355,6 @@ class FeuerwehrApp {
             <h3 class="card-title">🚒 1. Feuerwehr-Wappen & Name auf Startseite</h3>
             <p class="card-subtitle">Personalisiere das Startseiten-Banner für die Feuerwehr</p>
           </div>
-          <button class="btn btn-outline btn-sm"
-                  onclick="if(confirm('Wappen und Feuerwehrname wieder auf die Standardeinstellungen zurücksetzen?')) { app.storage.resetAppConfigToDefault(); app.render(); }">
-            🔄 Standardeinstellungen wiederherstellen
-          </button>
         </div>
 
         ${isCustomTest ? `
@@ -3364,29 +3366,48 @@ class FeuerwehrApp {
           </div>
         ` : ''}
 
+        ${canEdit ? '' : `
+          <div style="padding:10px 12px; margin-bottom:14px; border-radius:8px; border:1px solid var(--border-color); background:var(--bg-subtle); font-size:0.84rem; color:var(--text-muted);">
+            ℹ️ Wappen und Name lassen sich nur am PC über START_APP.bat ändern.
+          </div>
+        `}
+
         <div style="display:flex; align-items:center; gap:16px; flex-wrap:wrap; margin-bottom:16px; padding-bottom:14px; border-bottom:1px solid var(--border-color);">
-          <img src="${this.escapeHtml(devCfg.logo || 'assets/app-logo.jpg')}"
+          <img id="dev-logo-preview" src="${this.escapeHtml(this.devPendingLogo || devCfg.logo || 'assets/app-logo.jpg')}"
                alt="Vorschau Startseiten-Logo"
                style="width:68px; height:68px; border-radius:14px; object-fit:contain; background:var(--bg-subtle); padding:4px; border:2px solid var(--border-color); box-shadow:0 2px 6px rgba(0,0,0,0.15);" />
-          <div style="flex:1; min-width:200px;">
-            <label style="font-size:0.8rem; font-weight:700; color:var(--text-muted); display:block; margin-bottom:4px;">
-              Eigenes Feuerwehr-Logo / Wappen hochladen (.png, .svg, .jpg)
-            </label>
-            <input type="file" id="admin-logo-input" accept="image/*" class="form-input" style="padding:6px;"
-                   onchange="app.handleLogoUpload(this.files[0])" />
-          </div>
+          ${canEdit ? `
+            <div style="flex:1; min-width:200px;">
+              <label style="font-size:0.8rem; font-weight:700; color:var(--text-muted); display:block; margin-bottom:4px;">
+                Eigenes Feuerwehr-Logo / Wappen hochladen (.png, .svg, .jpg)
+              </label>
+              <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
+                <input type="file" id="admin-logo-input" accept="image/*" class="form-input" style="flex:1 1 200px; min-width:0; padding:6px;"
+                       onchange="app.handleLogoUpload(this.files[0])" />
+                <button id="dev-logo-save" class="btn btn-navy btn-sm" onclick="app.saveDevLogo()" ${this.devPendingLogo ? '' : 'disabled'}>
+                  Wappen speichern
+                </button>
+              </div>
+            </div>
+          ` : `
+            <div style="flex:1; min-width:200px; font-weight:800; color:var(--text-main);">
+              ${this.escapeHtml(devCfg.feuerwehrName || 'Freiwillige Feuerwehr')}
+            </div>
+          `}
         </div>
 
-        <div style="display:flex; align-items:flex-end; gap:10px; flex-wrap:wrap;">
-          <div class="input-group" style="flex:1; min-width:200px;">
-            <label>Name der Feuerwehr im Startseiten-Banner</label>
-            <input type="text" id="admin-fw-name" class="form-input" placeholder="z. B. Freiwillige Feuerwehr Musterstadt"
-                   value="${this.escapeHtml(devCfg.feuerwehrName || 'Freiwillige Feuerwehr')}" />
+        ${canEdit ? `
+          <div style="display:flex; align-items:flex-end; gap:10px; flex-wrap:wrap;">
+            <div class="input-group" style="flex:1; min-width:200px;">
+              <label>Name der Feuerwehr im Startseiten-Banner</label>
+              <input type="text" id="admin-fw-name" class="form-input" placeholder="z. B. Freiwillige Feuerwehr Musterstadt"
+                     value="${this.escapeHtml(devCfg.feuerwehrName || 'Freiwillige Feuerwehr')}" />
+            </div>
+            <button class="btn btn-navy btn-sm" onclick="app.saveFeuerwehrName()">
+              Name speichern
+            </button>
           </div>
-          <button class="btn btn-navy btn-sm" onclick="app.saveFeuerwehrName()">
-            Name speichern
-          </button>
-        </div>
+        ` : ''}
       </div>
         `;
       })()}
@@ -4035,27 +4056,39 @@ class FeuerwehrApp {
     return null;
   }
 
-  // Entwickler: setzt das Standard-Logo der App
+  // Entwickler: zeigt ein ausgewähltes Wappen nur als Vorschau; übernommen wird es erst mit „Wappen speichern“
   handleLogoUpload(file) {
     if (!file) return;
     this.compressLogoImageFile(file, (dataUrl) => {
-      try {
-        this.storage.setAppLogo(dataUrl);
-      } catch (_) {
-        return;
-      }
-      alert('Eigenes Feuerwehr-Logo für die Startseite erfolgreich aktualisiert!');
-      this.render();
+      this.devPendingLogo = dataUrl;
+      // Nur Vorschau und Knopf anpassen, damit ein schon geänderter Name im Eingabefeld stehen bleibt
+      const preview = document.getElementById('dev-logo-preview');
+      if (preview) preview.src = dataUrl;
+      const saveBtn = document.getElementById('dev-logo-save');
+      if (saveBtn) saveBtn.disabled = false;
     });
   }
 
-  // Entwickler: speichert den Standard-Feuerwehr-Namen
-  saveFeuerwehrName() {
-    const input = document.getElementById('admin-fw-name') || document.getElementById('dev-fw-name');
+  // Entwickler: schreibt das ausgewählte Wappen über den lokalen Server in data/
+  async saveDevLogo() {
+    if (!this.devPendingLogo) return;
+    const result = await this.storage.saveDevAppConfig({ logo: this.devPendingLogo });
+    if (!result.ok) {
+      alert(`Speichern fehlgeschlagen. Läuft START_APP.bat? (Fehler: ${result.error})`);
+      return;
+    }
+    this.devPendingLogo = null;
+    alert('Das Feuerwehr-Wappen wurde gespeichert.');
+    this.render();
+  }
+
+  // Entwickler: schreibt den Feuerwehr-Namen über den lokalen Server in data/
+  async saveFeuerwehrName() {
+    const input = document.getElementById('admin-fw-name');
     const name = input?.value.trim() || 'Freiwillige Feuerwehr';
-    try {
-      this.storage.setFeuerwehrName(name);
-    } catch (_) {
+    const result = await this.storage.saveDevAppConfig({ feuerwehrName: name });
+    if (!result.ok) {
+      alert(`Speichern fehlgeschlagen. Läuft START_APP.bat? (Fehler: ${result.error})`);
       return;
     }
     alert(`Feuerwehr-Name auf der Startseite wurde auf „${name}“ geändert!`);
@@ -4793,9 +4826,10 @@ class FeuerwehrApp {
     this.render();
   }
 
-  // Lernmaterial: Liste der Dokumente mit Offline-Status; im Entwickler-Bereich mit Bearbeiten
+  // Lernmaterial: Liste der Dokumente mit Offline-Status; im Entwickler-Bereich am PC (localhost) mit Bearbeiten
   renderDocumentsView() {
     const docs = this.storage.getDocuments();
+    const canEditDocs = this.devUnlocked && this.storage.isLocalDevServerHost();
     const cacheSupported = this.isOfflineCacheSupported();
     if (cacheSupported && !this.offlineCacheLoaded) {
       this.refreshOfflineDocCacheStatus();
@@ -4808,20 +4842,18 @@ class FeuerwehrApp {
             <h2 class="card-title">📚 Feuerwehr Dokumente & Lernmaterial</h2>
             <p class="card-subtitle">Dienstvorschriften (FwDV), Gesetze, Lehrgangsunterlagen & Merkblätter</p>
           </div>
-          <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
-            ${this.devUnlocked && this.storage.hasLocalDocumentOverrides() ? `
-              <button class="btn btn-outline btn-sm"
-                      onclick="if(confirm('Lokale Änderungen an den Dokumenten verwerfen und wieder die Standard-Dokumente laden?')) { app.storage.resetDocumentsToDefault(); app.render(); }">
-                🔄 Auf Standard-Dokumente zurücksetzen
-              </button>
-            ` : ''}
-            ${this.devUnlocked ? `
-              <button class="btn btn-primary btn-sm" onclick="app.openDocumentModal(null)">
-                + Dokument hinzufügen
-              </button>
-            ` : ''}
-          </div>
+          ${canEditDocs ? `
+            <button class="btn btn-primary btn-sm" onclick="app.openDocumentModal(null)">
+              + Dokument hinzufügen
+            </button>
+          ` : ''}
         </div>
+
+        ${this.devUnlocked && !canEditDocs ? `
+          <div style="padding:10px 12px; margin-bottom:14px; border-radius:var(--radius-md); border:1px solid var(--border-color); background:var(--bg-subtle); font-size:0.84rem; color:var(--text-muted);">
+            ℹ️ Dokumente lassen sich nur am PC über START_APP.bat ändern.
+          </div>
+        ` : ''}
 
         <div style="padding:10px 12px; margin-bottom:14px; border-radius:var(--radius-md); border:1px solid var(--border-color); background:var(--bg-subtle); font-size:0.84rem; color:var(--text-muted); line-height:1.45;">
           ${cacheSupported
@@ -4871,7 +4903,7 @@ class FeuerwehrApp {
                       : (isOffline
                         ? `<button class="btn btn-outline btn-sm" data-doc-url="${this.escapeHtml(doc.url)}" onclick="app.removeDocOffline(this.dataset.docUrl)">🗑 Offline entfernen</button>`
                         : `<button class="btn btn-outline btn-sm" data-doc-url="${this.escapeHtml(doc.url)}" onclick="app.saveDocOffline(this.dataset.docUrl)">📥 Offline speichern</button>`)) : ''}
-                    ${this.devUnlocked ? `
+                    ${canEditDocs ? `
                       <button class="btn btn-outline btn-sm" data-doc-id="${this.escapeHtml(doc.id)}" onclick="app.openDocumentModal(this.dataset.docId)">
                         ✏️ Ändern / Datei austauschen
                       </button>
@@ -4916,9 +4948,6 @@ class FeuerwehrApp {
       { val: 'Sonstiges', label: 'Sonstiges' }
     ];
 
-    const isEmbeddedPdf = (existingDoc?.url || '').startsWith('data:');
-    const displayUrlValue = isEmbeddedPdf ? '' : (existingDoc?.url || '');
-
     modalRoot.innerHTML = `
       <div class="modal-backdrop" onclick="if(event.target===this) app.closeModal()">
         <div class="modal-box" style="max-width:540px;">
@@ -4950,15 +4979,12 @@ class FeuerwehrApp {
 
           ${isEdit ? `
             <div style="margin-bottom:12px; padding:8px 12px; border-radius:8px; background:var(--exam-bg); border:1px solid var(--exam-border); font-size:0.82rem; color:var(--exam-text);">
-              <strong>Aktuell hinterlegt:</strong>
-              ${isEmbeddedPdf
-                ? `Eingebettete PDF-Datei (${this.escapeHtml(existingDoc.size || 'PDF')})`
-                : `Link: ${this.escapeHtml(existingDoc.url)}`}
+              <strong>Aktuell hinterlegt:</strong> ${this.escapeHtml(existingDoc.url)}
             </div>
           ` : ''}
 
           <div class="input-group" style="margin-bottom:12px; background:var(--bg-subtle); padding:10px; border-radius:8px; border:1px solid var(--input-border);">
-            <label>${isEdit ? 'Option A: Neue PDF-Datei hochladen (tauscht Datei aus)' : 'Option A: Lokale PDF-Datei hochladen'}</label>
+            <label>${isEdit ? 'Option A: Neue PDF-Datei hochladen (tauscht Datei aus, die alte kommt nach docs/archiv/)' : 'Option A: Lokale PDF-Datei hochladen (wird in docs/ abgelegt)'}</label>
             <input type="file" id="doc-file-in" accept=".pdf,application/pdf" class="form-input" style="padding:6px;"
                    onchange="app.handleDocFileUpload(this.files[0])" />
           </div>
@@ -4966,8 +4992,8 @@ class FeuerwehrApp {
           <div class="input-group" style="margin-bottom:16px;">
             <label>${isEdit ? 'Option B: Link / URL ändern' : 'Option B: Link / URL zum Dokument'}</label>
             <input type="text" id="doc-url-in" class="form-input"
-                   value="${this.escapeHtml(displayUrlValue)}"
-                   placeholder="${isEmbeddedPdf ? 'Aktuelle PDF-Datei bleibt erhalten (oder neuen Link eingeben)' : 'https://... oder datei.pdf'}" />
+                   value="${this.escapeHtml(existingDoc?.url || '')}"
+                   placeholder="https://... oder docs/datei.pdf" />
           </div>
 
           <div style="display:flex; gap:10px;">
@@ -4981,7 +5007,7 @@ class FeuerwehrApp {
     `;
   }
 
-  // Entwickler: übernimmt eine hochgeladene PDF als data:-Adresse und zeigt Name und Größe im Linkfeld
+  // Entwickler: merkt sich eine ausgewählte PDF (Base64) für das Speichern und zeigt Name und Größe im Linkfeld
   handleDocFileUpload(file) {
     if (!file) return;
     const titleInput = document.getElementById('doc-title-in');
@@ -4993,7 +5019,8 @@ class FeuerwehrApp {
 
     const reader = new FileReader();
     reader.onload = (e) => {
-      window._newDocData.uploadedUrl = e.target.result;
+      const dataUrl = String(e.target.result || '');
+      window._newDocData.upload = { fileName: file.name, data: dataUrl.slice(dataUrl.indexOf(',') + 1) };
       window._newDocData.size = sizeStr;
       const urlInput = document.getElementById('doc-url-in');
       if (urlInput) urlInput.value = `[Neue PDF-Datei ausgewählt: ${file.name} (${sizeStr})]`;
@@ -5001,18 +5028,17 @@ class FeuerwehrApp {
     reader.readAsDataURL(file);
   }
 
-  // Entwickler: prüft Titel und Adresse und speichert das Dokument (neu oder bearbeitet)
-  confirmSaveDocument() {
+  // Entwickler: prüft Titel und Adresse und speichert das Dokument (neu oder bearbeitet) über den lokalen Server
+  async confirmSaveDocument() {
     const title = document.getElementById('doc-title-in')?.value.trim();
     const category = document.getElementById('doc-cat-in')?.value || 'Dokument';
     const description = document.getElementById('doc-desc-in')?.value.trim() || '';
     const manualUrlInput = document.getElementById('doc-url-in')?.value.trim() || '';
+    const upload = window._newDocData?.upload || null;
 
-    // Adresse bestimmen: hochgeladene Datei, sonst eingetippter Link, sonst bisherige Adresse
+    // Adresse bestimmen: hochgeladene Datei (Pfad vergibt der Server), sonst eingetippter Link, sonst bisherige Adresse
     let finalUrl = window._newDocData?.url || '';
-    if (window._newDocData?.uploadedUrl) {
-      finalUrl = window._newDocData.uploadedUrl;
-    } else if (manualUrlInput && !manualUrlInput.startsWith('[Neue PDF-Datei')) {
+    if (!upload && manualUrlInput && !manualUrlInput.startsWith('[Neue PDF-Datei')) {
       finalUrl = manualUrlInput;
     }
 
@@ -5020,32 +5046,27 @@ class FeuerwehrApp {
       alert('Bitte gib einen Titel für das Dokument ein.');
       return;
     }
-    if (!finalUrl) {
+    if (!upload && !finalUrl) {
       alert('Bitte lade eine PDF-Datei hoch oder gib einen Link ein.');
       return;
     }
-    if (!this.isSafeDocumentUrl(finalUrl)) {
+    if (!upload && !this.isSafeDocumentUrl(finalUrl)) {
       alert('Ungültiges Link-Format! Erlaubt sind lokale Dateipfade (z. B. docs/datei.pdf), https://-Links oder hochgeladene PDF-Dateien.');
       return;
     }
 
-    if (window._editingDocId) {
-      this.storage.updateDocument(window._editingDocId, {
-        title,
-        category,
-        description,
-        url: finalUrl,
-        size: window._newDocData?.size || ''
-      });
-    } else {
-      this.storage.addDocument({
-        title,
-        category,
-        description,
-        url: finalUrl,
-        size: window._newDocData?.size || '',
-        date: new Date().toISOString().slice(0, 10)
-      });
+    // Speichern; bei Fehler bleibt das Fenster mit allen Eingaben offen
+    const result = await this.storage.saveDocument({
+      id: window._editingDocId || undefined,
+      title,
+      category,
+      description,
+      url: upload ? '' : finalUrl,
+      size: window._newDocData?.size || ''
+    }, upload);
+    if (!result.ok) {
+      alert(`Speichern fehlgeschlagen. Läuft START_APP.bat? (Fehler: ${result.error})`);
+      return;
     }
 
     this.closeModal();

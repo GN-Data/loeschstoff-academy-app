@@ -17,8 +17,6 @@ const STORAGE_KEYS = {
   APP_CONFIG: 'fw_trainer_app_config_v1',
   DOCUMENTS: 'fw_trainer_documents_v1',
   THEME: 'fw_trainer_theme_v1',
-  DEV_APP_CONFIG: 'fw_trainer_dev_app_config_v1',
-  DEV_DOCUMENTS: 'fw_trainer_dev_documents_v1',
   USER_BRANDING: 'fw_trainer_user_branding_v1',
   STORAGE_MIGRATION_VERSION: 'fw_trainer_storage_migration_v1',
   CATALOG_INVITES: 'fw_trainer_catalog_invites_v1',
@@ -118,7 +116,6 @@ class AppStorage {
     return {
       logo: raw.logo || 'assets/app-logo.jpg',
       feuerwehrName: raw.feuerwehrName || 'Freiwillige Feuerwehr',
-      subtitle: raw.subtitle || '',
       theme: ['light', 'dark', 'auto'].includes(raw.theme) ? raw.theme : 'auto'
     };
   }
@@ -180,33 +177,14 @@ class AppStorage {
     }
   }
 
-  // Baut die aktiven Einstellungen: Standard plus lokale Entwickler-Änderungen,
+  // Baut die aktiven Einstellungen aus dem Standard (data/defaultConfig.js),
   // bei eigenem Branding mit dessen Name und Wappen
   loadAppConfig() {
     const defaultCfg = this.getDefaultAppConfig();
-    const defaultHash = this.computeContentHash(defaultCfg);
-    let devMerged = Object.assign({}, defaultCfg);
-
-    try {
-      const savedDev = localStorage.getItem(STORAGE_KEYS.DEV_APP_CONFIG);
-      if (savedDev) {
-        const parsed = JSON.parse(savedDev);
-        // Lokale Änderungen gelten nur, solange der Standard gleich geblieben ist; sonst greift der neue Standard
-        if (parsed && parsed.baseHash === defaultHash && parsed.config && typeof parsed.config === 'object') {
-          devMerged = Object.assign({}, defaultCfg, parsed.config);
-        } else {
-          localStorage.removeItem(STORAGE_KEYS.DEV_APP_CONFIG);
-        }
-      }
-    } catch (_) {
-      try { localStorage.removeItem(STORAGE_KEYS.DEV_APP_CONFIG); } catch (_) {}
-    }
-
     const currentTheme = this.getTheme();
     this.devAppConfig = {
-      logo: devMerged.logo || 'assets/app-logo.jpg',
-      feuerwehrName: devMerged.feuerwehrName || 'Freiwillige Feuerwehr',
-      subtitle: devMerged.subtitle || '',
+      logo: defaultCfg.logo,
+      feuerwehrName: defaultCfg.feuerwehrName,
       theme: currentTheme
     };
 
@@ -215,7 +193,6 @@ class AppStorage {
       this.appConfig = {
         logo: this.userBranding.logo || '',
         feuerwehrName: this.userBranding.feuerwehrName || '',
-        subtitle: '',
         theme: currentTheme
       };
     } else {
@@ -223,26 +200,9 @@ class AppStorage {
     }
   }
 
-  // Lädt die Dokumente: lokale Entwickler-Änderungen, solange der Standard gleich ist, sonst den Standard
+  // Lädt die Dokumente aus dem Standard (data/defaultDocuments.js)
   loadDocuments() {
-    const defaultDocs = this.getDefaultDocuments();
-    const defaultHash = this.computeContentHash(defaultDocs);
-
-    try {
-      const savedDevDocs = localStorage.getItem(STORAGE_KEYS.DEV_DOCUMENTS);
-      if (savedDevDocs) {
-        const parsed = JSON.parse(savedDevDocs);
-        if (parsed && parsed.baseHash === defaultHash && Array.isArray(parsed.documents)) {
-          this.documents = parsed.documents;
-          return;
-        }
-        localStorage.removeItem(STORAGE_KEYS.DEV_DOCUMENTS);
-      }
-    } catch (_) {
-      try { localStorage.removeItem(STORAGE_KEYS.DEV_DOCUMENTS); } catch (_) {}
-    }
-
-    this.documents = defaultDocs;
+    this.documents = this.getDefaultDocuments();
   }
 
   // Lädt beim Start alle Daten in fester Reihenfolge
@@ -407,56 +367,19 @@ class AppStorage {
     return this.devAppConfig || this.getDefaultAppConfig();
   }
 
-  // Prüft, ob lokale Entwickler-Änderungen an den Einstellungen gespeichert sind
-  hasLocalAppConfigOverrides() {
-    try {
-      return Boolean(localStorage.getItem(STORAGE_KEYS.DEV_APP_CONFIG));
-    } catch (_) {
-      return false;
+  // Lässt den lokalen Server Wappen und Feuerwehrname in data/einstellungen.json und data/defaultConfig.js
+  // schreiben und übernimmt danach den neuen Stand. Liefert { ok, error }.
+  async saveDevAppConfig({ logo, feuerwehrName }) {
+    const current = this.getDevAppConfig();
+    const result = await this.postToDevServer('/api/save-config', {
+      logo: logo !== undefined ? logo : current.logo,
+      feuerwehrName: feuerwehrName !== undefined ? feuerwehrName : current.feuerwehrName
+    });
+    if (result.ok) {
+      window.DEFAULT_APP_CONFIG = result.result;
+      this.loadAppConfig();
     }
-  }
-
-  // Speichert geänderte Einstellungen aus dem Entwickler-Bereich (mit baseHash des Standards)
-  saveDevAppConfig(partialUpdates = {}) {
-    const defaultCfg = this.getDefaultAppConfig();
-    const baseConfig = this.devAppConfig || defaultCfg;
-    const nextConfig = {
-      logo: partialUpdates.logo !== undefined ? partialUpdates.logo : baseConfig.logo,
-      feuerwehrName: partialUpdates.feuerwehrName !== undefined ? partialUpdates.feuerwehrName : baseConfig.feuerwehrName,
-      subtitle: partialUpdates.subtitle !== undefined ? partialUpdates.subtitle : (baseConfig.subtitle || '')
-    };
-    try {
-      localStorage.setItem(STORAGE_KEYS.DEV_APP_CONFIG, JSON.stringify({
-        baseHash: this.computeContentHash(defaultCfg),
-        config: nextConfig
-      }));
-    } catch (err) {
-      if (typeof alert === 'function') {
-        alert('Speicherplatz im Browser (localStorage) ist voll. Bitte ein kleineres Wappen wählen oder nicht benötigte lokale Daten entfernen.');
-      }
-      throw err;
-    }
-    this.loadAppConfig();
-    return this.devAppConfig;
-  }
-
-  // Setzt das App-Logo (leer = Standard-Logo)
-  setAppLogo(logoDataUrl) {
-    this.saveDevAppConfig({ logo: logoDataUrl || 'assets/app-logo.jpg' });
-  }
-
-  // Setzt den Feuerwehr-Namen (leer = Standardname)
-  setFeuerwehrName(name) {
-    this.saveDevAppConfig({ feuerwehrName: (name || '').trim() || 'Freiwillige Feuerwehr' });
-  }
-
-  // Verwirft lokale Änderungen an den Einstellungen
-  resetAppConfigToDefault() {
-    try {
-      localStorage.removeItem(STORAGE_KEYS.DEV_APP_CONFIG);
-    } catch (_) {}
-    this.loadAppConfig();
-    return this.devAppConfig;
+    return result;
   }
 
   // Liefert das eigene Branding oder null
@@ -569,66 +492,38 @@ class AppStorage {
     return (this.documents || []).find(d => d.id === docId) || null;
   }
 
-  // Prüft, ob lokale Entwickler-Änderungen an den Dokumenten gespeichert sind
-  hasLocalDocumentOverrides() {
-    try {
-      return Boolean(localStorage.getItem(STORAGE_KEYS.DEV_DOCUMENTS));
-    } catch (_) {
-      return false;
+  // Lässt den lokalen Server die Dokumentenliste schreiben (optional mit hochgeladener PDF für ein Dokument)
+  // und übernimmt danach den neuen Stand. Liefert { ok, error }.
+  async saveDocumentsToServer(documents, upload = null) {
+    const result = await this.postToDevServer('/api/save-documents', { documents, upload });
+    if (result.ok) {
+      window.DEFAULT_DOCUMENTS = result.result;
+      this.loadDocuments();
     }
+    return result;
   }
 
-  // Speichert die Dokumente lokal (mit baseHash des Standards)
-  saveDocuments() {
-    const defaultDocs = this.getDefaultDocuments();
-    try {
-      localStorage.setItem(STORAGE_KEYS.DEV_DOCUMENTS, JSON.stringify({
-        baseHash: this.computeContentHash(defaultDocs),
-        documents: this.documents
-      }));
-    } catch (err) {
-      if (typeof alert === 'function') {
-        alert('Speicherplatz im Browser (localStorage) ist voll. Große PDF-Dateien am besten im Ordner docs/ ablegen statt direkt hochzuladen.');
-      }
-      throw err;
+  // Legt ein Dokument oben in der Liste an oder ändert ein vorhandenes (Datum auf heute) und speichert über den Server.
+  // upload: { fileName, data } mit der PDF als Base64, falls eine Datei hochgeladen wurde.
+  async saveDocument(doc, upload = null) {
+    const today = new Date().toISOString().slice(0, 10);
+    const docs = this.getDocuments().map(d => Object.assign({}, d));
+    const idx = doc.id ? docs.findIndex(d => d.id === doc.id) : -1;
+    const saved = Object.assign({}, idx >= 0 ? docs[idx] : {}, doc, {
+      id: doc.id || ('doc_' + Date.now()),
+      date: today
+    });
+    if (idx >= 0) {
+      docs[idx] = saved;
+    } else {
+      docs.unshift(saved);
     }
+    return this.saveDocumentsToServer(docs, upload ? Object.assign({ docId: saved.id }, upload) : null);
   }
 
-  // Verwirft lokale Änderungen an den Dokumenten
-  resetDocumentsToDefault() {
-    try {
-      localStorage.removeItem(STORAGE_KEYS.DEV_DOCUMENTS);
-    } catch (_) {}
-    this.documents = this.getDefaultDocuments();
-    return this.documents;
-  }
-
-  // Fügt ein Dokument oben in der Liste hinzu
-  addDocument(doc) {
-    if (!doc.id) doc.id = 'doc_' + Date.now();
-    this.documents.unshift(doc);
-    this.saveDocuments();
-    return doc;
-  }
-
-  // Ändert ein Dokument und setzt sein Datum auf heute
-  updateDocument(docId, updates) {
-    const idx = (this.documents || []).findIndex(d => d.id === docId);
-    if (idx === -1) return null;
-    this.documents[idx] = {
-      ...this.documents[idx],
-      ...updates,
-      id: docId,
-      date: new Date().toISOString().slice(0, 10)
-    };
-    this.saveDocuments();
-    return this.documents[idx];
-  }
-
-  // Löscht ein Dokument
-  deleteDocument(docId) {
-    this.documents = this.documents.filter(d => d.id !== docId);
-    this.saveDocuments();
+  // Löscht ein Dokument über den Server (die PDF wandert dort nach docs/archiv/)
+  async deleteDocument(docId) {
+    return this.saveDocumentsToServer(this.getDocuments().filter(d => d.id !== docId));
   }
 
   // ==================== PROFILE ====================
@@ -1265,24 +1160,31 @@ class AppStorage {
     return this.matchesCentralPin(String(pin || '').trim(), 'DEV');
   }
 
-  // Lässt den lokalen Server eine zentrale PIN ('dev', 'admin' oder 'partner') in js/storage.js und PRIVAT_ADMIN.md schreiben.
-  // Liefert { ok, error }; die PIN steht nur im Request-Body.
-  async saveCentralPin(role, pin) {
+  // Schickt Daten aus dem Entwickler-Bereich an den lokalen Server (server.js).
+  // Liefert { ok, result } oder { ok: false, error } mit einem Text für die Anzeige.
+  async postToDevServer(url, payload) {
     if (!this.isLocalDevServerHost()) {
       return { ok: false, error: 'Nur am Entwicklungsrechner über START_APP.bat möglich.' };
     }
     try {
-      const response = await fetch('/api/save-pins', {
+      const response = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ role, pin })
+        body: JSON.stringify(payload)
       });
-      const result = await response.json().catch(() => ({}));
-      if (response.ok && result.ok) return { ok: true };
-      return { ok: false, error: result.error || 'Die PIN konnte nicht gespeichert werden.' };
+      const answer = await response.json().catch(() => ({}));
+      if (response.ok && answer.ok) return { ok: true, result: answer.result };
+      return { ok: false, error: answer.error || `Der Server meldet Fehler ${response.status}.` };
     } catch (_) {
       return { ok: false, error: 'Der lokale Server ist nicht erreichbar. Bitte START_APP.bat starten.' };
     }
+  }
+
+  // Lässt den lokalen Server eine zentrale PIN ('dev', 'admin' oder 'partner') in js/storage.js und PRIVAT_ADMIN.md schreiben.
+  // Liefert { ok, error }; die PIN steht nur im Request-Body.
+  async saveCentralPin(role, pin) {
+    const result = await this.postToDevServer('/api/save-pins', { role, pin });
+    return result.ok ? { ok: true } : result;
   }
 
   // Prüft die Admin-PIN (eigene PIN, sonst Standard-Hash)

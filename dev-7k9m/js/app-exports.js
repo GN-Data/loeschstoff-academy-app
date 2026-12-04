@@ -1,39 +1,11 @@
 /**
  * Erweiterung von FeuerwehrApp: Downloads der Export-Toolbar im Entwickler-Bereich
- * 1) Fragebögen als data/defaultCatalogs.js (die .json-Fassung lädt js/app.js herunter)
- * 2) Dokumente als data/defaultDocuments.js bzw. data/dokumente.json
- * 3) Einstellungen / Branding als data/defaultConfig.js bzw. data/einstellungen.json
- * Dazu das Info-Fenster hinter dem Button "Info", warum es .js- und .json-Exporte gibt.
+ * Fragebögen als data/defaultCatalogs.js (die .json-Fassung lädt js/app.js herunter).
+ * Dazu das Info-Fenster hinter dem Button "Info", wofür die Exporte da sind.
  */
 
 // Nur erweitern, wenn js/app.js schon geladen ist (Reihenfolge in index.html)
 if (typeof FeuerwehrApp !== 'undefined') {
-  // Lädt die Dokumente als dokumente.json herunter.
-  FeuerwehrApp.prototype.downloadDocumentsJson = function() {
-    const jsonStr = this.storage.exportDocumentsAsJson();
-    this.downloadTextFile(jsonStr, 'dokumente.json', 'application/json;charset=utf-8');
-  };
-
-  // Lädt die Einstellungen als einstellungen.json herunter.
-  FeuerwehrApp.prototype.downloadConfigJson = function() {
-    const jsonStr = this.storage.exportAppConfigAsJson();
-    this.downloadTextFile(jsonStr, 'einstellungen.json', 'application/json;charset=utf-8');
-  };
-
-  // Lädt die Dokumente als defaultDocuments.js herunter (für file:/// und GitHub Pages).
-  FeuerwehrApp.prototype.downloadDefaultDocumentsJs = function() {
-    const docs = this.storage.getDocuments();
-    const jsContent = `/**\n * Standard-Dokumente & Dienstvorschriften für LÖSCHSTOFF ACADEMY\n */\n\nwindow.DEFAULT_DOCUMENTS = ${JSON.stringify(docs, null, 2)};\n`;
-    this.downloadTextFile(jsContent, 'defaultDocuments.js', 'application/javascript;charset=utf-8');
-  };
-
-  // Lädt die Einstellungen als defaultConfig.js herunter (für file:/// und GitHub Pages).
-  FeuerwehrApp.prototype.downloadDefaultConfigJs = function() {
-    const cfg = this.storage.getDevAppConfig ? this.storage.getDevAppConfig() : this.storage.getAppConfig();
-    const jsContent = `/**\n * Standard-App-Konfiguration für LÖSCHSTOFF ACADEMY\n */\n\nwindow.DEFAULT_APP_CONFIG = ${JSON.stringify(cfg, null, 2)};\n`;
-    this.downloadTextFile(jsContent, 'defaultConfig.js', 'application/javascript;charset=utf-8');
-  };
-
   // Lädt die Fragebögen als defaultCatalogs.js herunter (für file:/// und GitHub Pages).
   FeuerwehrApp.prototype.downloadDefaultCatalogsJs = function() {
     const cats = this.storage.getCatalogs();
@@ -41,7 +13,7 @@ if (typeof FeuerwehrApp !== 'undefined') {
     this.downloadTextFile(jsContent, 'defaultCatalogs.js', 'application/javascript;charset=utf-8');
   };
 
-  // Öffnet das Info-Fenster, warum es .js- und .json-Exporte gibt.
+  // Öffnet das Info-Fenster: wann die Exporte nötig sind und warum es .js- und .json-Dateien gibt.
   FeuerwehrApp.prototype.openExportInfoModal = function() {
     const modalRoot = document.getElementById('modal-root');
     if (!modalRoot) return;
@@ -51,25 +23,32 @@ if (typeof FeuerwehrApp !== 'undefined') {
         <div class="modal-box" style="max-width:560px;">
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
             <h3 style="margin:0; font-size:1.15rem; display:flex; align-items:center; gap:8px;">
-              ℹ️ Warum gibt es .js und .json Exporte?
+              ℹ️ Wofür sind die Exporte?
             </h3>
             <button class="btn btn-outline btn-sm" onclick="app.closeModal()">✕</button>
           </div>
 
           <div style="background:rgba(22, 163, 74, 0.1); border:1.5px solid #16A34A; border-radius:8px; padding:12px 14px; margin-bottom:14px;">
             <div style="font-weight:800; color:#16A34A; margin-bottom:4px; font-size:0.95rem;">
-              🚀 Schnell-Zusammenfassung für GitHub:
+              💻 Am PC über START_APP.bat
             </div>
             <p style="margin:0; font-size:0.86rem; line-height:1.5; color:var(--text-main);">
-              Für das Veröffentlichen auf <strong>GitHub Pages</strong> lade die <strong>.js-Dateien</strong> und die zugehörigen <strong>.json-Dateien</strong> herunter und lege sie synchron im Ordner <code>data/</code> ab:
+              Fragebögen, Wappen, Feuerwehrname und Dokumente landen beim Speichern automatisch in den Projektdateien unter <code>data/</code> bzw. <code>docs/</code>. Der Export der Fragen dient hier nur als <strong>Backup</strong>.
+            </p>
+          </div>
+
+          <div style="background:rgba(2, 132, 199, 0.1); border:1.5px solid #0284C7; border-radius:8px; padding:12px 14px; margin-bottom:14px;">
+            <div style="font-weight:800; color:#0284C7; margin-bottom:4px; font-size:0.95rem;">
+              📱 Fragen am Handy, auf GitHub Pages oder per file:/// bearbeitet
+            </div>
+            <p style="margin:0; font-size:0.86rem; line-height:1.5; color:var(--text-main);">
+              Die Änderungen bleiben auf diesem Gerät. Exportiere beide Dateien und ersetze sie am PC im Ordner <code>data/</code> (oder importiere die <code>.json</code> am PC im Fragen-Editor):
             </p>
             <ul style="margin:6px 0 0 0; padding-left:20px; font-size:0.84rem; line-height:1.5; font-family:monospace;">
               <li>data/defaultCatalogs.js ↔ data/frageboegen.json</li>
-              <li>data/defaultDocuments.js ↔ data/dokumente.json</li>
-              <li>data/defaultConfig.js ↔ data/einstellungen.json</li>
             </ul>
             <p style="margin:6px 0 0 0; font-size:0.82rem; color:var(--text-muted);">
-              Die App liest diese direkt ein und alle Benutzer auf GitHub Pages haben sofort denselben Stand wie du!
+              Achtung: Das überschreibt Änderungen, die du inzwischen am PC gemacht hast. Prüfe vor dem Commit den Git-Diff.
             </p>
           </div>
 
@@ -99,6 +78,6 @@ if (typeof FeuerwehrApp !== 'undefined') {
     `;
   };
 
-  // Export-Methoden und Info-Modal sind direkt an FeuerwehrApp.prototype angebunden;
+  // Export-Methode und Info-Modal sind direkt an FeuerwehrApp.prototype angebunden;
   // die Export-Toolbar und der Sperren-Button werden direkt in js/app.js gerendert.
 }
