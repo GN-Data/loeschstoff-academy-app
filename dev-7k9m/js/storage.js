@@ -1139,6 +1139,14 @@ class AppStorage {
     return this.hashPinWithSalt(cleanPin, DEFAULT_PIN_HASHES.ADMIN_SALT) === DEFAULT_PIN_HASHES.ADMIN_HASH;
   }
 
+  // Ordnet eine PIN der Rolle 'admin' oder 'dev' zu (sonst null). Die Entwickler-PIN wird zuletzt geprüft:
+  // Wählt ein Admin als eigene PIN zufällig die Entwickler-PIN, landet er so trotzdem nur im Admin-Bereich.
+  resolvePrivilegedPinRole(pin) {
+    if (this.verifyAdminPin(pin)) return 'admin';
+    if (this.verifyDevPin(pin)) return 'dev';
+    return null;
+  }
+
   // Speichert eine eigene Admin-PIN als Hash
   setAdminPin(newPin) {
     const cleanPin = String(newPin || '').trim();
@@ -1599,8 +1607,8 @@ class AppStorage {
     return null;
   }
 
-  // Schaltet das Gerät mit einer PIN frei. Reihenfolge: Entwickler-PIN, Admin-PIN,
-  // Token im Einladungslink, lokal gespeicherte Einladungs-PINs
+  // Schaltet das Gerät mit einer PIN frei. Reihenfolge: Admin-PIN, Entwickler-PIN (beide über
+  // resolvePrivilegedPinRole), Token im Einladungslink, lokal gespeicherte Einladungs-PINs
   authorizeDevice(enteredPin, urlToken = '', brandingMode = 'standard') {
     const cleanPin = String(enteredPin || '').trim();
     if (!cleanPin) {
@@ -1608,18 +1616,13 @@ class AppStorage {
     }
     const requestedMode = brandingMode === 'custom' ? 'custom' : 'standard';
 
-    // 1. Entwickler-PIN
-    if (this.verifyDevPin(cleanPin)) {
-      const authData = { role: 'dev', title: 'Entwickler-Vollzugriff', authorizedAt: new Date().toISOString() };
+    // 1.–2. Admin- oder Entwickler-PIN
+    const privilegedRole = this.resolvePrivilegedPinRole(cleanPin);
+    if (privilegedRole) {
+      const title = privilegedRole === 'dev' ? 'Entwickler-Vollzugriff' : 'Administrator';
+      const authData = { role: privilegedRole, title, authorizedAt: new Date().toISOString() };
       localStorage.setItem(STORAGE_KEYS.AUTH_TOKEN, JSON.stringify(authData));
-      return { success: true, role: 'dev' };
-    }
-
-    // 2. Admin-PIN
-    if (this.verifyAdminPin(cleanPin)) {
-      const authData = { role: 'admin', title: 'Administrator', authorizedAt: new Date().toISOString() };
-      localStorage.setItem(STORAGE_KEYS.AUTH_TOKEN, JSON.stringify(authData));
-      return { success: true, role: 'admin' };
+      return { success: true, role: privilegedRole };
     }
 
     // 3. Prüfung gegen den Token im Einladungslink (mathematisch & offline ohne Backend!)

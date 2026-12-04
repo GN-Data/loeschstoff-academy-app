@@ -264,7 +264,9 @@ class FeuerwehrApp {
       return;
     }
 
-    if (this.storage.verifyDevPin(pin)) {
+    // Gleiche Prüfreihenfolge wie auf dem Sperrbildschirm (Admin-PIN vor Entwickler-PIN)
+    const role = this.storage.resolvePrivilegedPinRole(pin);
+    if (role === 'dev') {
       this.storage.markPrivilegedDevice('dev');
       this.devUnlocked = true;
       this.adminUnlocked = true;
@@ -273,7 +275,7 @@ class FeuerwehrApp {
       return;
     }
 
-    if (this.storage.verifyAdminPin(pin)) {
+    if (role === 'admin') {
       this.storage.markPrivilegedDevice('admin');
       this.adminUnlocked = true;
       this.devUnlocked = false;
@@ -2996,13 +2998,9 @@ class FeuerwehrApp {
             <p class="card-subtitle">PIN zum Entsperren dieses Admin-Bereichs</p>
           </div>
         </div>
-        <div style="display:flex; align-items:flex-end; gap:10px; flex-wrap:wrap; margin-bottom:14px;">
-          <div class="input-group" style="flex:1; min-width:200px;">
-            <label>Neue Admin-PIN</label>
-            <input type="text" id="admin-new-pin" class="form-input" placeholder="Neue Admin-PIN eingeben" />
-          </div>
-          <button class="btn btn-navy btn-sm" onclick="app.saveNewAdminPin()">
-            PIN speichern
+        <div style="margin-bottom:14px;">
+          <button class="btn btn-navy btn-sm" onclick="app.openPinChangeModal('local-admin')">
+            PIN ändern
           </button>
         </div>
         <div style="padding-top:12px; border-top:1px solid var(--border-color); display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
@@ -3296,17 +3294,13 @@ class FeuerwehrApp {
     `;
   }
 
-  // Baut ein Eingabefeld mit Speichern-Knopf für eine zentrale PIN (gesperrt außerhalb des lokalen Servers)
+  // Baut den Knopf, der das Fenster zum Ändern einer zentralen PIN öffnet (gesperrt außerhalb des lokalen Servers)
   renderCentralPinField(role, label) {
     const disabled = this.storage.isLocalDevServerHost() ? '' : 'disabled';
     return `
-      <div style="display:flex; align-items:flex-end; gap:10px; flex-wrap:wrap; margin-bottom:14px;">
-        <div class="input-group" style="flex:1; min-width:200px;">
-          <label>${label}</label>
-          <input type="text" id="central-pin-${role}" class="form-input" placeholder="Neue PIN eingeben" autocomplete="off" ${disabled} />
-        </div>
-        <button class="btn btn-navy btn-sm" onclick="app.saveCentralPin('${role}')" ${disabled}>
-          Speichern
+      <div style="margin-bottom:14px;">
+        <button class="btn btn-navy btn-sm" onclick="app.openPinChangeModal('central-${role}')" ${disabled}>
+          ${label}
         </button>
       </div>
     `;
@@ -3625,39 +3619,106 @@ class FeuerwehrApp {
     this.render();
   }
 
-  // Speichert eine neue Admin-PIN (mindestens 4 Zeichen)
-  saveNewAdminPin() {
-    const input = document.getElementById('admin-new-pin');
-    const newPin = input?.value.trim();
-    if (!newPin || newPin.length < 4) {
-      alert('Bitte gib eine gültige PIN mit mindestens 4 Zeichen ein.');
+  // Öffnet das Fenster zum Ändern einer PIN: 'local-admin' (eigene Admin-PIN dieses Geräts),
+  // 'central-dev' oder 'central-admin' (zentrale PINs aus Karte 5)
+  openPinChangeModal(target) {
+    const centralHint = 'Gilt auf allen Geräten, sobald die Änderung committet und gemergt ist.';
+    const configs = {
+      'local-admin': { title: 'Admin-PIN ändern', hint: 'Gilt nur auf diesem Gerät. Auf anderen Geräten gilt weiter die bisherige Admin-PIN.' },
+      'central-dev': { title: 'Entwickler-PIN ändern', hint: centralHint },
+      'central-admin': { title: 'Admin-PIN ändern', hint: centralHint }
+    };
+    const config = configs[target];
+    const modalRoot = document.getElementById('modal-root');
+    if (!config || !modalRoot) return;
+
+    modalRoot.innerHTML = `
+      <div class="modal-backdrop" onclick="if(event.target===this) app.closeModal()">
+        <div class="modal-box" style="max-width:420px;">
+          <h3 style="margin:0 0 6px 0; font-size:1.2rem;">${config.title}</h3>
+          <p style="margin:0 0 16px 0; font-size:0.86rem; color:var(--text-muted);">${config.hint}</p>
+          <form onsubmit="event.preventDefault(); app.submitPinChange('${target}');">
+            <div class="input-group" style="margin-bottom:12px;">
+              <label for="pin-change-new">Neue PIN</label>
+              <input type="password" id="pin-change-new" class="form-input" placeholder="PIN eingeben" autocomplete="off" />
+            </div>
+            <div class="input-group" style="margin-bottom:12px;">
+              <label for="pin-change-confirm">PIN bestätigen</label>
+              <input type="password" id="pin-change-confirm" class="form-input" placeholder="PIN wiederholen" autocomplete="off" />
+            </div>
+            <p id="pin-change-error" role="alert" style="display:none; margin:0 0 12px 0; font-size:0.86rem; font-weight:600; color:var(--danger-label);"></p>
+            <div style="display:flex; gap:10px;">
+              <button type="button" class="btn btn-outline" style="flex:1" onclick="app.closeModal()">Abbrechen</button>
+              <button type="submit" id="pin-change-save" class="btn btn-primary" style="flex:2">Speichern</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    `;
+    setTimeout(() => document.getElementById('pin-change-new')?.focus(), 0);
+  }
+
+  // Zeigt einen Fehler im PIN-Fenster an und setzt den Fokus auf das betroffene Feld
+  showPinChangeError(message, field) {
+    const errorEl = document.getElementById('pin-change-error');
+    if (errorEl) {
+      errorEl.textContent = message;
+      errorEl.style.display = 'block';
+    }
+    field?.focus();
+  }
+
+  // Prüft die Eingaben im PIN-Fenster und speichert die neue PIN
+  async submitPinChange(target) {
+    const newInput = document.getElementById('pin-change-new');
+    const confirmInput = document.getElementById('pin-change-confirm');
+    const saveBtn = document.getElementById('pin-change-save');
+    if (!newInput || !confirmInput || saveBtn?.disabled) return;
+    const newPin = newInput.value.trim();
+    const confirmPin = confirmInput.value.trim();
+
+    // Eingaben prüfen
+    if (!newPin) return this.showPinChangeError('Bitte gib eine neue PIN ein.', newInput);
+    if (!confirmPin) return this.showPinChangeError('Bitte bestätige die neue PIN.', confirmInput);
+    if (newPin.length < 4) return this.showPinChangeError('Die PIN muss mindestens 4 Zeichen haben.', newInput);
+    if (newPin !== confirmPin) return this.showPinChangeError('Die beiden PINs stimmen nicht überein.', confirmInput);
+
+    if (target === 'local-admin') {
+      this.saveNewAdminPin(newPin);
       return;
     }
+
+    // Zentrale PIN über den lokalen Server; „Speichern“ bleibt gesperrt, bis er antwortet
+    if (saveBtn) saveBtn.disabled = true;
+    const error = await this.saveCentralPin(target === 'central-dev' ? 'dev' : 'admin', newPin);
+    if (error) {
+      if (saveBtn) saveBtn.disabled = false;
+      this.showPinChangeError(error, newInput);
+    }
+  }
+
+  // Speichert die eigene Admin-PIN dieses Geräts (bereits im PIN-Fenster geprüft)
+  saveNewAdminPin(newPin) {
     this.storage.setAdminPin(newPin);
+    this.closeModal();
     alert('Admin-PIN erfolgreich geändert!');
     this.render();
   }
 
-  // Entwickler: speichert eine neue zentrale PIN ('dev' oder 'admin') über den lokalen Server
-  async saveCentralPin(role) {
-    const input = document.getElementById(`central-pin-${role}`);
-    const newPin = input?.value.trim();
-    if (!newPin || newPin.length < 4) {
-      alert('Bitte gib eine gültige PIN mit mindestens 4 Zeichen ein.');
-      return;
-    }
-
+  // Entwickler: speichert eine neue zentrale PIN ('dev' oder 'admin') über den lokalen Server.
+  // Liefert bei einem Fehler die Meldung für das PIN-Fenster, sonst null.
+  async saveCentralPin(role, newPin) {
     const result = await this.storage.saveCentralPin(role, newPin);
-    if (!result.ok) {
-      alert(result.error);
-      return;
-    }
-    if (input) input.value = '';
+    if (!result.ok) return result.error;
+
+    this.closeModal();
     const label = role === 'dev' ? 'Entwickler-PIN' : 'Admin-PIN';
     alert(
       `${label} gespeichert. Sie steht in PRIVAT_ADMIN.md.\n\n` +
       'Auf allen Geräten gilt sie, sobald die Änderung committet und gemergt ist. Auf diesem Rechner gilt sie nach dem Neuladen.'
     );
+    this.render();
+    return null;
   }
 
   // Entwickler: setzt das Standard-Logo der App
