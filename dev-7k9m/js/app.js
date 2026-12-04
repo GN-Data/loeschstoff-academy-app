@@ -66,6 +66,12 @@ class FeuerwehrApp {
     this.logoClickBlockedUntil = 0;
     this.logoZoomTimer = null;
 
+    // App-Sperre (data/sperre.json): Wert vom Start gilt bis zum Neuladen, der Wert der Karte folgt dem Speichern.
+    // Bis die Datei geladen ist, gilt der gemerkte Wert, damit ein gesperrtes Gerät auch offline gesperrt bleibt.
+    this.appLockValue = this.storage.getStoredAppLock();
+    this.appLockCardValue = this.appLockValue;
+    this.appLockDismissed = false;
+
     // Zurückgehaltener Installationsdialog des Browsers (Android / Chrome)
     this.deferredInstallPrompt = null;
     this.timerInterval = null;
@@ -143,8 +149,13 @@ class FeuerwehrApp {
       this.requestPersistentStorage();
     }
 
-    // Fragebögen nachladen, danach gültigen Fragebogen auswählen
-    await this.storage.syncExternalJsonIfAvailable();
+    // App-Sperre und Fragebögen parallel nachladen, danach gültigen Fragebogen auswählen
+    const [appLockValue] = await Promise.all([
+      this.storage.refreshAppLock(),
+      this.storage.syncExternalJsonIfAvailable()
+    ]);
+    this.appLockValue = appLockValue;
+    this.appLockCardValue = appLockValue;
     this.selectedCatalogId = this.storage.getPreferredCatalogId();
     if (this.pendingCatalogUnlock && this.storage.isCatalogUnlocked(this.pendingCatalogUnlock.catalogId)) {
       this.rememberCatalog(this.pendingCatalogUnlock.catalogId);
@@ -2122,12 +2133,19 @@ class FeuerwehrApp {
     `;
   }
 
-  // Zeichnet die ganze App neu. Reihenfolge: Sperrbildschirm, Einrichtung eigene Feuerwehr,
+  // Zeichnet die ganze App neu. Reihenfolge: App-Sperre, Sperrbildschirm, Einrichtung eigene Feuerwehr,
   // erstes Profil, sonst Kopfzeile, aktuelle Ansicht und Navigation
   render() {
     this.applyTheme();
     const root = document.getElementById('app-root');
     if (!root) return;
+
+    // App-Sperre liegt über allem, auch über dem Sperrbildschirm; offene Fenster werden geschlossen
+    if (this.isAppLockActive()) {
+      this.closeModal();
+      root.innerHTML = this.renderAppLockScreen();
+      return;
+    }
 
     // Zugangskontrolle: Gerät noch nicht freigeschaltet, dann Sperrbildschirm
     if (!this.storage.isDeviceAuthorized()) {
@@ -3603,6 +3621,9 @@ class FeuerwehrApp {
         ${this.renderCentralPinField('partner', 'Partner-PIN ändern')}
       </div>
 
+      <!-- 6. APP-SPERRE -->
+      ${this.renderAppLockCard()}
+
       <!-- ANLEITUNG FÜR DEN ENTWICKLERBEREICH (js/app-help.js) -->
       ${this.renderDevHelpCard()}
     `;
@@ -3618,6 +3639,145 @@ class FeuerwehrApp {
         </button>
       </div>
     `;
+  }
+
+  // ==================== APP-SPERRE ====================
+
+  // Prüft, ob dieses Gerät gerade gesperrt ist. Neutral heißt: neutraler Link oder neutraler Modus (auch Partner-PIN).
+  isAppLockActive() {
+    if (this.appLockDismissed) return false;
+    const isNeutralDevice = this.urlBrandingMode === 'custom' || this.storage.isCustomBrandingMode();
+    return this.storage.isAppLockedFor(this.appLockValue, isNeutralDevice);
+  }
+
+  // Zeichnet das Hinweisfenster der App-Sperre. Ohne 5-Klick-Zugang; schließen nur am Entwicklungsrechner,
+  // damit der Entwickler-Bereich zum Entsperren erreichbar bleibt.
+  renderAppLockScreen() {
+    return `
+      <div class="app-lock-screen">
+        <div class="card app-lock-box" role="alertdialog" aria-labelledby="app-lock-text">
+          <img src="assets/app-logo.jpg" alt="LÖSCHSTOFF ACADEMY Logo" class="app-lock-logo" />
+          <h1 class="app-lock-title">LÖSCHSTOFF <span>ACADEMY</span></h1>
+          <div class="app-lock-claim">Wissen. Trainieren. Einsatzbereit.</div>
+          <p id="app-lock-text" class="app-lock-text">Diese App ist zurzeit gesperrt.</p>
+          ${this.storage.isLocalDevServerHost() ? `
+            <button type="button" class="btn btn-outline btn-block" onclick="app.dismissAppLock()">
+              Schließen (nur am Entwicklungsrechner)
+            </button>
+          ` : ''}
+        </div>
+      </div>
+    `;
+  }
+
+  // Entwicklungsrechner: blendet das Hinweisfenster bis zum Neuladen aus
+  dismissAppLock() {
+    if (!this.storage.isLocalDevServerHost()) return;
+    this.appLockDismissed = true;
+    this.render();
+  }
+
+  // Liefert den Anzeigetext zu einem Wert der App-Sperre
+  getAppLockLabel(value) {
+    return {
+      keine: 'Nicht gesperrt',
+      standard: 'Gesperrt: Standard',
+      neutral: 'Gesperrt: Neutral',
+      beide: 'Gesperrt: Standard und Neutral'
+    }[value] || 'Nicht gesperrt';
+  }
+
+  // Entwickler-Bereich, Karte 6: Zustand der App-Sperre mit „Sperren …“ und „Entsperren“ (nur über START_APP.bat)
+  renderAppLockCard() {
+    const isLocal = this.storage.isLocalDevServerHost();
+    const disabled = isLocal ? '' : 'disabled';
+    const isLocked = this.appLockCardValue !== 'keine';
+    return `
+      <div class="card">
+        <h3 class="card-title" style="margin-bottom:6px;">6. 🔒 App-Sperre</h3>
+        <p class="card-subtitle" style="margin-bottom:14px;">
+          Sperrt die veröffentlichte App für Geräte mit Standard-Link, mit neutralem Link oder für beide. Gespeichert wird in data/sperre.json; die Sperre wirkt, sobald die Änderung in main gemergt ist.
+        </p>
+        <p style="font-size:0.9rem; margin:0 0 14px 0;">
+          Aktueller Zustand: <strong>${this.getAppLockLabel(this.appLockCardValue)}</strong>
+        </p>
+        ${isLocal ? '' : `
+          <p style="font-size:0.85rem; color:var(--text-muted); margin-bottom:14px;">
+            Nur am Entwicklungsrechner über START_APP.bat möglich.
+          </p>
+        `}
+        <div style="display:flex; gap:10px; flex-wrap:wrap;">
+          <button class="btn btn-navy btn-sm" onclick="app.openAppLockModal()" ${disabled}>Sperren …</button>
+          ${isLocked ? `
+            <button class="btn btn-danger-outline btn-sm" onclick="app.confirmAppUnlock()" ${disabled}>Entsperren</button>
+          ` : ''}
+        </div>
+      </div>
+    `;
+  }
+
+  // Öffnet das Fenster „Sperren …“ mit der Auswahl Standard, Neutral oder Beide
+  openAppLockModal() {
+    const modalRoot = document.getElementById('modal-root');
+    if (!modalRoot || !this.storage.isLocalDevServerHost()) return;
+    const current = this.appLockCardValue === 'keine' ? 'standard' : this.appLockCardValue;
+    const option = (value, title, text) => `
+      <label class="targeted-list-option">
+        <input type="radio" name="app-lock-choice" value="${value}" ${value === current ? 'checked' : ''} />
+        <span class="targeted-list-text">
+          <strong>${title}</strong>
+          <span>${text}</span>
+        </span>
+      </label>
+    `;
+    modalRoot.innerHTML = `
+      <div class="modal-backdrop" onclick="if(event.target===this) app.closeModal()">
+        <div class="modal-box" style="max-width:420px;">
+          <h3 style="margin:0 0 8px 0;">🔒 App sperren</h3>
+          <p style="font-size:0.86rem; color:var(--text-muted); margin:0 0 14px 0;">
+            Welche Geräte sollen gesperrt werden?
+          </p>
+          <div class="targeted-list-options" style="margin-bottom:16px;">
+            ${option('standard', 'Standard', 'Geräte mit Standard-Link')}
+            ${option('neutral', 'Neutral', 'Geräte mit neutralem Link oder im neutralen Modus')}
+            ${option('beide', 'Beide', 'Alle Geräte')}
+          </div>
+          <p id="app-lock-error" role="alert" style="display:none; margin:0 0 12px 0; font-size:0.86rem; font-weight:600; color:var(--danger-label);"></p>
+          <div style="display:flex; gap:10px;">
+            <button class="btn btn-outline" style="flex:1" onclick="app.closeModal()">Abbrechen</button>
+            <button class="btn btn-primary" style="flex:2"
+                    onclick="app.saveAppLockChoice(document.querySelector('input[name=app-lock-choice]:checked').value)">
+              Sperren
+            </button>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  // Hebt die App-Sperre nach Rückfrage auf
+  async confirmAppUnlock() {
+    if (!confirm('App-Sperre wirklich aufheben?')) return;
+    await this.saveAppLockChoice('keine');
+  }
+
+  // Speichert die App-Sperre über den lokalen Server. Auf diesem Rechner wirkt sie erst nach dem Neuladen.
+  async saveAppLockChoice(value) {
+    const result = await this.storage.saveAppLock(value);
+    if (!result.ok) {
+      const errorBox = document.getElementById('app-lock-error');
+      if (errorBox) {
+        errorBox.textContent = result.error;
+        errorBox.style.display = 'block';
+      } else {
+        alert(`Speichern fehlgeschlagen: ${result.error}`);
+      }
+      return;
+    }
+    this.appLockCardValue = value;
+    this.closeModal();
+    alert('Gespeichert. Die Sperre wirkt, sobald die Änderung in main gemergt ist.');
+    this.render();
   }
 
   // ==================== EINLADUNGSLINKS (ADMIN) ====================

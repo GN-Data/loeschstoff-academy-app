@@ -26,8 +26,14 @@ const STORAGE_KEYS = {
   INTRO_SEEN: 'fw_trainer_intro_seen_v1',
   PRIVILEGED_DEVICE: 'fw_trainer_privileged_device_v1',
   NEW_CATALOGS: 'fw_trainer_new_catalogs_v1',
-  QUESTION_REPORTS: 'fw_trainer_question_reports_v1'
+  QUESTION_REPORTS: 'fw_trainer_question_reports_v1',
+  APP_LOCK: 'fw_trainer_app_lock_v1'
 };
+
+// Erlaubte Werte der App-Sperre in data/sperre.json (gleiche Liste wie APP_LOCK_VALUES in server.js)
+const APP_LOCK_VALUES = ['keine', 'standard', 'neutral', 'beide'];
+// So lange wartet der Start höchstens auf data/sperre.json, danach gilt der gemerkte Zustand
+const APP_LOCK_FETCH_TIMEOUT_MS = 5000;
 
 // Arten einer Fehlermeldung zu einer Frage (Schlüssel → Anzeigetext)
 const QUESTION_REPORT_CATEGORIES = {
@@ -285,6 +291,59 @@ class AppStorage {
     } catch (_) {
       // Offline oder file:// Protokoll -> nutzt window.DEFAULT_CATALOGS
     }
+  }
+
+  // ==================== APP-SPERRE (data/sperre.json) ====================
+
+  // Liefert die Adresse der Sperr-Datei. Die dev-Vorschau liest die Datei der veröffentlichten App,
+  // damit niemand über die Vorschau-Adresse ausweicht.
+  getAppLockUrl() {
+    const pathName = typeof location !== 'undefined' && location ? String(location.pathname || '') : '';
+    const isDevPreview = /(^|\/)dev-7k9m(\/|$)/.test(pathName);
+    return isDevPreview ? '../data/sperre.json' : './data/sperre.json';
+  }
+
+  // Liest den gemerkten Wert der App-Sperre; nie gemerkt oder ungültig = 'keine'
+  getStoredAppLock() {
+    const value = localStorage.getItem(STORAGE_KEYS.APP_LOCK);
+    return APP_LOCK_VALUES.includes(value) ? value : 'keine';
+  }
+
+  // Lädt die Sperr-Datei ohne Zwischenspeicher und merkt sich einen gültigen Wert.
+  // Ohne Verbindung, bei Fehlern oder unbekannten Werten bleibt der gemerkte Wert stehen.
+  async refreshAppLock() {
+    const controller = typeof AbortController === 'function' ? new AbortController() : null;
+    const timer = controller ? setTimeout(() => controller.abort(), APP_LOCK_FETCH_TIMEOUT_MS) : null;
+    try {
+      const response = await fetch(`${this.getAppLockUrl()}?t=${Date.now()}`, {
+        cache: 'no-store',
+        signal: controller ? controller.signal : undefined
+      });
+      if (response.ok) {
+        const data = await response.json();
+        const value = data && data.gesperrt;
+        if (APP_LOCK_VALUES.includes(value)) {
+          localStorage.setItem(STORAGE_KEYS.APP_LOCK, value);
+        }
+      }
+    } catch (_) {
+      // Offline, file:// oder Zeitüberschreitung -> gemerkter Wert gilt
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+    return this.getStoredAppLock();
+  }
+
+  // Prüft, ob ein Sperr-Wert dieses Gerät trifft (neutral = neutraler Link oder neutraler Modus)
+  isAppLockedFor(value, isNeutralDevice) {
+    if (value === 'beide') return true;
+    return value === (isNeutralDevice ? 'neutral' : 'standard');
+  }
+
+  // Lässt den lokalen Server die App-Sperre nach data/sperre.json schreiben. Liefert { ok, error }.
+  async saveAppLock(value) {
+    const result = await this.postToDevServer('/api/save-lock', { gesperrt: value });
+    return result.ok ? { ok: true } : result;
   }
 
   // Prüft, ob die App über den lokalen Entwicklungsserver (localhost) läuft

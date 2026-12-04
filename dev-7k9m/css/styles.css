@@ -1102,6 +1102,76 @@ html, body {
   box-shadow: var(--shadow-lg);
 }
 
+/* ==================== APP-SPERRE (data/sperre.json) ==================== */
+/* Vollflächig über der ganzen App; Hintergrund wie der Sperrbildschirm, Karte folgt Hell- und Dunkelmodus */
+.app-lock-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  overflow-y: auto;
+  background: linear-gradient(135deg, #0F172A 0%, #1E293B 100%);
+}
+
+.app-lock-box {
+  max-width: 440px;
+  width: 100%;
+  text-align: center;
+  padding: 32px 24px;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.55);
+}
+
+.app-lock-logo {
+  display: block;
+  width: 84px;
+  height: 84px;
+  margin: 0 auto 14px auto;
+  border-radius: 20px;
+  object-fit: cover;
+  border: 2px solid var(--border-color);
+  box-shadow: 0 6px 20px rgba(198, 40, 40, 0.35);
+}
+
+.app-lock-title {
+  margin: 0 0 4px 0;
+  font-size: 1.4rem;
+  font-weight: 900;
+  letter-spacing: 0.03em;
+  color: var(--text-main);
+}
+
+.app-lock-title span {
+  color: var(--accent-text);
+}
+
+.app-lock-claim {
+  margin-bottom: 20px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-muted);
+}
+
+.app-lock-text {
+  margin: 0 0 18px 0;
+  padding: 14px;
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--text-main);
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+}
+
+.app-lock-text:last-child {
+  margin-bottom: 0;
+}
+
 /* ==================== EINFÜHRUNG (BEDIENUNGSANLEITUNG) ==================== */
 .intro-box {
   max-width: 440px;

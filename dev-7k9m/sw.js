@@ -5,7 +5,7 @@
 // damit sich Produktiv-App und Vorschau auf derselben Domain nicht gegenseitig die Caches löschen.
 const CACHE_PREFIX = 'loeschstoff-academy-dev-v';
 // Nach jeder Änderung an Skripten, Styles oder Daten hochzählen, damit installierte Apps die neue Version laden
-const CACHE_NAME = 'loeschstoff-academy-dev-v74';
+const CACHE_NAME = 'loeschstoff-academy-dev-v75';
 // Eigener Cache für PDFs ("Offline speichern" in js/app.js); passt nicht zum Präfix und bleibt bei Updates erhalten
 const PDF_CACHE_NAME = 'loeschstoff-academy-dev-pdfs-v1';
 // Dateien, die beim Installieren vorab gespeichert werden (neue Dateien hier ergänzen).
@@ -190,6 +190,15 @@ async function handleLocalPdfFetch(request) {
   );
 }
 
+// Prüft, ob ein Abruf die Sperr-Datei data/sperre.json betrifft (App-Sperre)
+function isAppLockRequest(requestUrl) {
+  try {
+    return /\/data\/sperre\.json$/.test(new URL(requestUrl).pathname);
+  } catch (e) {
+    return false;
+  }
+}
+
 // Prüft, ob eine Antwort im App-Cache landen darf: nur erfolgreiche eigene Dateien,
 // keine API-Aufrufe und keine Adressen mit Token, Einladung oder Freischaltung.
 function shouldCacheNetworkResponse(requestUrl, baseOrigin, response) {
@@ -229,6 +238,10 @@ self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
 
   const baseOrigin = self.location && self.location.origin;
+  // App-Sperre nie aus dem Cache und nie hineinlegen: der Browser fragt direkt das Netz,
+  // ohne Netz scheitert der Abruf und die App nutzt den gemerkten Zustand.
+  if (isAppLockRequest(event.request.url)) return;
+
   if (isLocalPdfRequest(event.request.url, baseOrigin)) {
     event.respondWith(handleLocalPdfFetch(event.request));
     return;

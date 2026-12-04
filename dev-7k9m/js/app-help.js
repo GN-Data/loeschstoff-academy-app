@@ -403,6 +403,19 @@ if (typeof FeuerwehrApp !== 'undefined') {
         `
       },
       {
+        title: '🔒 6. App-Sperre',
+        html: `
+          <ul>
+            <li>Die Karte zeigt den aktuellen Zustand: <strong>„Nicht gesperrt“</strong>, <strong>„Gesperrt: Standard“</strong>, <strong>„Gesperrt: Neutral“</strong> oder <strong>„Gesperrt: Standard und Neutral“</strong>.</li>
+            <li>${helpBtn('Sperren …', 'navy')} öffnet ein Fenster mit der Auswahl <strong>„Standard“</strong>, <strong>„Neutral“</strong> oder <strong>„Beide“</strong>. ${helpBtn('Sperren', 'primary')} speichert die Auswahl.</li>
+            <li>${helpBtn('Entsperren', 'danger-outline')} erscheint nur bei einer Sperre und hebt sie nach einer Rückfrage auf.</li>
+            <li>Der Server schreibt den Wert nach <code>data/sperre.json</code>. Auf den veröffentlichten Seiten wirkt er, sobald die Änderung in <code>main</code> gemergt ist. Auf diesem Rechner wirkt er nach dem Neuladen.</li>
+            <li>Gesperrte Geräte zeigen nur den Hinweis <strong>„Diese App ist zurzeit gesperrt.“</strong> Am Entwicklungsrechner gibt es zusätzlich ${helpBtn('Schließen (nur am Entwicklungsrechner)')}, damit der Entwickler-Bereich zum Entsperren erreichbar bleibt.</li>
+            <li>Das geht nur am Entwicklungsrechner über <code>START_APP.bat</code>. Sonst sind die Knöpfe gesperrt.</li>
+          </ul>
+        `
+      },
+      {
         title: '🎟 Einladungslinks beim Entwickler',
         html: `
           <p>Im Admin-Bereich sieht nur der Entwickler zwei Zeilen: <strong>„🚒 Standard-Link (eigene Feuerwehr)“</strong> und <strong>„🌐 Neutraler Link (andere Feuerwehr)“</strong>. Admin und Partner-Admin sehen nur die Zeile <strong>„🔗 App-Einladungslink“</strong>. Beim Admin steht der Standard-Link dahinter, beim Partner-Admin der neutrale.</p>
