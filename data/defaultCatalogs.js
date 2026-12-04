@@ -14,7 +14,7 @@ window.DEFAULT_CATALOGS = [
     "explanationsUnverified": true,
     "examConfig": {
       "questionCount": 50,
-      "passPercentage": 75,
+      "passPercentage": 50,
       "timeLimitMinutes": 45
     },
     "questions": [
