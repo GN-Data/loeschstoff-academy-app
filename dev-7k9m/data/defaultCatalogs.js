@@ -23,11 +23,11 @@ window.DEFAULT_CATALOGS = [
         "explanation": "",
         "answers": [
           {
-            "text": "Bayrisches Katastrophenschutzgesetz",
+            "text": "Bayerisches Katastrophenschutzgesetz",
             "isCorrect": false
           },
           {
-            "text": "Bayrisches Feuergesetz",
+            "text": "Bayerisches Feuerwehrgesetz",
             "isCorrect": true
           },
           {
@@ -50,7 +50,7 @@ window.DEFAULT_CATALOGS = [
             "isCorrect": true
           },
           {
-            "text": "Auspumpen von Baugruppen",
+            "text": "Auspumpen von Baugruben",
             "isCorrect": false
           }
         ]
@@ -65,7 +65,7 @@ window.DEFAULT_CATALOGS = [
             "isCorrect": true
           },
           {
-            "text": "Jeder Feuerwehr dienstleistende",
+            "text": "Jeder Feuerwehrdienstleistende",
             "isCorrect": false
           },
           {
@@ -95,19 +95,19 @@ window.DEFAULT_CATALOGS = [
       },
       {
         "number": 5,
-        "question": "Ab wann dürfen Feuerwehranwärter an Einsetzen teilnehmen?",
+        "question": "Ab wann dürfen Feuerwehranwärter an Einsätzen teilnehmen?",
         "explanation": "",
         "answers": [
           {
-            "text": "Truppenführerausbildung muss abgeschlossen sein",
+            "text": "Truppführerausbildung muss abgeschlossen sein",
             "isCorrect": false
           },
           {
-            "text": "Basismodul muss abgeschlossen sein: alter, mindestens 16 Jahre, Kommandant muss zustimmen",
+            "text": "Basismodul muss abgeschlossen sein, Alter mindestens 16 Jahre, Kommandant muss zustimmen",
             "isCorrect": true
           },
           {
-            "text": "Gruppenführer Lehrgang muss erfolgreich abgeschlossen sein",
+            "text": "Gruppenführerlehrgang muss erfolgreich abgeschlossen sein",
             "isCorrect": false
           }
         ]
@@ -190,7 +190,7 @@ window.DEFAULT_CATALOGS = [
       },
       {
         "number": 10,
-        "question": "Was ist bei Dienst Verhinderung zu veranlassen?",
+        "question": "Was ist bei Dienstverhinderung zu veranlassen?",
         "explanation": "",
         "answers": [
           {
@@ -209,11 +209,11 @@ window.DEFAULT_CATALOGS = [
       },
       {
         "number": 11,
-        "question": "Das Mindestalter für die Aufnahme in die freiwillige Feuerwehr als gemeinschaftliche Einrichtung beträgt?",
+        "question": "Das Mindestalter für die Aufnahme in die Freiwillige Feuerwehr als gemeinschaftliche Einrichtung beträgt?",
         "explanation": "",
         "answers": [
           {
-            "text": "12Jahre",
+            "text": "12 Jahre",
             "isCorrect": true
           },
           {
@@ -228,11 +228,11 @@ window.DEFAULT_CATALOGS = [
       },
       {
         "number": 12,
-        "question": "Bei welchen Versicherungsträger sind Feuerwehrdienstleistende gegen Körperschäden versichert?",
+        "question": "Bei welchem Versicherungsträger sind Feuerwehrdienstleistende gegen Körperschäden versichert?",
         "explanation": "",
         "answers": [
           {
-            "text": "Berufsgenossenschaft, Glas- und Keramik",
+            "text": "Berufsgenossenschaft Glas und Keramik",
             "isCorrect": false
           },
           {
@@ -251,7 +251,7 @@ window.DEFAULT_CATALOGS = [
         "explanation": "",
         "answers": [
           {
-            "text": "Alle Feuerwehrdienstleistleistende und Feuerwehranwärter ab 16 Jahre",
+            "text": "Alle Feuerwehrdienstleistenden und Feuerwehranwärter ab 16 Jahren",
             "isCorrect": true
           },
           {
@@ -270,7 +270,7 @@ window.DEFAULT_CATALOGS = [
         "explanation": "",
         "answers": [
           {
-            "text": "Bundesbahnfeuerwehr, freiwillige Feuerwehr, Berufsfeuerwehr",
+            "text": "Bundesbahnfeuerwehr, Freiwillige Feuerwehr, Berufsfeuerwehr",
             "isCorrect": false
           },
           {
@@ -278,7 +278,7 @@ window.DEFAULT_CATALOGS = [
             "isCorrect": false
           },
           {
-            "text": "Freiwillige Feuerwehr, Pflicht, Feuerwehr, Berufsfeuerwehr, Werkfeuerwehr,",
+            "text": "Freiwillige Feuerwehr, Pflichtfeuerwehr, Berufsfeuerwehr, Werkfeuerwehr",
             "isCorrect": true
           }
         ]
@@ -289,11 +289,11 @@ window.DEFAULT_CATALOGS = [
         "explanation": "",
         "answers": [
           {
-            "text": "Lohnfortzahlung durch Arbeitgeber, Versicherungsschutz bei Personen- und Sachschäden, Freistellung bei Einsetzen",
+            "text": "Lohnfortzahlung durch Arbeitgeber, Versicherungsschutz bei Personen- und Sachschäden, Freistellung bei Einsätzen",
             "isCorrect": true
           },
           {
-            "text": "Teilnahme am Dienst. Nur dann, wenn er Zeit hat.",
+            "text": "Teilnahme am Dienst nur dann, wenn er Zeit hat",
             "isCorrect": false
           },
           {
@@ -304,11 +304,11 @@ window.DEFAULT_CATALOGS = [
       },
       {
         "number": 16,
-        "question": "Welche besondere Aufgaben hat der Truppführer bei Anwendung der Unfallverhütungsvorschriften?",
+        "question": "Welche besonderen Aufgaben hat der Truppführer bei Anwendung der Unfallverhütungsvorschriften?",
         "explanation": "",
         "answers": [
           {
-            "text": "Der Truppfführer muss prüfen, welche Bestimmungen der Unfallverhütungsvorschriften den Trupp betreffen",
+            "text": "Der Truppführer muss prüfen, welche Bestimmungen der Unfallverhütungsvorschriften den Trupp betreffen",
             "isCorrect": true
           },
           {
@@ -323,7 +323,7 @@ window.DEFAULT_CATALOGS = [
       },
       {
         "number": 17,
-        "question": "Die Unfallverhütungsvorschrift (UVV) - Feuerwehr hat Gültigkeit",
+        "question": "Die Unfallverhütungsvorschrift (UVV) - Feuerwehr hat Gültigkeit …",
         "explanation": "",
         "answers": [
           {
@@ -342,7 +342,7 @@ window.DEFAULT_CATALOGS = [
       },
       {
         "number": 18,
-        "question": "Sie bemerken als Truppführer, dass ihr Truppmann die B-Druckschläuche falsch auswirft. Bis jetzt hat er sich noch nicht verletzt. Wie handeln Sie?",
+        "question": "Sie bemerken als Truppführer, dass Ihr Truppmann die B-Druckschläuche falsch auswirft. Bis jetzt hat er sich noch nicht verletzt. Wie handeln Sie?",
         "explanation": "",
         "answers": [
           {
@@ -354,7 +354,7 @@ window.DEFAULT_CATALOGS = [
             "isCorrect": false
           },
           {
-            "text": "Es ist ja noch nichts passiert, außerdem ist es Aufgabe des Einheitsführer etwas zu sagen",
+            "text": "Es ist ja noch nichts passiert, außerdem ist es Aufgabe des Einheitsführers, etwas zu sagen",
             "isCorrect": false
           }
         ]
@@ -384,7 +384,7 @@ window.DEFAULT_CATALOGS = [
         "explanation": "",
         "answers": [
           {
-            "text": "Es brennen die dämpfe und die Flüssigkeit selbst",
+            "text": "Es brennen die Dämpfe und die Flüssigkeit selbst",
             "isCorrect": false
           },
           {
@@ -418,7 +418,7 @@ window.DEFAULT_CATALOGS = [
       },
       {
         "number": 22,
-        "question": "Welche Stoffe gehören zur Brand klasse F?",
+        "question": "Welche Stoffe gehören zur Brandklasse F?",
         "explanation": "",
         "answers": [
           {
@@ -487,7 +487,7 @@ window.DEFAULT_CATALOGS = [
             "isCorrect": false
           },
           {
-            "text": "Propan, Bhutan, Acetylen",
+            "text": "Propan, Butan, Acetylen",
             "isCorrect": false
           }
         ]
@@ -506,14 +506,14 @@ window.DEFAULT_CATALOGS = [
             "isCorrect": false
           },
           {
-            "text": "Propan, Bhutan, Acetylen",
+            "text": "Propan, Butan, Acetylen",
             "isCorrect": false
           }
         ]
       },
       {
         "number": 27,
-        "question": "Welcher Feuerlöscher ist für Brände fester blutbildende Stoffe besonders  geeignet?",
+        "question": "Welcher Feuerlöscher ist für Brände fester glutbildender Stoffe besonders geeignet?",
         "explanation": "",
         "answers": [
           {
@@ -593,7 +593,7 @@ window.DEFAULT_CATALOGS = [
         "explanation": "",
         "answers": [
           {
-            "text": "ja, z.b. Fettexplosion oder Staubexplosion",
+            "text": "Ja, z. B. Fettexplosion oder Staubexplosion",
             "isCorrect": true
           },
           {
@@ -608,7 +608,7 @@ window.DEFAULT_CATALOGS = [
       },
       {
         "number": 32,
-        "question": "Wie verhält sich Wasser beim verdampfen?",
+        "question": "Wie verhält sich Wasser beim Verdampfen?",
         "explanation": "",
         "answers": [
           {
@@ -627,15 +627,15 @@ window.DEFAULT_CATALOGS = [
       },
       {
         "number": 33,
-        "question": "Untrügliches Zeichen dafür, dass das Löschmittel Wasser seine Wirkung getan hat, ist die Dampfbild über dem Brandherd. Es gilt „Strahlrohr schließen“, wenn…",
+        "question": "Untrügliches Zeichen dafür, dass das Löschmittel Wasser seine Wirkung getan hat, ist die Dampfbildung über dem Brandherd. Es gilt „Strahlrohr schließen“, wenn…",
         "explanation": "",
         "answers": [
           {
-            "text": "kein dunkler Rauch, sondern nur weißer Wasserdampf",
+            "text": "kein dunkler Rauch, sondern nur weißer Wasserdampf aufsteigt",
             "isCorrect": true
           },
           {
-            "text": "sich Rauch und Dampf über den Brandherd bilden",
+            "text": "sich Rauch und Dampf über dem Brandherd bilden",
             "isCorrect": false
           },
           {
@@ -650,7 +650,7 @@ window.DEFAULT_CATALOGS = [
         "explanation": "",
         "answers": [
           {
-            "text": "Der Sprühstrahl hat eine geringe Wurfweite und Wurfhöhe",
+            "text": "Der Sprühstrahl hat eine geringere Wurfweite und Wurfhöhe",
             "isCorrect": true
           },
           {
@@ -684,7 +684,7 @@ window.DEFAULT_CATALOGS = [
       },
       {
         "number": 36,
-        "question": "Welche Steckleiter befindet sich in der Regal auf dem Dach eines TSF-W?",
+        "question": "Welche Steckleiter befindet sich in der Regel auf dem Dach eines TSF-W?",
         "explanation": "",
         "answers": [
           {
@@ -760,7 +760,7 @@ window.DEFAULT_CATALOGS = [
       },
       {
         "number": 40,
-        "question": "Wie viele Atemschutzgeräte werden üblicherweise auf Feuerlöschfahrzeugen (Tanklöschfahrzeuge, ausgenommen) mit Atemschutzausstattung mitgeführt?",
+        "question": "Wie viele Atemschutzgeräte werden üblicherweise auf Feuerlöschfahrzeugen (Tanklöschfahrzeuge ausgenommen) mit Atemschutzausstattung mitgeführt?",
         "explanation": "",
         "answers": [
           {
@@ -779,7 +779,7 @@ window.DEFAULT_CATALOGS = [
       },
       {
         "number": 41,
-        "question": "Für wie viele Feuerwehrdienstleistende bietet die Atemschutzausstattung von Löschfahrzeugen (Tank Löschfahrzeuge  ausgenommen) üblicherweise Schutz?",
+        "question": "Für wie viele Feuerwehrdienstleistende bietet die Atemschutzausstattung von Löschfahrzeugen (Tanklöschfahrzeuge ausgenommen) üblicherweise Schutz?",
         "explanation": "",
         "answers": [
           {
@@ -798,7 +798,7 @@ window.DEFAULT_CATALOGS = [
       },
       {
         "number": 42,
-        "question": "Was bedeutet die Bezeichnung LF10?",
+        "question": "Was bedeutet die Bezeichnung LF 10?",
         "explanation": "",
         "answers": [
           {
@@ -817,7 +817,7 @@ window.DEFAULT_CATALOGS = [
       },
       {
         "number": 43,
-        "question": "Was bedeutet die Bezeichnung FPM 10-1000?",
+        "question": "Was bedeutet die Bezeichnung FPN 10-1000?",
         "explanation": "",
         "answers": [
           {
@@ -829,7 +829,7 @@ window.DEFAULT_CATALOGS = [
             "isCorrect": false
           },
           {
-            "text": "Feuerlöschkreiselpumpe Normaldruck mit einer Nennförderstrecke von 1000l/min bei einem Nennförderdruck von 10 bar",
+            "text": "Feuerlöschkreiselpumpe Normaldruck mit einer Nennförderstrom von 1000 l/min bei einem Nennförderdruck von 10 bar",
             "isCorrect": true
           }
         ]
@@ -848,7 +848,7 @@ window.DEFAULT_CATALOGS = [
             "isCorrect": false
           },
           {
-            "text": "PFPN (Portabble Fire Pump Normal Pressure)",
+            "text": "PFPN (Portable Fire Pump Normal Pressure)",
             "isCorrect": true
           }
         ]
@@ -874,7 +874,7 @@ window.DEFAULT_CATALOGS = [
       },
       {
         "number": 46,
-        "question": "Welches Feuerwehrfahrzeug hat ein Trupp als Besatzung?",
+        "question": "Welches Feuerwehrfahrzeug hat einen Trupp als Besatzung?",
         "explanation": "",
         "answers": [
           {
@@ -939,7 +939,7 @@ window.DEFAULT_CATALOGS = [
             "isCorrect": false
           },
           {
-            "text": "Technische Hilfeleistung, großen Umfangs",
+            "text": "Technische Hilfeleistung großen Umfangs",
             "isCorrect": false
           },
           {
@@ -962,7 +962,7 @@ window.DEFAULT_CATALOGS = [
             "isCorrect": false
           },
           {
-            "text": "Trupp1/2",
+            "text": "Trupp 1/2",
             "isCorrect": true
           }
         ]
@@ -996,7 +996,7 @@ window.DEFAULT_CATALOGS = [
             "isCorrect": false
           },
           {
-            "text": "Führt keinen Löschwasser mit",
+            "text": "Führt kein Löschwasser mit",
             "isCorrect": true
           },
           {
@@ -1011,11 +1011,11 @@ window.DEFAULT_CATALOGS = [
         "explanation": "",
         "answers": [
           {
-            "text": "Schutzanzug, Bayern 2000",
+            "text": "Schutzanzug Bayern 2000",
             "isCorrect": false
           },
           {
-            "text": "Feuerwehrheim",
+            "text": "Feuerwehrhelm",
             "isCorrect": false
           },
           {
@@ -1053,7 +1053,7 @@ window.DEFAULT_CATALOGS = [
             "isCorrect": false
           },
           {
-            "text": "Zum ablöschen von Brandnestern und Entstehungsbränden",
+            "text": "Zum Ablöschen von Brandnestern und Entstehungsbränden",
             "isCorrect": true
           },
           {
@@ -1125,7 +1125,7 @@ window.DEFAULT_CATALOGS = [
         "explanation": "",
         "answers": [
           {
-            "text": "Zur Wasserentnahme Überflurhydranten",
+            "text": "Zur Wasserentnahme aus Überflurhydranten",
             "isCorrect": false
           },
           {
@@ -1140,7 +1140,7 @@ window.DEFAULT_CATALOGS = [
       },
       {
         "number": 60,
-        "question": "Armaturen zur Löschmittelforteitung sind:",
+        "question": "Armaturen zur Löschmittelfortleitung sind:",
         "explanation": "",
         "answers": [
           {
@@ -1159,7 +1159,7 @@ window.DEFAULT_CATALOGS = [
       },
       {
         "number": 61,
-        "question": "Welche Längen haben B-Druckschläuche aus gültiger Norm?",
+        "question": "Welche Längen haben B-Druckschläuche nach gültiger Norm?",
         "explanation": "",
         "answers": [
           {
@@ -1167,7 +1167,7 @@ window.DEFAULT_CATALOGS = [
             "isCorrect": false
           },
           {
-            "text": "5,15 und 35 m",
+            "text": "5, 15 und 35 m",
             "isCorrect": false
           },
           {
@@ -1190,7 +1190,7 @@ window.DEFAULT_CATALOGS = [
             "isCorrect": true
           },
           {
-            "text": "Hohe Strahlrohre besitzen keine Spülstellung",
+            "text": "Hohlstrahlrohre besitzen keine Spülstellung",
             "isCorrect": false
           }
         ]
@@ -1201,15 +1201,15 @@ window.DEFAULT_CATALOGS = [
         "explanation": "",
         "answers": [
           {
-            "text": "2. Obergeschoss.",
+            "text": "2. Obergeschoss",
             "isCorrect": true
           },
           {
-            "text": "1. Obergeschoss.",
+            "text": "1. Obergeschoss",
             "isCorrect": false
           },
           {
-            "text": "3. Obergeschoss.",
+            "text": "3. Obergeschoss",
             "isCorrect": false
           }
         ]
@@ -1220,15 +1220,15 @@ window.DEFAULT_CATALOGS = [
         "explanation": "",
         "answers": [
           {
-            "text": "Zum hochziehen von Geräten",
+            "text": "Zum Hochziehen von Geräten",
             "isCorrect": false
           },
           {
-            "text": "Zum einbinden von Verletzten auf einer Trage",
+            "text": "Zum Einbinden von Verletzten auf einer Trage",
             "isCorrect": false
           },
           {
-            "text": "Zum sichern gegen Absturz, wenn ein freier Fall nicht auszuschließen ist",
+            "text": "Zum Sichern gegen Absturz, wenn ein freier Fall nicht auszuschließen ist",
             "isCorrect": true
           }
         ]
@@ -1243,7 +1243,7 @@ window.DEFAULT_CATALOGS = [
             "isCorrect": false
           },
           {
-            "text": "Zum fördern von brennbaren Flüssigkeiten",
+            "text": "Zum Fördern von brennbaren Flüssigkeiten",
             "isCorrect": false
           },
           {
@@ -1266,7 +1266,7 @@ window.DEFAULT_CATALOGS = [
             "isCorrect": false
           },
           {
-            "text": "Beim Setzen des Standrohr muss die Klauenmutter ganz nach unten geschrubbt sein",
+            "text": "Beim Setzen des Standrohrs muss die Klauenmutter ganz nach unten geschraubt sein",
             "isCorrect": true
           }
         ]
@@ -1285,7 +1285,7 @@ window.DEFAULT_CATALOGS = [
             "isCorrect": false
           },
           {
-            "text": "Bei einsetzen und Übungen",
+            "text": "Bei Einsätzen und Übungen",
             "isCorrect": true
           }
         ]
@@ -1296,7 +1296,7 @@ window.DEFAULT_CATALOGS = [
         "explanation": "",
         "answers": [
           {
-            "text": "Nach Möglichkeit, mehrere Löcher gleichzeitig einsetzen",
+            "text": "Nach Möglichkeit mehrere Löscher gleichzeitig einsetzen",
             "isCorrect": true
           },
           {
@@ -1315,15 +1315,15 @@ window.DEFAULT_CATALOGS = [
         "explanation": "",
         "answers": [
           {
-            "text": "ca. 200l/min",
+            "text": "ca. 200 l/min",
             "isCorrect": false
           },
           {
-            "text": "ca. 100l/min",
+            "text": "ca. 100 l/min",
             "isCorrect": true
           },
           {
-            "text": "ca. 400l/min",
+            "text": "ca. 400 l/min",
             "isCorrect": false
           }
         ]
@@ -1376,11 +1376,11 @@ window.DEFAULT_CATALOGS = [
             "isCorrect": true
           },
           {
-            "text": "Überhaupt nicht, Weil das Anlegen von Knoten zu zeitaufwändig ist",
+            "text": "Überhaupt nicht, weil das Anlegen von Knoten zu zeitaufwändig ist",
             "isCorrect": false
           },
           {
-            "text": "Mit doppelten Ankerstich und Halbschlag zum Hintersichern",
+            "text": "Mit doppeltem Ankerstich und Halbschlag zum Hintersichern",
             "isCorrect": false
           }
         ]
@@ -1463,7 +1463,7 @@ window.DEFAULT_CATALOGS = [
       },
       {
         "number": 77,
-        "question": "Wie viele Steckleiterteile dürfen höchstens zusammen gesteckt werden?",
+        "question": "Wie viele Steckleiterteile dürfen höchstens zusammengesteckt werden?",
         "explanation": "",
         "answers": [
           {
@@ -1486,7 +1486,7 @@ window.DEFAULT_CATALOGS = [
         "explanation": "",
         "answers": [
           {
-            "text": "Max . 8 m",
+            "text": "Max. 8 m",
             "isCorrect": false
           },
           {
@@ -1501,7 +1501,7 @@ window.DEFAULT_CATALOGS = [
       },
       {
         "number": 79,
-        "question": "Wer ordnet den Truppführer die zu benutzen Schutzausrüstung an?",
+        "question": "Wer ordnet dem Truppführer die zu benutzende Schutzausrüstung an?",
         "explanation": "",
         "answers": [
           {
@@ -1539,7 +1539,7 @@ window.DEFAULT_CATALOGS = [
       },
       {
         "number": 81,
-        "question": "In welchem Anstellwinkel  soll eine tragbare Leiter aufgestellt werden?",
+        "question": "In welchem Anstellwinkel soll eine tragbare Leiter aufgestellt werden?",
         "explanation": "",
         "answers": [
           {
@@ -1558,11 +1558,11 @@ window.DEFAULT_CATALOGS = [
       },
       {
         "number": 82,
-        "question": "Mit welchen Knoten soll eine Schlauchleitung mit Strahlrohr befestigt werden, um sie in ein Obergeschoss hochzuziehen?",
+        "question": "Mit welchem Knoten soll eine Schlauchleitung mit Strahlrohr befestigt werden, um sie in ein Obergeschoss hochzuziehen?",
         "explanation": "",
         "answers": [
           {
-            "text": "Kreutzknoten",
+            "text": "Kreuzknoten",
             "isCorrect": false
           },
           {
@@ -1608,14 +1608,14 @@ window.DEFAULT_CATALOGS = [
             "isCorrect": false
           },
           {
-            "text": "Drei oder Vier Personen",
+            "text": "Drei oder vier Personen",
             "isCorrect": true
           }
         ]
       },
       {
         "number": 85,
-        "question": "Der Einsatzführer befiehlt Ihrem Trupp mit einem Pulverlöscher im Freien einen Brand zu löschen. Was ist zu beachten?",
+        "question": "Der Einsatzführer befiehlt Ihrem Trupp, mit einem Pulverlöscher im Freien einen Brand zu löschen. Was ist zu beachten?",
         "explanation": "",
         "answers": [
           {
@@ -1638,7 +1638,7 @@ window.DEFAULT_CATALOGS = [
         "explanation": "",
         "answers": [
           {
-            "text": "Zimmermansschlag",
+            "text": "Zimmermannsschlag",
             "isCorrect": false
           },
           {
@@ -1699,7 +1699,7 @@ window.DEFAULT_CATALOGS = [
             "isCorrect": false
           },
           {
-            "text": "Im Pass- oder Kreuzgang, wobei die Holme im Klammergriff zu umsfassen sind",
+            "text": "Im Pass- oder Kreuzgang, wobei die Holme im Klammergriff zu umfassen sind",
             "isCorrect": false
           },
           {
@@ -1722,7 +1722,7 @@ window.DEFAULT_CATALOGS = [
             "isCorrect": false
           },
           {
-            "text": "Strahlrohr auf/zu, Eeinstellmöglichkeit der Wasserstrahlform und Durchflussmenge",
+            "text": "Strahlrohr auf/zu, Einstellmöglichkeit der Wasserstrahlform und Durchflussmenge",
             "isCorrect": true
           }
         ]
@@ -1748,7 +1748,7 @@ window.DEFAULT_CATALOGS = [
       },
       {
         "number": 92,
-        "question": "Sie haben als Trupp den Auftrag, mit einen Pulverlöscher einen Flüssigkeitsbrand zu bekämpfen. Auf was haben Sie zu achten?",
+        "question": "Sie haben als Trupp den Auftrag, mit einem Pulverlöscher einen Flüssigkeitsbrand zu bekämpfen. Auf was haben Sie zu achten?",
         "explanation": "",
         "answers": [
           {
@@ -1760,7 +1760,7 @@ window.DEFAULT_CATALOGS = [
             "isCorrect": false
           },
           {
-            "text": "Den Löschel nicht direkt in, sondern fächerförmig über die brennende Flüssigkeit verteilen",
+            "text": "Das Löschmittel nicht direkt in, sondern fächerförmig über die brennende Flüssigkeit verteilen",
             "isCorrect": true
           }
         ]
@@ -1779,7 +1779,7 @@ window.DEFAULT_CATALOGS = [
             "isCorrect": false
           },
           {
-            "text": "Ja, der Truppmann sichert den Truppenführer Steig auf. Danach sichert der Truppfführer und der Truppmann steigt auf.",
+            "text": "Ja, der Truppmann sichert, der Truppführer steigt auf. Danach sichert der Truppführer und der Truppmann steigt auf.",
             "isCorrect": true
           }
         ]
@@ -1790,7 +1790,7 @@ window.DEFAULT_CATALOGS = [
         "explanation": "",
         "answers": [
           {
-            "text": "Der Tropfführer",
+            "text": "Der Truppführer",
             "isCorrect": false
           },
           {
@@ -1824,7 +1824,7 @@ window.DEFAULT_CATALOGS = [
       },
       {
         "number": 96,
-        "question": "Welche Aussage zu verletzten Personen, die noch im Fahrzeug setzen, ist richtig?",
+        "question": "Welche Aussage zu verletzten Personen, die noch im Fahrzeug sitzen, ist richtig?",
         "explanation": "",
         "answers": [
           {
@@ -1836,7 +1836,7 @@ window.DEFAULT_CATALOGS = [
             "isCorrect": false
           },
           {
-            "text": "Sofern keine akute Gefahr durch Brand, Bewusstlosigkeit o.ä. Besteht, sollen verletzte im Fahrzeug verbleiben, bis der Rettungsdienst die medizinische Lage beurteilt hat.",
+            "text": "Sofern keine akute Gefahr durch Brand, Bewusstlosigkeit o. Ä. besteht, sollen Verletzte im Fahrzeug verbleiben, bis der Rettungsdienst die medizinische Lage beurteilt hat.",
             "isCorrect": true
           }
         ]
@@ -1851,7 +1851,7 @@ window.DEFAULT_CATALOGS = [
             "isCorrect": false
           },
           {
-            "text": "Ich spreche ihn laut an. Ich schüttle an den Schultern, kontrolliere Mund und Rachenraum, stelle die Atmung fest.",
+            "text": "Ich spreche ihn laut an. Ich schüttle ihn an den Schultern, kontrolliere Mund- und Rachenraum, stelle die Atmung fest.",
             "isCorrect": true
           },
           {
@@ -1889,7 +1889,7 @@ window.DEFAULT_CATALOGS = [
             "isCorrect": false
           },
           {
-            "text": "Fahle, Blässe, frieren, kalter Schweiß auf der Stirn",
+            "text": "Fahle Blässe, Frieren, kalter Schweiß auf der Stirn",
             "isCorrect": true
           },
           {
@@ -1927,7 +1927,7 @@ window.DEFAULT_CATALOGS = [
             "isCorrect": false
           },
           {
-            "text": "Ich kontrolliere die Atmung und den Mundraum, dann bringe ich den Verletzten in die stabile Seitenlage und\nbetreue ihn bis zum Eintreffen des Rettungsdienstes",
+            "text": "Ich kontrolliere die Atmung und den Mundraum, dann bringe ich den Verletzten in die stabile Seitenlage und betreue ihn bis zum Eintreffen des Rettungsdienstes",
             "isCorrect": true
           },
           {
@@ -1961,15 +1961,15 @@ window.DEFAULT_CATALOGS = [
         "explanation": "",
         "answers": [
           {
-            "text": "Es ist ausreichend, nach dem Einsatz sie1 gründlich die Hände zu waschen",
+            "text": "Es ist ausreichend, nach dem Einsatz gründlich die Hände zu waschen",
             "isCorrect": false
           },
           {
-            "text": "Seim Umgang mit Verletzten sind Infektionsschutzhandschuhe zu tragen",
+            "text": "Beim Umgang mit Verletzten sind Infektionsschutzhandschuhe zu tragen",
             "isCorrect": true
           },
           {
-            "text": "Die Feuerwehrhandschuhe stellen einen genügenden dar",
+            "text": "Die Feuerwehrhandschuhe stellen einen genügenden Schutz dar",
             "isCorrect": false
           }
         ]
@@ -1984,11 +1984,11 @@ window.DEFAULT_CATALOGS = [
             "isCorrect": false
           },
           {
-            "text": "Hohe Körperliche Anforderungen können zu einer Überlastung führen",
+            "text": "Hohe körperliche Anforderungen können zu einer Überlastung führen",
             "isCorrect": true
           },
           {
-            "text": "Der Einsatzleiter ist zu informieren, damit er sich um einen eventuelle ärztliche Versorgung vor Ort kümmert",
+            "text": "Der Einsatzleiter ist zu informieren, damit er sich um eine eventuelle ärztliche Versorgung vor Ort kümmert",
             "isCorrect": false
           }
         ]
@@ -1999,7 +1999,7 @@ window.DEFAULT_CATALOGS = [
         "explanation": "",
         "answers": [
           {
-            "text": "Es ist nichts besonderes zu beachten, lediglich die Fenster der Mannschaftskabine öffnen",
+            "text": "Es ist nichts Besonderes zu beachten, lediglich die Fenster der Mannschaftskabine öffnen",
             "isCorrect": false
           },
           {
@@ -2071,7 +2071,7 @@ window.DEFAULT_CATALOGS = [
       },
       {
         "number": 109,
-        "question": "Warum müssen Sie ihrem Einheitsführer bei der Mannschaftseinteilung während der Anfahrt mitteilen, wenn ihre Einsatzbereitschaft z. B. durch eine Erkältung beeinträchtigt ist?",
+        "question": "Warum müssen Sie Ihrem Einheitsführer bei der Mannschaftseinteilung während der Anfahrt mitteilen, wenn Ihre Einsatzbereitschaft z. B. durch eine Erkältung beeinträchtigt ist?",
         "explanation": "",
         "answers": [
           {
@@ -2083,7 +2083,7 @@ window.DEFAULT_CATALOGS = [
             "isCorrect": true
           },
           {
-            "text": "Damit er sich nicht als Gruppenführer eingeteilt",
+            "text": "Damit er mich nicht als Gruppenführer einteilt",
             "isCorrect": false
           }
         ]
@@ -2094,15 +2094,15 @@ window.DEFAULT_CATALOGS = [
         "explanation": "",
         "answers": [
           {
-            "text": "Zur Verkehrs zugewandten Seite",
+            "text": "Zur verkehrszugewandten Seite",
             "isCorrect": false
           },
           {
-            "text": "Zur Verkehrs abgewandten Seite",
+            "text": "Zur verkehrsabgewandten Seite",
             "isCorrect": true
           },
           {
-            "text": "Alle Feuerwehrdienstleistenden steigen auf der ihren Sitzplatz nächst gelegenen Fahrzeugseite aus",
+            "text": "Alle Feuerwehrdienstleistenden steigen auf der ihrem Sitzplatz nächstgelegenen Fahrzeugseite aus",
             "isCorrect": false
           }
         ]
@@ -2113,7 +2113,7 @@ window.DEFAULT_CATALOGS = [
         "explanation": "",
         "answers": [
           {
-            "text": "Ich bestätige mit \"Verstandenende !\"",
+            "text": "Ich bestätige mit „Verstanden!“",
             "isCorrect": false
           },
           {
@@ -2155,7 +2155,7 @@ window.DEFAULT_CATALOGS = [
             "isCorrect": false
           },
           {
-            "text": "Hinweis an den Truppmann geben,  im Trupp Schutz unter besonders standfesten Gebäudeteilen suchen, Rückzugsweg sicherstellen, Meldung an den Einheitsführer",
+            "text": "Hinweis an den Truppmann geben, im Trupp Schutz unter besonders standfesten Gebäudeteilen suchen, Rückzugsweg sicherstellen, Meldung an den Einheitsführer",
             "isCorrect": true
           },
           {
@@ -2212,7 +2212,7 @@ window.DEFAULT_CATALOGS = [
             "isCorrect": false
           },
           {
-            "text": "Auf den Einsatzbefehl des Einsatzführer warten, Ruhe bewahren und keine unüberlegten Aktionen durchführen",
+            "text": "Auf den Einsatzbefehl des Einsatzführers warten, Ruhe bewahren und keine unüberlegten Aktionen durchführen",
             "isCorrect": true
           },
           {
@@ -2231,7 +2231,7 @@ window.DEFAULT_CATALOGS = [
             "isCorrect": false
           },
           {
-            "text": "Verunreinigung der Oberfläche von Lebewesen, des Boden, von Gewässern und Gegenstände mit ABC- Gefahrenstoffen",
+            "text": "Verunreinigung der Oberfläche von Lebewesen, des Bodens, von Gewässern und Gegenständen mit ABC-Gefahrstoffen",
             "isCorrect": true
           },
           {
@@ -2254,7 +2254,7 @@ window.DEFAULT_CATALOGS = [
             "isCorrect": true
           },
           {
-            "text": "Verunreinigung der Oberfläche von Lebewesen, des Boden, von Gewässern und Gegenstände mit ABC- Gefahrenstoffen",
+            "text": "Verunreinigung der Oberfläche von Lebewesen, des Bodens, von Gewässern und Gegenständen mit ABC-Gefahrstoffen",
             "isCorrect": false
           }
         ]
@@ -2273,7 +2273,7 @@ window.DEFAULT_CATALOGS = [
             "isCorrect": true
           },
           {
-            "text": "Durch Tragen von lnfektionsschutzhandschuhen",
+            "text": "Durch Tragen von Infektionsschutzhandschuhen",
             "isCorrect": false
           }
         ]
@@ -2292,7 +2292,7 @@ window.DEFAULT_CATALOGS = [
             "isCorrect": true
           },
           {
-            "text": "Die Entsorgung ist ausschließlichAufgabe des Rettungsdienstes",
+            "text": "Die Entsorgung ist ausschließlich Aufgabe des Rettungsdienstes",
             "isCorrect": false
           }
         ]
@@ -2368,14 +2368,14 @@ window.DEFAULT_CATALOGS = [
             "isCorrect": false
           },
           {
-            "text": "Beim Umgang mit Verletzten lnfektionsschutzhandschuhe tragen",
+            "text": "Beim Umgang mit Verletzten Infektionsschutzhandschuhe tragen",
             "isCorrect": true
           }
         ]
       },
       {
         "number": 125,
-        "question": "Welche Abstände sind von Spannungsführenden Teilen beim Einsatz von CN Strahlrohren zu halten?",
+        "question": "Welche Abstände sind von spannungsführenden Teilen beim Einsatz von CM-Strahlrohren zu halten?",
         "explanation": "",
         "answers": [
           {
@@ -2394,7 +2394,7 @@ window.DEFAULT_CATALOGS = [
       },
       {
         "number": 126,
-        "question": "Welche Gefahr fehlt in folgenden Merkschema für die Gefahren der Einsatzstelle? Atemgifte, Angstreaktionen, atomare Gefahren, Ausbreitung, chemische Stoffe, Erkrankung, Explosion, Einsturz",
+        "question": "Welche Gefahr fehlt in folgendem Merkschema für die Gefahren der Einsatzstelle? Atemgifte, Angstreaktionen, atomare Gefahren, Ausbreitung, chemische Stoffe, Erkrankung, Explosion, Einsturz",
         "explanation": "",
         "answers": [
           {
@@ -2444,7 +2444,7 @@ window.DEFAULT_CATALOGS = [
             "isCorrect": false
           },
           {
-            "text": "Nur unter umluftunabghängigem Atemschutz vorgehen",
+            "text": "Nur unter umluftunabhängigem Atemschutz vorgehen",
             "isCorrect": false
           }
         ]
@@ -2470,7 +2470,7 @@ window.DEFAULT_CATALOGS = [
       },
       {
         "number": 130,
-        "question": "Welche der folgende Symptome sind üblicherweise anzutreffen der negative Stressreaktionen?",
+        "question": "Welche der folgenden Symptome sind bei negativen Stressreaktionen üblicherweise anzutreffen?",
         "explanation": "",
         "answers": [
           {
@@ -2527,7 +2527,7 @@ window.DEFAULT_CATALOGS = [
       },
       {
         "number": 133,
-        "question": "Welcher Sicherheitsabstand muss mindestens zur Spannungführenden Anlagen mit einer Spannung von 380 kV eingehalten werden?",
+        "question": "Welcher Sicherheitsabstand muss mindestens zu spannungsführenden Anlagen mit einer Spannung von 380 kV eingehalten werden?",
         "explanation": "",
         "answers": [
           {
@@ -2573,7 +2573,7 @@ window.DEFAULT_CATALOGS = [
             "isCorrect": true
           },
           {
-            "text": "Die Strahlrohreinstellung „Sprühstrahl', durch die alle Risiken ausgeschlossen sind",
+            "text": "Die Strahlrohreinstellung „Sprühstrahl“, durch die alle Risiken ausgeschlossen sind",
             "isCorrect": false
           },
           {
@@ -2603,7 +2603,7 @@ window.DEFAULT_CATALOGS = [
       },
       {
         "number": 137,
-        "question": "Mit welcher Ausrüstung geht der Angriffstrupp bei einem Brandeinsatz (Außen Angriff) im Regelfall vor?",
+        "question": "Mit welcher Ausrüstung geht der Angriffstrupp bei einem Brandeinsatz (Außenangriff) im Regelfall vor?",
         "explanation": "",
         "answers": [
           {
@@ -2611,7 +2611,7 @@ window.DEFAULT_CATALOGS = [
             "isCorrect": false
           },
           {
-            "text": "Kübelspritze und C- Schlauch",
+            "text": "Kübelspritze und C-Schlauch",
             "isCorrect": false
           },
           {
@@ -2622,7 +2622,7 @@ window.DEFAULT_CATALOGS = [
       },
       {
         "number": 138,
-        "question": "Wo wird am Verteiler des zweiten C-Rohr angeschlossen (in Fließrichtung des Wassers betrachtet)?",
+        "question": "Wo wird am Verteiler das zweite C-Rohr angeschlossen (in Fließrichtung des Wassers betrachtet)?",
         "explanation": "",
         "answers": [
           {
@@ -2641,7 +2641,7 @@ window.DEFAULT_CATALOGS = [
       },
       {
         "number": 139,
-        "question": "Nach dem Kommando „Gefahr-Alle sofort zurück!“ Sammeln sich alle Einsatzkräfte…",
+        "question": "Nach dem Kommando „Gefahr-Alle sofort zurück!“ sammeln sich alle Einsatzkräfte…",
         "explanation": "",
         "answers": [
           {
@@ -2698,7 +2698,7 @@ window.DEFAULT_CATALOGS = [
       },
       {
         "number": 142,
-        "question": "In welcher Reihenfolge wird die Wasserversorgung bei Löschfahrzeuge mit Löschwasserbehälter? (Z.B. LF 20) verlegt?",
+        "question": "In welcher Reihenfolge wird die Wasserversorgung bei Löschfahrzeugen mit Löschwasserbehälter (z. B. LF 20) verlegt?",
         "explanation": "",
         "answers": [
           {
@@ -2717,7 +2717,7 @@ window.DEFAULT_CATALOGS = [
       },
       {
         "number": 143,
-        "question": "Der Gruppenführer verlangt, dass sie einen Befehl wiederholen. Warum?",
+        "question": "Der Gruppenführer verlangt, dass Sie einen Befehl wiederholen. Warum?",
         "explanation": "",
         "answers": [
           {
@@ -2759,7 +2759,7 @@ window.DEFAULT_CATALOGS = [
         "explanation": "",
         "answers": [
           {
-            "text": "Lkeinen",
+            "text": "Keinen",
             "isCorrect": false
           },
           {
@@ -2774,7 +2774,7 @@ window.DEFAULT_CATALOGS = [
       },
       {
         "number": 146,
-        "question": "Eine angetretene Gruppe enthält den Einsatz gefehlt: Wasser Entnahmestelle der Überflurhydrant - Verteiler neben Hauseingang - zum Einsatz fertig. Welche Aufgaben haben Sie als Angriffstruppführer?",
+        "question": "Eine angetretene Gruppe erhält den Einsatzbefehl: „Wasserentnahmestelle der Überflurhydrant, Verteiler neben Hauseingang, zum Einsatz fertig!“ Welche Aufgaben haben Sie als Angriffstruppführer?",
         "explanation": "",
         "answers": [
           {
@@ -2793,7 +2793,7 @@ window.DEFAULT_CATALOGS = [
       },
       {
         "number": 147,
-        "question": "Welche Maßnahme führt der Trupp aus auf den Befehl „…trupp mit C-Rohr zur/zum…. Über…vor!“?",
+        "question": "Welche Maßnahme führt der Trupp auf den Befehl „…trupp mit C-Rohr zur/zum …, über …, vor!“ aus?",
         "explanation": "",
         "answers": [
           {
@@ -2812,7 +2812,7 @@ window.DEFAULT_CATALOGS = [
       },
       {
         "number": 148,
-        "question": "Mehr verlegt im Regelfall bei der Staffel in Löscheinsatz die B-Schlauchleitung zum Verteiler?",
+        "question": "Wer verlegt im Regelfall bei der Staffel im Löscheinsatz die B-Schlauchleitung zum Verteiler?",
         "explanation": "",
         "answers": [
           {
@@ -2831,7 +2831,7 @@ window.DEFAULT_CATALOGS = [
       },
       {
         "number": 149,
-        "question": "Wie verhalten Sie sich als Truppführer bei erkennen einer Eigengefährdung des Trupps?",
+        "question": "Wie verhalten Sie sich als Truppführer beim Erkennen einer Eigengefährdung des Trupps?",
         "explanation": "",
         "answers": [
           {
@@ -2843,14 +2843,14 @@ window.DEFAULT_CATALOGS = [
             "isCorrect": false
           },
           {
-            "text": "wartet die Situation ab",
+            "text": "Wartet die Situation ab",
             "isCorrect": false
           }
         ]
       },
       {
         "number": 150,
-        "question": "Wer bestimmt bei einer Wasserentnahme aus offenem Gewässer, die Anzahl der Saugschläuche?",
+        "question": "Wer bestimmt bei einer Wasserentnahme aus offenem Gewässer die Anzahl der Saugschläuche?",
         "explanation": "",
         "answers": [
           {
@@ -2888,7 +2888,7 @@ window.DEFAULT_CATALOGS = [
       },
       {
         "number": 152,
-        "question": "Welchen Einsatz hat der Einheitsführer gewählt, wenn ein Befehl wie folgt lautet: „Wasserentnahme der Überflurhydrant, Verteiler 5m neben die Eingangstür, zum Einsatz fertig!“?",
+        "question": "Welchen Einsatz hat der Einheitsführer gewählt, wenn ein Befehl wie folgt lautet: „Wasserentnahmestelle der Überflurhydrant, Verteiler 5 m neben die Eingangstür, zum Einsatz fertig!“?",
         "explanation": "",
         "answers": [
           {
@@ -2907,7 +2907,7 @@ window.DEFAULT_CATALOGS = [
       },
       {
         "number": 153,
-        "question": "Dürfen Sie eigenverantwortlich, während der Löscharbeiten das Mundstück ihres BM-Strahlrohr abschrauben?",
+        "question": "Dürfen Sie eigenverantwortlich, während der Löscharbeiten das Mundstück Ihres BM-Strahlrohrs abschrauben?",
         "explanation": "",
         "answers": [
           {
@@ -2926,7 +2926,7 @@ window.DEFAULT_CATALOGS = [
       },
       {
         "number": 154,
-        "question": "Wie erkennen Sie, dass der einen Heizführer einen Einsatz ohne Bereitstellung durchführen will?",
+        "question": "Wie erkennen Sie, dass der Einheitsführer einen Einsatz ohne Bereitstellung durchführen will?",
         "explanation": "",
         "answers": [
           {
@@ -2964,7 +2964,7 @@ window.DEFAULT_CATALOGS = [
       },
       {
         "number": 156,
-        "question": "Als Angriffstrupp bekommen Sie den Einsatzbefehl einen brennenden Palettenstapel abzulösen. Welche löscht Taktik verwenden Sie?",
+        "question": "Als Angriffstrupp bekommen Sie den Einsatzbefehl einen brennenden Palettenstapel abzulöschen. Welche Löschtaktik verwenden Sie?",
         "explanation": "",
         "answers": [
           {
@@ -2983,7 +2983,7 @@ window.DEFAULT_CATALOGS = [
       },
       {
         "number": 157,
-        "question": "Die Schläuche für Sonderrohre werden am Verteiler  (in Fließrichtung)…",
+        "question": "Die Schläuche für Sonderrohre werden am Verteiler (in Fließrichtung)…",
         "explanation": "",
         "answers": [
           {
@@ -3021,11 +3021,11 @@ window.DEFAULT_CATALOGS = [
       },
       {
         "number": 159,
-        "question": "Welche Aussage zur Löschtaktik ist einem Fest-Stoffbrand ist richtig?",
+        "question": "Welche Aussage zur Löschtaktik ist bei einem Feststoffbrand richtig?",
         "explanation": "",
         "answers": [
           {
-            "text": "Feuer muss von vorne nach hinten bekämpft",
+            "text": "Feuer muss von vorne nach hinten bekämpft werden",
             "isCorrect": true
           },
           {
@@ -3040,7 +3040,7 @@ window.DEFAULT_CATALOGS = [
       },
       {
         "number": 160,
-        "question": "Der Einheitsführer befiehlt: „Wasserentnahmestelle der Überflurhydranten am Bürgersteig, Verteiler zur Gartentür, zum Einsatz fertig!“ Sie sind Angriffstruppführer, wie platzieren Sie den Verteiler?",
+        "question": "Der Einheitsführer befiehlt: „Wasserentnahmestelle der Überflurhydrant am Bürgersteig, Verteiler zur Gartentür, zum Einsatz fertig!“ Sie sind Angriffstruppführer, wie platzieren Sie den Verteiler?",
         "explanation": "",
         "answers": [
           {
@@ -3059,7 +3059,7 @@ window.DEFAULT_CATALOGS = [
       },
       {
         "number": 161,
-        "question": "Gemäß FwDV 3 „Einheiten im Lösch Einsatz“ unterscheidet man die Einsatzformen…",
+        "question": "Gemäß FwDV 3 „Einheiten im Löscheinsatz“ unterscheidet man die Einsatzformen…",
         "explanation": "",
         "answers": [
           {
@@ -3120,7 +3120,7 @@ window.DEFAULT_CATALOGS = [
         "explanation": "",
         "answers": [
           {
-            "text": "Sichern der Gefahr des Stürzen durch Halten/Rückhalten",
+            "text": "Sichern gegen die Gefahr des Stürzens durch Halten/Rückhalten",
             "isCorrect": true
           },
           {
@@ -3143,7 +3143,7 @@ window.DEFAULT_CATALOGS = [
             "isCorrect": true
           },
           {
-            "text": "Sichern/Rrücksichern",
+            "text": "Sichern/Rücksichern",
             "isCorrect": false
           },
           {
@@ -3196,11 +3196,11 @@ window.DEFAULT_CATALOGS = [
         "explanation": "",
         "answers": [
           {
-            "text": "Der Anschlagpunkt ist oberhalb der zu sichernden Personen anzubringen",
+            "text": "Der Anschlagpunkt ist oberhalb der zu sichernden Person anzubringen",
             "isCorrect": true
           },
           {
-            "text": "Es ist genügend Schlaffseil vorzuhalten, damit der gesicherte in seiner Bewegungsfreiheit nicht eingeschränkt wird",
+            "text": "Es ist genügend Schlaffseil vorzuhalten, damit der Gesicherte in seiner Bewegungsfreiheit nicht eingeschränkt wird",
             "isCorrect": false
           },
           {
@@ -3211,7 +3211,7 @@ window.DEFAULT_CATALOGS = [
       },
       {
         "number": 169,
-        "question": "Wie weit darf man beim Rückhalten, an die Absturzkante herantreten?",
+        "question": "Wie weit darf man beim Rückhalten an die Absturzkante herantreten?",
         "explanation": "",
         "answers": [
           {
@@ -3219,7 +3219,7 @@ window.DEFAULT_CATALOGS = [
             "isCorrect": true
           },
           {
-            "text": "Es darf unmittelbar bis an die Absturzkante heran getreten werden",
+            "text": "Es darf unmittelbar bis an die Absturzkante herangetreten werden",
             "isCorrect": false
           },
           {
@@ -3272,7 +3272,7 @@ window.DEFAULT_CATALOGS = [
         "explanation": "",
         "answers": [
           {
-            "text": "Ja, es genügt eine Feuerwehrleine und der Feuerwehr- Haltegurt",
+            "text": "Ja, es genügt eine Feuerwehrleine und der Feuerwehr-Haltegurt",
             "isCorrect": true
           },
           {
@@ -3299,7 +3299,7 @@ window.DEFAULT_CATALOGS = [
             "isCorrect": false
           },
           {
-            "text": "Wenn ich abstürzen sollte, hält mich der Feuerwehr- Haltegurt und die Feuerwehrleine",
+            "text": "Wenn ich abstürzen sollte, halten mich der Feuerwehr-Haltegurt und die Feuerwehrleine",
             "isCorrect": false
           }
         ]
@@ -3314,7 +3314,7 @@ window.DEFAULT_CATALOGS = [
             "isCorrect": true
           },
           {
-            "text": "Es ist genügend Schlaffseil vorzuhalten, damit der gesicherte in seiner Bewegungsfreiheit nicht eingeschränkt wird",
+            "text": "Es ist genügend Schlaffseil vorzuhalten, damit der Gesicherte in seiner Bewegungsfreiheit nicht eingeschränkt wird",
             "isCorrect": false
           },
           {
@@ -3325,7 +3325,7 @@ window.DEFAULT_CATALOGS = [
       },
       {
         "number": 175,
-        "question": "Wie schützt sich die Mannschaft, bei technischen Hilfeleistung auf öffentlichen Verkehrsflächen, vor Gefahren durch den Verkehr?",
+        "question": "Wie schützt sich die Mannschaft bei der technischen Hilfeleistung auf öffentlichen Verkehrsflächen vor Gefahren durch den Verkehr?",
         "explanation": "",
         "answers": [
           {
@@ -3382,7 +3382,7 @@ window.DEFAULT_CATALOGS = [
       },
       {
         "number": 178,
-        "question": "Welche Aufgabe hat der Wassertrupp bei einem Hilfeleistungeinsatz?",
+        "question": "Welche Aufgabe hat der Wassertrupp bei einem Hilfeleistungseinsatz?",
         "explanation": "",
         "answers": [
           {
@@ -3413,7 +3413,7 @@ window.DEFAULT_CATALOGS = [
             "isCorrect": false
           },
           {
-            "text": "Versuchen die Person zu befreien",
+            "text": "Versuchen, die Person zu befreien",
             "isCorrect": false
           }
         ]
@@ -3439,7 +3439,7 @@ window.DEFAULT_CATALOGS = [
       },
       {
         "number": 181,
-        "question": "Welche Aussage über den Angriffstrupp in Hilfeleistungseinsatz ist richtig?",
+        "question": "Welche Aussage über den Angriffstrupp im Hilfeleistungseinsatz ist richtig?",
         "explanation": "",
         "answers": [
           {
@@ -3477,7 +3477,7 @@ window.DEFAULT_CATALOGS = [
       },
       {
         "number": 183,
-        "question": "Eine in einem LKW eingeklemmten Person soll durch ihren Trupp betreut werden. Das Fahrzeug ist noch nicht gesichert und könnte abrutschen. Wie verhalten Sie sich?",
+        "question": "Eine in einem LKW eingeklemmte Person soll durch Ihren Trupp betreut werden. Das Fahrzeug ist noch nicht gesichert und könnte abrutschen. Wie verhalten Sie sich?",
         "explanation": "",
         "answers": [
           {
@@ -3535,15 +3535,15 @@ window.DEFAULT_CATALOGS = [
       },
       {
         "number": 186,
-        "question": "Sie sehen an der Tür eines Gebäudes folgende Schild: (schwarz auf gelben Hintergrund). Womit müssen Sie rechnen?",
+        "question": "Sie sehen an der Tür eines Gebäudes folgendes Schild (schwarz auf gelbem Hintergrund). Womit müssen Sie rechnen?",
         "explanation": "",
         "answers": [
           {
-            "text": "Versetzungsgefahr",
+            "text": "Verätzungsgefahr",
             "isCorrect": false
           },
           {
-            "text": "Mit starkem Wind durch eine, sich hinter der Tür befindliche Lüftungsanlage",
+            "text": "Mit starkem Wind durch eine, sich hinter der Tür befindende Lüftungsanlage",
             "isCorrect": false
           },
           {
@@ -3575,7 +3575,7 @@ window.DEFAULT_CATALOGS = [
       },
       {
         "number": 188,
-        "question": "Sie sehen auf einem Fass in einem Lager folgendes Schild: (schwarz auf weiß-rotem Hintergrund). Welche Gefahr kann von diesem Stoff ausgehen?",
+        "question": "Sie sehen auf einem Fass in einem Lager folgendes Schild (schwarz auf weiß-rotem Hintergrund). Welche Gefahr kann von diesem Stoff ausgehen?",
         "explanation": "",
         "answers": [
           {
@@ -3595,7 +3595,7 @@ window.DEFAULT_CATALOGS = [
       },
       {
         "number": 189,
-        "question": "Eine Gefahrgutumschließung ist mit folgendem Symbol gekennzeichnet: (schwarz auf rotem Hintergrund). Was enthält diese Verpackung?",
+        "question": "Eine Gefahrgutumschließung ist mit folgendem Symbol gekennzeichnet (schwarz auf rotem Hintergrund). Was enthält diese Verpackung?",
         "explanation": "",
         "answers": [
           {
@@ -3693,7 +3693,7 @@ window.DEFAULT_CATALOGS = [
       },
       {
         "number": 194,
-        "question": "Welche Erkennungsmöglichkeit von außen besteht bei einem Fahrzeug, dass mit Flüssiggas betrieben wird?",
+        "question": "Welche Erkennungsmöglichkeit von außen besteht bei einem Fahrzeug, das mit Flüssiggas betrieben wird?",
         "explanation": "",
         "answers": [
           {
@@ -3712,7 +3712,7 @@ window.DEFAULT_CATALOGS = [
       },
       {
         "number": 195,
-        "question": "Welche alternative Antriebe werden derzeit in der Fahrzeugtechnik verwendet?",
+        "question": "Welche alternativen Antriebe werden derzeit in der Fahrzeugtechnik verwendet?",
         "explanation": "",
         "answers": [
           {
@@ -3720,7 +3720,7 @@ window.DEFAULT_CATALOGS = [
             "isCorrect": false
           },
           {
-            "text": "Erdgas (CNG); Flüssigkeitsgas (LPG); Hybridantrieb",
+            "text": "Erdgas (CNG); Flüssiggas (LPG); Hybridantrieb",
             "isCorrect": true
           },
           {
@@ -3731,7 +3731,7 @@ window.DEFAULT_CATALOGS = [
       },
       {
         "number": 196,
-        "question": "Wo kann man Erkennungshinweise auf alternative Antriebstechnik an eine PKW finden?",
+        "question": "Wo kann man Erkennungshinweise auf alternative Antriebstechnik an einem PKW finden?",
         "explanation": "",
         "answers": [
           {
@@ -3758,7 +3758,7 @@ window.DEFAULT_CATALOGS = [
             "isCorrect": false
           },
           {
-            "text": "Gefahrenbereich weiträumig sperren; Motorabstellen; Gasabsperrventil schließen",
+            "text": "Gefahrenbereich weiträumig sperren; Motor abstellen; Gasabsperrventil schließen",
             "isCorrect": true
           },
           {
@@ -3777,7 +3777,7 @@ window.DEFAULT_CATALOGS = [
             "isCorrect": false
           },
           {
-            "text": "Funkverbindung von Einsatzkraft zur Einsatzkraft an der Einsatzstelle",
+            "text": "Funkverbindung von Einsatzkraft zu Einsatzkraft an der Einsatzstelle",
             "isCorrect": true
           },
           {
@@ -3796,7 +3796,7 @@ window.DEFAULT_CATALOGS = [
             "isCorrect": false
           },
           {
-            "text": "Das Antworten sofort alle auf die Notfallmeldung",
+            "text": "Es antworten sofort alle auf die Notfallmeldung",
             "isCorrect": false
           },
           {
@@ -3811,7 +3811,7 @@ window.DEFAULT_CATALOGS = [
         "explanation": "",
         "answers": [
           {
-            "text": "Malteser- Hilfsdienst, ADAC, Luftrettungsstaffel Bayern",
+            "text": "Malteser-Hilfsdienst, ADAC, Luftrettungsstaffel Bayern",
             "isCorrect": false
           },
           {
@@ -3914,14 +3914,14 @@ window.DEFAULT_CATALOGS = [
             "isCorrect": true
           },
           {
-            "text": "Abkürzung benutzen (Zeitersparnis)",
+            "text": "Abkürzungen benutzen (Zeitersparnis)",
             "isCorrect": false
           }
         ]
       },
       {
         "number": 206,
-        "question": "Am Einsatzort angekommen, stellen Sie fest, dass sie eine schlechte Verbindung zur Leitstelle haben. Welche Maßnahme ist jetzt richtig?",
+        "question": "Am Einsatzort angekommen, stellen Sie fest, dass Sie eine schlechte Verbindung zur Leitstelle haben. Welche Maßnahme ist jetzt richtig?",
         "explanation": "",
         "answers": [
           {
@@ -3933,7 +3933,7 @@ window.DEFAULT_CATALOGS = [
             "isCorrect": true
           },
           {
-            "text": "Umschalten auf Oberband- Gegenverkehr bzw. eine andere Gruppe",
+            "text": "Umschalten auf Oberband-Gegenverkehr bzw. eine andere Gruppe",
             "isCorrect": false
           }
         ]
@@ -4039,7 +4039,7 @@ window.DEFAULT_CATALOGS = [
         "explanation": "",
         "answers": [
           {
-            "text": "Dora-Ulrich-Paula-Ludwig-Email-Xanthippe",
+            "text": "Dora-Ulrich-Paula-Ludwig-Emil-Xanthippe",
             "isCorrect": true
           },
           {
@@ -4077,7 +4077,7 @@ window.DEFAULT_CATALOGS = [
         "explanation": "",
         "answers": [
           {
-            "text": "Sie folgenden Verlauf der Erdkrümmung",
+            "text": "Sie folgen dem Verlauf der Erdkrümmung",
             "isCorrect": false
           },
           {
@@ -4100,7 +4100,7 @@ window.DEFAULT_CATALOGS = [
             "isCorrect": false
           },
           {
-            "text": "Verboten",
+            "text": "verboten",
             "isCorrect": true
           },
           {
