@@ -504,18 +504,18 @@ class FeuerwehrApp {
               ? (isNeutralLock
                   ? `🔒 <strong>Neutraler Einladungslink erkannt:</strong><br/>Bitte gib die 6-stellige Zugangs-PIN ein. Direkt danach richtest du deine eigene Feuerwehr und dein Benutzerprofil ein (funktioniert danach auch komplett offline).`
                   : `🔒 <strong>Einladungslink erkannt:</strong><br/>Bitte gib die 6-stellige Zugangs-PIN ein, um die App auf diesem Gerät dauerhaft freizuschalten (funktioniert danach auch komplett offline).`)
-              : `🔒 <strong>Geschützter App-Zugang:</strong><br/>Füge deinen Einladungslink ein und gib deine Zugangs-PIN ein.`}
+              : `🔒 <strong>Geschützter App-Zugang:</strong><br/>Füge die Nachricht deines Admins mit Einladungslink und PIN ein. Steht die PIN nicht darin, gib sie unten ein.`}
           </div>
 
           <form onsubmit="event.preventDefault(); app.submitLockPin();">
             ${hasToken ? '' : `
             <div class="input-group" style="text-align:left; margin-bottom:14px;">
-              <label for="lock-link-input" style="text-align:center; display:block; font-weight:700;">Einladungslink einfügen</label>
-              <textarea id="lock-link-input" class="form-input" rows="3" placeholder="Einladungslink einfügen"
+              <label for="lock-link-input" style="text-align:center; display:block; font-weight:700;">Einladungslink oder ganze Nachricht einfügen</label>
+              <textarea id="lock-link-input" class="form-input" rows="3" placeholder="Hier einfügen"
                         autocomplete="off" autocapitalize="off" spellcheck="false"
                         style="font-size:0.85rem; resize:vertical; word-break:break-all;"
                         oninput="app.onLockLinkInput(event)" autofocus></textarea>
-              <div style="font-size:0.78rem; color:var(--text-muted); text-align:center; margin-top:4px;">Steht in der Nachricht deines Admins.</div>
+              <div style="font-size:0.78rem; color:var(--text-muted); text-align:center; margin-top:4px;">Am einfachsten die ganze Nachricht kopieren. Link und PIN werden dann erkannt.</div>
               <div id="lock-link-status" style="display:none; font-size:0.84rem; font-weight:700; text-align:center; margin-top:8px;"></div>
             </div>`}
             <div class="input-group" style="text-align:left; margin-bottom:18px;">
@@ -4105,7 +4105,7 @@ class FeuerwehrApp {
         <div class="modal-box" style="max-width:440px;">
           <h3 style="margin:0 0 6px 0;">🔓 Freischaltlink einfügen</h3>
           <p style="font-size:0.84rem; color:var(--text-muted); margin:0 0 14px 0;">
-            Füge den Freischaltlink oder die ganze Nachricht deines Admins ein.
+            Füge den Freischaltlink oder die ganze Nachricht deines Admins ein. Der Code wird dann erkannt.
           </p>
           <form onsubmit="event.preventDefault(); app.submitCatalogLink();">
             <div class="input-group" style="margin-bottom:14px;">
