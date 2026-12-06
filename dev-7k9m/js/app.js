@@ -755,7 +755,7 @@ class FeuerwehrApp {
 
           <form onsubmit="event.preventDefault(); app.submitMandatoryProfileSetup();">
             <div class="input-group" style="margin-bottom:14px;">
-              <label>Dein Name / Vorname *</label>
+              <label>Profilname *</label>
               <input type="text" id="onboarding-profile-name" class="form-input"
                      placeholder="z. B. Max Mustermann" required autofocus />
             </div>
@@ -2060,7 +2060,7 @@ class FeuerwehrApp {
               Lege dein persönliches Profil an, um deinen individuellen Lernfortschritt und deine Prüfungsergebnisse zu speichern.
             </p>
             <div class="input-group" style="margin-bottom:14px;">
-              <label>Dein Name / Vorname</label>
+              <label>Profilname</label>
               <input type="text" id="new-profile-name" class="form-input" placeholder="z. B. Max Mustermann" autofocus
                      onkeydown="if(event.key==='Enter') app.confirmCreateProfile()" />
             </div>
