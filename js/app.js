@@ -469,9 +469,10 @@ class FeuerwehrApp {
     this.render();
   }
 
-  // ==================== ZUGANGSSCHUTZ / LOCK SCREEN (NUR 1 PIN-FELD) ====================
+  // ==================== ZUGANGSSCHUTZ / LOCK SCREEN ====================
 
-  // Sperrbildschirm mit einem PIN-Feld; der Feuerwehr-Name erscheint nur bei normalem Einladungslink
+  // Sperrbildschirm mit einem PIN-Feld; ohne Schlüssel in der Adresse zusätzlich ein Feld zum Einfügen des Einladungslinks.
+  // Der Feuerwehr-Name erscheint nur bei normalem Einladungslink in der Adresse.
   renderLockScreen() {
     const appConfig = this.storage.getAppConfig();
     const isNeutralLock = this.urlBrandingMode === 'custom' || this.storage.isCustomBrandingMode();
@@ -503,15 +504,25 @@ class FeuerwehrApp {
               ? (isNeutralLock
                   ? `🔒 <strong>Neutraler Einladungslink erkannt:</strong><br/>Bitte gib die 6-stellige Zugangs-PIN ein. Direkt danach richtest du deine eigene Feuerwehr und dein Benutzerprofil ein (funktioniert danach auch komplett offline).`
                   : `🔒 <strong>Einladungslink erkannt:</strong><br/>Bitte gib die 6-stellige Zugangs-PIN ein, um die App auf diesem Gerät dauerhaft freizuschalten (funktioniert danach auch komplett offline).`)
-              : `🔒 <strong>Geschützter App-Zugang:</strong><br/>Bitte gib deine Zugangs-PIN ein:`}
+              : `🔒 <strong>Geschützter App-Zugang:</strong><br/>Füge die Nachricht deines Admins mit Einladungslink und PIN ein. Steht die PIN nicht darin, gib sie unten ein.`}
           </div>
 
           <form onsubmit="event.preventDefault(); app.submitLockPin();">
+            ${hasToken ? '' : `
+            <div class="input-group" style="text-align:left; margin-bottom:14px;">
+              <label for="lock-link-input" style="text-align:center; display:block; font-weight:700;">Einladungslink oder ganze Nachricht einfügen</label>
+              <textarea id="lock-link-input" class="form-input" rows="3" placeholder="Hier einfügen"
+                        autocomplete="off" autocapitalize="off" spellcheck="false"
+                        style="font-size:0.85rem; resize:vertical; word-break:break-all;"
+                        oninput="app.onLockLinkInput(event)" autofocus></textarea>
+              <div style="font-size:0.78rem; color:var(--text-muted); text-align:center; margin-top:4px;">Am einfachsten die ganze Nachricht kopieren. Link und PIN werden dann erkannt.</div>
+              <div id="lock-link-status" style="display:none; font-size:0.84rem; font-weight:700; text-align:center; margin-top:8px;"></div>
+            </div>`}
             <div class="input-group" style="text-align:left; margin-bottom:18px;">
-              <label style="text-align:center; display:block; font-weight:700;">PIN eingeben</label>
+              <label for="lock-pin-input" style="text-align:center; display:block; font-weight:700;">PIN eingeben</label>
               <input type="password" id="lock-pin-input" class="form-input"
                      placeholder="PIN"
-                     autocomplete="off" maxlength="10" style="font-weight:900; font-size:1.3rem; text-align:center; letter-spacing:0.25em; padding:12px;" required autofocus />
+                     autocomplete="off" maxlength="10" style="font-weight:900; font-size:1.3rem; text-align:center; letter-spacing:0.25em; padding:12px;" required ${hasToken ? 'autofocus' : ''} />
             </div>
 
             <button type="submit" class="btn btn-primary btn-block" style="padding:13px; font-size:1rem; font-weight:800;">
@@ -523,14 +534,86 @@ class FeuerwehrApp {
     `;
   }
 
+  // Liest aus einem eingefügten Text (nur Link oder ganze Nachricht vom Admin) Einladungs- bzw. Freischaltlink und PIN/Code.
+  // Schlüssel haben immer 12 Hex-Zeichen (generateInviteKey). Über die feste Länge bleibt der Schlüssel richtig,
+  // auch wenn ein Handy beim Einfügen die Zeilenumbrüche entfernt und Text direkt an den Link klebt.
+  parseInviteText(text) {
+    const raw = String(text || '');
+    const result = { inviteToken: '', brandingMode: 'standard', catalogId: '', catalogToken: '', pin: '', code: '' };
+
+    // Link-Bestandteile wie beim Start über die Adresse
+    const tokenMatch = raw.match(/[?&#](?:token|invite)=([0-9a-f]{12})/i);
+    if (tokenMatch) result.inviteToken = tokenMatch[1].toLowerCase();
+    if (/[?&#]brand=custom/i.test(raw)) result.brandingMode = 'custom';
+    const unlockMatch = raw.match(/[?&]unlock=([^&#\s]+)/);
+    const ctokenMatch = raw.match(/[?&]ctoken=([0-9a-f]{12})/i);
+    if (unlockMatch && ctokenMatch) {
+      try {
+        result.catalogId = decodeURIComponent(unlockMatch[1]).trim();
+      } catch (_) {
+        result.catalogId = unlockMatch[1].trim();
+      }
+      result.catalogToken = ctokenMatch[1].toLowerCase();
+    }
+
+    // PIN bzw. Code erst ohne Links suchen, damit Ziffern aus dem Schlüssel nicht als PIN gelten
+    const rest = raw.replace(/https?:\/\/\S+/gi, ' ').replace(/\S*(?:token|invite|unlock|ctoken|brand)=\S*/gi, ' ');
+    const pinMatch = rest.match(/PIN:?\s*(\d{6})(?!\d)/i) || rest.match(/(?:^|\s)(\d{6})(?=$|[\s.,;)])/);
+    if (pinMatch) result.pin = pinMatch[1];
+    const codeMatch = rest.match(/Freischaltcode:?\s*([A-Z2-9]{6})(?![A-Z0-9])/i);
+    const onlyWord = rest.trim();
+    if (codeMatch) {
+      result.code = codeMatch[1].toUpperCase();
+    } else if (/^[A-Z2-9]{6}$/i.test(onlyWord)) {
+      result.code = onlyWord.toUpperCase();
+    }
+    return result;
+  }
+
+  // Sperrbildschirm: wertet den eingefügten Einladungslink aus, trägt eine mitgelieferte PIN ein und zeigt das Ergebnis
+  onLockLinkInput(event) {
+    const linkInput = document.getElementById('lock-link-input');
+    const pinInput = document.getElementById('lock-pin-input');
+    const status = document.getElementById('lock-link-status');
+    if (!linkInput || !pinInput || !status) return;
+
+    const parsed = this.parseInviteText(linkInput.value);
+    let message = '';
+    let color = '#16A34A';
+    if (parsed.inviteToken && parsed.pin) {
+      pinInput.value = parsed.pin;
+      message = '✅ Einladungslink und PIN erkannt';
+    } else if (parsed.inviteToken) {
+      message = '✅ Einladungslink erkannt. Gib jetzt die PIN ein.';
+      // Nur nach dem Einfügen ins PIN-Feld springen; beim Abtippen eines Links würde der Rest sonst dort landen
+      if (!pinInput.value && event?.inputType === 'insertFromPaste') pinInput.focus();
+    } else if (parsed.catalogId) {
+      message = '⚠️ Das ist ein Freischaltlink für einen Lehrgang. Füge zuerst den Einladungslink für die App ein.';
+      color = 'var(--danger-label)';
+    }
+    status.textContent = message;
+    status.style.color = color;
+    status.style.display = message ? 'block' : 'none';
+  }
+
   // Prüft die PIN vom Sperrbildschirm und schaltet das Gerät frei
   submitLockPin() {
-    const pin = document.getElementById('lock-pin-input')?.value.trim();
+    // Schlüssel aus der Adresse oder aus dem eingefügten Einladungslink
+    const linkText = document.getElementById('lock-link-input')?.value.trim() || '';
+    const parsed = this.parseInviteText(linkText);
+    if (!this.urlInviteToken && !parsed.inviteToken && parsed.catalogId) {
+      alert('Das ist ein Freischaltlink für einen Lehrgang. Füge zuerst den Einladungslink für die App ein.');
+      return;
+    }
+    const token = this.urlInviteToken || parsed.inviteToken;
+    const brandingMode = this.urlInviteToken ? this.urlBrandingMode : parsed.brandingMode;
+
+    const pin = document.getElementById('lock-pin-input')?.value.trim() || parsed.pin;
     if (!pin) {
       alert('Bitte gib eine PIN ein.');
       return;
     }
-    const res = this.storage.authorizeDevice(pin, this.urlInviteToken, this.urlBrandingMode);
+    const res = this.storage.authorizeDevice(pin, token, brandingMode);
     if (res.success) {
       this.requestPersistentStorage();
       // Token aus der Adresszeile entfernen, damit er nicht in Verlauf oder Lesezeichen bleibt
@@ -561,6 +644,11 @@ class FeuerwehrApp {
         alert('Erfolgreich freigeschaltet! Willkommen bei der LÖSCHSTOFF ACADEMY.');
       }
       this.render();
+    } else if (!token && linkText) {
+      alert('Kein gültiger Einladungslink erkannt. Füge oben den Link aus der Nachricht deines Admins ein.');
+    } else if (!token) {
+      // Ohne Link passen nur Admin-, Partner- und Entwickler-PIN; Teilnehmern fehlt dann meist der Link
+      alert('Falsche PIN oder Einladungslink fehlt. Füge oben den Link aus der Nachricht deines Admins ein.');
     } else {
       alert(res.error || 'Falsche PIN!');
     }
@@ -755,7 +843,7 @@ class FeuerwehrApp {
 
           <form onsubmit="event.preventDefault(); app.submitMandatoryProfileSetup();">
             <div class="input-group" style="margin-bottom:14px;">
-              <label>Dein Name / Vorname *</label>
+              <label>Profilname *</label>
               <input type="text" id="onboarding-profile-name" class="form-input"
                      placeholder="z. B. Max Mustermann" required autofocus />
             </div>
@@ -850,7 +938,7 @@ class FeuerwehrApp {
 
   // Hinweis für iPhone: Die installierte App sieht das Safari-Profil nicht, deshalb dort neu einrichten und Safari schließen
   renderIosInstallNote() {
-    return '🍎 Nach dem Installieren: Starte die App über das Symbol auf dem Home-Bildschirm und richte dich dort noch einmal ein (PIN eingeben, Profil anlegen oder Sicherungsdatei importieren). Ist die PIN inzwischen abgelaufen, bitte deinen Admin um eine neue. Dein bisheriges Profil aus Safari ist dort nicht zu sehen. Schließe danach den Safari-Tab und nutze nur noch die App.';
+    return '🍎 Nach dem Installieren: Starte die App über das Symbol auf dem Home-Bildschirm und richte dich dort noch einmal ein (Einladungslink oder ganze Nachricht deines Admins einfügen, PIN eingeben, Profil anlegen oder Sicherungsdatei importieren). Ist die PIN inzwischen abgelaufen, bitte deinen Admin um eine neue. Dein bisheriges Profil aus Safari ist dort nicht zu sehen. Freischaltlinks für Lehrgänge fügst du in der App auf der Startseite über „🔓 Freischaltlink einfügen“ ein. Schließe danach den Safari-Tab und nutze nur noch die App.';
   }
 
   // Ersteinrichtung abgeschlossen: erst der Installationshinweis (nur wenn nicht installiert), danach einmalig die Einführung
@@ -2060,7 +2148,7 @@ class FeuerwehrApp {
               Lege dein persönliches Profil an, um deinen individuellen Lernfortschritt und deine Prüfungsergebnisse zu speichern.
             </p>
             <div class="input-group" style="margin-bottom:14px;">
-              <label>Dein Name / Vorname</label>
+              <label>Profilname</label>
               <input type="text" id="new-profile-name" class="form-input" placeholder="z. B. Max Mustermann" autofocus
                      onkeydown="if(event.key==='Enter') app.confirmCreateProfile()" />
             </div>
@@ -2352,6 +2440,8 @@ class FeuerwehrApp {
     const pendingUnlockCat = this.pendingCatalogUnlock
       ? this.storage.getCatalogs().find(c => c.id === this.pendingCatalogUnlock.catalogId)
       : null;
+    // Knopf „Freischaltlink einfügen“ nur, solange es auf diesem Gerät noch gesperrte Fragebögen gibt
+    const hasLockedCatalogs = this.storage.getCatalogs().some(c => !this.storage.isCatalogUnlocked(c.id));
 
     // Kennzahlen für Fragenbereich und Fortschrittsbalken
     const maxQ = activeCatalog?.questions.length || 1;
@@ -2415,7 +2505,7 @@ class FeuerwehrApp {
 
       ${this.pendingCatalogUnlock ? `
         <!-- FREISCHALT-DIALOG FÜR EINZELNEN FRAGEBOGEN -->
-        <div class="card" style="border:2px solid var(--fw-gold); background:var(--bg-card);">
+        <div class="card" id="catalog-unlock-card" style="border:2px solid var(--fw-gold); background:var(--bg-card);">
           <div class="card-header" style="margin-bottom:10px;">
             <div>
               <span class="badge" style="background:var(--fw-gold); color:#0F172A; font-weight:800; margin-bottom:6px;">
@@ -2433,7 +2523,7 @@ class FeuerwehrApp {
             <div class="input-group" style="margin-bottom:12px;">
               <label>Freischaltcode eingeben</label>
               <input type="text" id="catalog-unlock-code-input" class="form-input"
-                     placeholder="Freischaltcode eingeben" autocomplete="off"
+                     placeholder="Freischaltcode eingeben" autocomplete="off" value="${this.escapeHtml(this.pendingCatalogUnlock.code || '')}"
                      style="font-weight:900; font-size:1.15rem; text-align:center; letter-spacing:0.18em; text-transform:uppercase;" required autofocus />
             </div>
             <div style="display:flex; gap:10px; flex-wrap:wrap;">
@@ -2459,7 +2549,7 @@ class FeuerwehrApp {
           <div style="text-align:center; padding:24px 16px; background:var(--bg-subtle); border-radius:var(--radius-md); border:1px dashed var(--input-border);">
             <p style="margin:0; color:var(--text-muted); font-size:0.9rem; line-height:1.5;">
               Aktuell ist auf diesem Gerät noch kein Fragebogen freigeschaltet.<br/>
-              Öffne den persönlichen Freischalt-Link deines Administrators, um deinen Lehrgang freizuschalten.
+              Öffne den persönlichen Freischalt-Link deines Administrators oder füge ihn über <strong>„🔓 Freischaltlink einfügen“</strong> ein, um deinen Lehrgang freizuschalten.
             </p>
           </div>
         ` : `
@@ -2505,6 +2595,12 @@ class FeuerwehrApp {
             </div>
           ` : ''}
         `}
+
+        ${hasLockedCatalogs && !this.pendingCatalogUnlock ? `
+          <div style="margin-top:14px; text-align:center;">
+            <button class="btn btn-outline btn-sm" onclick="app.openCatalogLinkModal()">🔓 Freischaltlink einfügen</button>
+          </div>
+        ` : ''}
       </div>
 
       ${activeCatalog ? `
@@ -3999,6 +4095,60 @@ class FeuerwehrApp {
   }
 
   // ==================== LEHRGANGS-FREISCHALTLINKS & TEILNEHMER-UNLOCK ====================
+
+  // Teilnehmer: Fenster zum Einfügen eines Freischaltlinks (für die installierte App, die Links nicht selbst öffnet)
+  openCatalogLinkModal() {
+    const modalRoot = document.getElementById('modal-root');
+    if (!modalRoot) return;
+    modalRoot.innerHTML = `
+      <div class="modal-backdrop" onclick="if(event.target===this) app.closeModal()">
+        <div class="modal-box" style="max-width:440px;">
+          <h3 style="margin:0 0 6px 0;">🔓 Freischaltlink einfügen</h3>
+          <p style="font-size:0.84rem; color:var(--text-muted); margin:0 0 14px 0;">
+            Füge den Freischaltlink oder die ganze Nachricht deines Admins ein. Der Code wird dann erkannt.
+          </p>
+          <form onsubmit="event.preventDefault(); app.submitCatalogLink();">
+            <div class="input-group" style="margin-bottom:14px;">
+              <label for="catalog-link-input">Freischaltlink einfügen</label>
+              <textarea id="catalog-link-input" class="form-input" rows="4" placeholder="Freischaltlink einfügen"
+                        autocomplete="off" autocapitalize="off" spellcheck="false"
+                        style="font-size:0.85rem; resize:vertical; word-break:break-all;" required></textarea>
+            </div>
+            <div style="display:flex; gap:10px;">
+              <button type="button" class="btn btn-outline" style="flex:1" onclick="app.closeModal()">Abbrechen</button>
+              <button type="submit" class="btn btn-primary" style="flex:2">Weiter</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    `;
+    setTimeout(() => document.getElementById('catalog-link-input')?.focus(), 0);
+  }
+
+  // Teilnehmer: wertet den eingefügten Freischaltlink aus und öffnet den Dialog „Lehrgang freischalten“ (Code vorausgefüllt)
+  submitCatalogLink() {
+    const parsed = this.parseInviteText(document.getElementById('catalog-link-input')?.value);
+    if (!parsed.catalogId) {
+      alert(parsed.inviteToken
+        ? 'Das ist der Einladungslink für die App. Für einen Lehrgang brauchst du den Freischaltlink aus der Nachricht deines Admins.'
+        : 'Kein gültiger Freischaltlink erkannt. Füge den Link aus der Nachricht deines Admins ein.');
+      return;
+    }
+    this.closeModal();
+    if (this.storage.isCatalogUnlocked(parsed.catalogId)) {
+      this.rememberCatalog(parsed.catalogId);
+      alert('Dieser Fragebogen ist auf diesem Gerät bereits freigeschaltet.');
+      this.render();
+      return;
+    }
+    this.pendingCatalogUnlock = { catalogId: parsed.catalogId, token: parsed.catalogToken, code: parsed.code };
+    this.render();
+    // Der Dialog steht oberhalb der Fragebogen-Karte; dorthin scrollen und das Code-Feld aktivieren
+    setTimeout(() => {
+      document.getElementById('catalog-unlock-card')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      document.getElementById('catalog-unlock-code-input')?.focus();
+    }, 0);
+  }
 
   // Teilnehmer: schaltet den Fragebogen aus dem Freischaltlink mit dem eingegebenen Code frei
   submitCatalogUnlockCode() {

@@ -70,6 +70,7 @@ if (typeof FeuerwehrApp !== 'undefined') {
             <li>Auf der Startseite erscheint <strong>„🔓 Lehrgang freischalten“</strong>. Gib den Code im Feld <strong>„Freischaltcode eingeben“</strong> ein.</li>
             <li>Tippe auf ${helpBtn('🔓 Fragebogen freischalten', 'primary')}. ${helpBtn('Abbrechen')} schließt die Eingabe ohne Freischaltung.</li>
           </ol>
+          <p>Öffnet sich der Link nicht in der App, z. B. in der installierten App auf dem iPhone: Tippe in der Karte <strong>„1. Fragebogen“</strong> auf ${helpBtn('🔓 Freischaltlink einfügen')}. Füge den Link oder die ganze Nachricht deines Admins ein und tippe auf ${helpBtn('Weiter', 'primary')}. Danach erscheint <strong>„🔓 Lehrgang freischalten“</strong>. Ein mitgeschickter Code steht schon im Feld. Der Knopf erscheint nur, solange es noch gesperrte Fragebögen gibt.</p>
           <p>Der Fragebogen bleibt danach auf diesem Gerät freigeschaltet, auch ohne Internet.</p>
           <p>Der Code gilt nur 4 Stunden. Ist er abgelaufen, bitte deinen Admin um einen neuen Code. Der Link bleibt gleich.</p>
         `
