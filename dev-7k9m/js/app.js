@@ -1706,6 +1706,22 @@ class FeuerwehrApp {
     this.render();
   }
 
+  // Zieht zufällig bis zu count Fragen; inhaltlich gleiche Fragen (gleicher Text und gleiche Antworten) nur einmal,
+  // auch wenn der Fragebogen sie doppelt enthält (z. B. wie im Papierbogen)
+  pickUniqueQuestions(questions, count) {
+    const norm = s => String(s || '').toLowerCase().replace(/\s+/g, ' ').trim();
+    const seen = new Set();
+    const picked = [];
+    for (const q of this.shuffleArray(questions)) {
+      if (picked.length >= count) break;
+      const key = norm(q.question) + '|' + (q.answers || []).map(a => norm(a.text)).sort().join('#');
+      if (seen.has(key)) continue;
+      seen.add(key);
+      picked.push(q);
+    }
+    return picked;
+  }
+
   // Startet eine Prüfung mit zufälligen Fragen nach den Prüfungsbedingungen des Fragebogens
   startExam() {
     const profile = this.ensureActiveProfile();
@@ -1725,7 +1741,7 @@ class FeuerwehrApp {
     const timeLimitMinutes = Number(catalog.examConfig?.timeLimitMinutes) || 0;
 
     this.storage.markCatalogOpened(catalog.id);
-    const randomQuestions = this.shuffleArray(catalog.questions).slice(0, desiredCount);
+    const randomQuestions = this.pickUniqueQuestions(catalog.questions, desiredCount);
 
     const items = randomQuestions.map(q => {
       const shuffledAnswers = this.shuffleArray(
@@ -1753,7 +1769,7 @@ class FeuerwehrApp {
       mode: 'exam',
       catalogId: catalog.id,
       catalogTitle: catalog.title,
-      modeLabel: `Prüfung (${desiredCount} Fragen, mind. ${passPercentage}%)`,
+      modeLabel: `Prüfung (${randomQuestions.length} Fragen, mind. ${passPercentage}%)`,
       passPercentage,
       timeLimitSeconds,
       remainingSeconds: timeLimitSeconds,
