@@ -687,6 +687,9 @@ html, body {
 
 .slot-text {
   flex: 1;
+  min-width: 0;
+  overflow-wrap: break-word;
+  hyphens: auto;
   font-size: 0.98rem;
   font-weight: 600;
   color: var(--text-main);
@@ -765,6 +768,7 @@ html, body {
   display: flex;
   align-items: center;
   justify-content: center;
+  flex-shrink: 0;
   font-weight: 900;
   font-size: 0.95rem;
   color: transparent;
