@@ -1880,8 +1880,8 @@ class FeuerwehrApp {
 
     if (this.session.currentIndex < this.session.items.length - 1) {
       this.session.currentIndex++;
-      window.scrollTo({ top: 0, behavior: 'smooth' });
       this.render();
+      this.scrollToQuestionCard();
     } else {
       if (this.session.mode === 'practice') {
         this.finishPractice();
@@ -1896,9 +1896,22 @@ class FeuerwehrApp {
     if (!this.session) return;
     if (this.session.currentIndex > 0) {
       this.session.currentIndex--;
-      window.scrollTo({ top: 0, behavior: 'smooth' });
       this.render();
+      this.scrollToQuestionCard();
     }
+  }
+
+  // Springt direkt an den Anfang der Fragen-Karte (unterhalb des festen roten Kopfes)
+  scrollToQuestionCard() {
+    const card = document.querySelector('.question-card');
+    if (!card) {
+      window.scrollTo({ top: 0, behavior: 'instant' });
+      return;
+    }
+    const header = document.querySelector('.app-header');
+    const headerHeight = header ? header.getBoundingClientRect().height : 0;
+    const targetTop = Math.max(0, window.scrollY + card.getBoundingClientRect().top - headerHeight - 12);
+    window.scrollTo({ top: targetTop, behavior: 'instant' });
   }
 
   // Springt in der Prüfung direkt zu einer Frage
