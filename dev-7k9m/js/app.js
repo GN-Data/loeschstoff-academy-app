@@ -65,7 +65,7 @@ class FeuerwehrApp {
     this.urlBrandingMode = 'standard'; // 'standard' | 'custom'
     this.onboardingFwName = '';
     this.onboardingPendingLogo = '';
-    this.onboardingProfileColor = '#DC2626';
+    this.onboardingProfileColor = window.PROFILE_PICKER_COLORS[0];
 
     // Offline-PDF-Cache (manuell pro Dokument gesteuert; eigener Präfix auf /dev-7k9m/)
     const isDevPreview = typeof window !== 'undefined' &&
@@ -848,8 +848,9 @@ class FeuerwehrApp {
     const appConfig = this.storage.getAppConfig();
     const isCustom = this.storage.isCustomBrandingMode();
     const fwName = appConfig.feuerwehrName || 'Freiwillige Feuerwehr';
-    const colors = window.AVATAR_COLORS || ['#D32F2F', '#1976D2', '#388E3C', '#F57C00', '#7B1FA2', '#00796B', '#C2185B', '#455A64'];
-    if (!this.onboardingProfileColor) {
+    // Dieselbe Farbliste wie „+ Neues Profil“; die Vorauswahl muss darin vorkommen, sonst ist kein Feld markiert (#179)
+    const colors = window.PROFILE_PICKER_COLORS;
+    if (!colors.includes(this.onboardingProfileColor)) {
       this.onboardingProfileColor = colors[0];
     }
 
@@ -910,7 +911,7 @@ class FeuerwehrApp {
       nameInput?.focus();
       return;
     }
-    const color = this.onboardingProfileColor || '#D32F2F';
+    const color = this.onboardingProfileColor || window.PROFILE_PICKER_COLORS[0];
     this.storage.createProfile(name, color);
     this.render();
     this.startFirstRunGuide();
