@@ -34,8 +34,9 @@ class FeuerwehrApp {
 
     // Einstellungen für die Übung
     this.practiceModeType = 'all'; // 'all' | 'range' | 'mistakes'
-    this.rangeFrom = 11;
-    this.rangeTo = 23;
+    // Fragenbereich; null = erster Vorschlag des gewählten Fragebogens (#180)
+    this.rangeFrom = null;
+    this.rangeTo = null;
     this.targetedLists = { wrong: false, unseen: false, practicedOnce: false, bookmarked: false };
 
     // Laufende Übung oder Prüfung
@@ -489,11 +490,33 @@ class FeuerwehrApp {
     this.rememberCatalog(catalogId);
     const cat = this.getSelectedCatalog();
     if (cat && cat.questions.length > 0) {
-      const maxNum = Math.max(...cat.questions.map(q => q.number));
-      if (this.rangeFrom > maxNum) this.rangeFrom = 1;
-      if (this.rangeTo > maxNum) this.rangeTo = Math.min(23, maxNum);
+      const nums = cat.questions.map(q => q.number);
+      this.ensureRangeWithin(Math.min(...nums), Math.max(...nums));
     }
     this.render();
+  }
+
+  // Bereichsvorschläge aus den Fragenummern: bis zu vier gleich große Blöcke, Blockgröße auf 5 gerundet.
+  // Ein kleiner Rest kommt zum letzten Block. Unter 10 Fragen gibt es keine Vorschläge (#180).
+  getRangeSuggestions(minNum, maxNum) {
+    const count = maxNum - minNum + 1;
+    if (!(count >= 10)) return [];
+    const size = Math.max(5, Math.ceil(count / 4 / 5) * 5);
+    const blocks = [];
+    for (let from = minNum; from <= maxNum; from += size) blocks.push([from, Math.min(maxNum, from + size - 1)]);
+    const last = blocks[blocks.length - 1];
+    if (blocks.length > 1 && last[1] - last[0] + 1 < size / 2) {
+      blocks.pop();
+      blocks[blocks.length - 1][1] = last[1];
+    }
+    return blocks;
+  }
+
+  // Setzt den Bereich auf den ersten Vorschlag, wenn er fehlt oder außerhalb des Fragebogens liegt
+  ensureRangeWithin(minNum, maxNum) {
+    const inside = n => Number.isFinite(n) && n >= minNum && n <= maxNum;
+    if (inside(this.rangeFrom) && inside(this.rangeTo)) return;
+    [this.rangeFrom, this.rangeTo] = this.getRangeSuggestions(minNum, maxNum)[0] || [minNum, maxNum];
   }
 
   // ==================== ZUGANGSSCHUTZ / LOCK SCREEN ====================
@@ -1376,6 +1399,8 @@ class FeuerwehrApp {
     if (Array.isArray(customQuestions) && customQuestions.length > 0) {
       pool = [...customQuestions];
     } else if (this.practiceModeType === 'range') {
+      const nums = catalog.questions.map(q => q.number);
+      this.ensureRangeWithin(Math.min(...nums), Math.max(...nums));
       const from = Math.min(this.rangeFrom, this.rangeTo);
       const to = Math.max(this.rangeFrom, this.rangeTo);
       pool = catalog.questions.filter(q => q.number >= from && q.number <= to);
@@ -2815,6 +2840,9 @@ class FeuerwehrApp {
     const maxNum = activeCatalog && activeCatalog.questions.length
       ? Math.max(...activeCatalog.questions.map(q => q.number))
       : 1;
+    this.ensureRangeWithin(minNum, maxNum);
+    const rangeSuggestions = this.getRangeSuggestions(minNum, maxNum);
+    const rangeExample = rangeSuggestions[0] || [minNum, maxNum];
 
     const correctPct = stats && stats.totalQuestions > 0
       ? Math.round((stats.masteredCount / stats.totalQuestions) * 100)
@@ -2997,7 +3025,7 @@ class FeuerwehrApp {
                        onclick="app.practiceModeType='range'; app.render();">
                   <input type="radio" name="pmode" ${this.practiceModeType === 'range' ? 'checked' : ''} />
                   <div style="font-size:0.88rem; font-weight:700;">
-                    Bestimmten Bereich üben (z. B. Frage 11 bis 23)
+                    Bestimmten Bereich üben (z. B. Frage ${rangeExample[0]} bis ${rangeExample[1]})
                   </div>
                 </label>
 
@@ -3017,14 +3045,7 @@ class FeuerwehrApp {
                       </div>
                     </div>
                     <div class="quick-ranges">
-                      ${[
-                        [1, 15],
-                        [11, 23],
-                        [16, 30],
-                        [31, maxNum]
-                      ]
-                        .map(([from, to]) => [Math.max(minNum, from), Math.min(maxNum, to)])
-                        .filter(([from, to]) => from <= maxNum && to > from)
+                      ${rangeSuggestions
                         .map(([from, to]) => `
                           <button class="chip-btn ${this.rangeFrom === from && this.rangeTo === to ? 'active' : ''}"
                                   onclick="app.rangeFrom=${from}; app.rangeTo=${to}; app.render();">${from} – ${to}</button>
