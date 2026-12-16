@@ -95,6 +95,10 @@ const PROFILE_BACKUP_CHECKSUM_PREFIX = 'loeschstoff-profil-v1|';
 const PROFILE_BACKUP_MAX_BYTES = 5 * 1024 * 1024;
 // Kleinere Sicherung: Einzelauswertungen nur für die neuesten Runden im Verlauf
 const PROFILE_BACKUP_KEEP_DETAILS = 5;
+// Verlauf: eigenes Limit je Modus, damit viele Übungen keine Prüfungsergebnisse verdrängen
+const HISTORY_LIMITS = { exam: 50, practice: 100 };
+// So viele Einzelauswertungen entfernt die Notkürzung bei vollem Speicher je Versuch
+const HISTORY_TRIM_STEP = 5;
 const PROFILE_BACKUP_INVALID_MSG = 'Diese Datei ist keine gültige Profil-Sicherung der LÖSCHSTOFF ACADEMY.';
 const PROFILE_BACKUP_MODIFIED_MSG = 'Diese Sicherungsdatei wurde verändert und kann nicht geladen werden.';
 
@@ -810,19 +814,14 @@ class AppStorage {
       this.writeProfiles();
       return true;
     } catch (err) {
-      // Bei vollem Speicher ältere Einzelauswertungen (items) ab dem 16. Eintrag kürzen
-      let trimmed = false;
-      for (const prof of this.profiles) {
-        if (Array.isArray(prof.history)) {
-          for (let i = 15; i < prof.history.length; i++) {
-            if (prof.history[i] && prof.history[i].items) {
-              delete prof.history[i].items;
-              trimmed = true;
-            }
-          }
-        }
-      }
-      if (trimmed) {
+      // Bei vollem Speicher schrittweise die Einzelauswertungen der ältesten Runden entfernen, bis es passt.
+      // Ergebnisse (Prozent, bestanden) bleiben im Verlauf.
+      const candidates = this.getHistoryDetailTrimOrder();
+      for (let start = 0; start < candidates.length; start += HISTORY_TRIM_STEP) {
+        candidates.slice(start, start + HISTORY_TRIM_STEP).forEach(entry => {
+          delete entry.items;
+          delete entry.answers;
+        });
         try {
           this.writeProfiles();
           return true;
@@ -833,6 +832,19 @@ class AppStorage {
       }
       throw err;
     }
+  }
+
+  // Reihenfolge der Notkürzung: zuerst große Einträge im alten Format (items), dann kompakte; jeweils die ältesten zuerst
+  getHistoryDetailTrimOrder() {
+    const withDetails = [];
+    for (const prof of this.profiles) {
+      if (!Array.isArray(prof.history)) continue;
+      prof.history.forEach(entry => {
+        if (entry && (entry.items || entry.answers)) withDetails.push(entry);
+      });
+    }
+    const time = (entry) => Date.parse(entry.timestamp) || 0;
+    return withDetails.sort((a, b) => (a.items ? 0 : 1) - (b.items ? 0 : 1) || time(a) - time(b));
   }
 
   // Schreibt die Profile und merkt sich die geschriebene Fassung für den Abgleich mit anderen Fenstern
@@ -907,8 +919,8 @@ class AppStorage {
     let history = Array.isArray(prof.history) ? prof.history : [];
     if (withoutOlderDetails) {
       history = history.map((entry, i) => {
-        if (i < PROFILE_BACKUP_KEEP_DETAILS || !entry || !entry.items) return entry;
-        const { items, ...summary } = entry;
+        if (i < PROFILE_BACKUP_KEEP_DETAILS || !entry || !(entry.items || entry.answers)) return entry;
+        const { items, answers, ...summary } = entry;
         return summary;
       });
     }
@@ -1016,7 +1028,7 @@ class AppStorage {
           color: allowedColors.includes(p.color) ? p.color : AVATAR_COLORS[0],
           createdAt: typeof p.createdAt === 'string' ? p.createdAt : new Date().toISOString(),
           progress,
-          history: p.history.filter(isPlainObject).slice(0, 100)
+          history: this.limitHistory(p.history.filter(isPlainObject))
         },
         unlockedCatalogIds,
         branding,
@@ -1150,8 +1162,7 @@ class AppStorage {
     return entry.bookmarked;
   }
 
-  // Speichert eine abgeschlossene Übung oder Prüfung im Verlauf.
-  // Wegen des Speicherplatzes: ab Eintrag 21 ohne Einzelauswertung, höchstens 100 Einträge.
+  // Speichert eine abgeschlossene Übung oder Prüfung im Verlauf (kompakt, Limits je Modus siehe HISTORY_LIMITS)
   recordSessionHistory(sessionSummary) {
     const profile = this.getActiveProfile();
     if (!profile) return;
@@ -1166,19 +1177,68 @@ class AppStorage {
     profile.history.unshift({
       id: 'sess_' + Date.now(),
       timestamp: new Date().toISOString(),
-      ...sessionSummary
+      ...this.compactSessionSummary(sessionSummary)
     });
+    profile.history = this.limitHistory(profile.history);
+  }
 
-    if (profile.history.length > 20) {
-      for (let i = 20; i < profile.history.length; i++) {
-        if (profile.history[i] && profile.history[i].items) {
-          delete profile.history[i].items;
-        }
+  // Verkleinert eine Auswertung für den Verlauf: je Frage nur [Fragenummer, richtig (1/0), gewählte Antworten].
+  // Die gewählten Antworten sind ein Bitfeld über die Antwort-Positionen im Fragebogen (Bit 0 = erste Antwort).
+  // Texte, Erklärungen und Bilder werden beim Anzeigen aus dem Fragebogen geholt (Bezug ist die Fragenummer).
+  compactSessionSummary(sessionSummary) {
+    const { items, ...summary } = sessionSummary || {};
+    if (!Array.isArray(items)) return summary;
+    const canCompact = items.every(it => it && Array.isArray(it.answers) && it.answers.every(a => Number.isInteger(a.idx)));
+    if (!canCompact) return { ...summary, items };
+    summary.answers = items.map(it => [
+      it.questionNumber,
+      it.isCorrect ? 1 : 0,
+      it.answers.reduce((mask, a) => (a.userSelected ? mask | (1 << a.idx) : mask), 0)
+    ]);
+    return summary;
+  }
+
+  // Kürzt den Verlauf (neueste zuerst) auf die Limits je Modus
+  limitHistory(history) {
+    const counts = { exam: 0, practice: 0 };
+    return history.filter(entry => {
+      const mode = entry && entry.mode === 'exam' ? 'exam' : 'practice';
+      counts[mode] += 1;
+      return counts[mode] <= HISTORY_LIMITS[mode];
+    });
+  }
+
+  // Liefert, ob ein Verlaufseintrag eine Einzelauswertung hat (altes oder kompaktes Format)
+  historyEntryHasDetails(entry) {
+    return Boolean(entry && (Array.isArray(entry.items) || Array.isArray(entry.answers)));
+  }
+
+  // Baut aus einem Verlaufseintrag die Auswertung zum Anzeigen. Alte Einträge (items) bleiben unverändert.
+  // Kompakte Einträge holen die Texte aus dem Fragebogen; fehlende Fragen werden markiert (missing).
+  expandHistoryEntry(entry) {
+    if (!entry || Array.isArray(entry.items) || !Array.isArray(entry.answers)) return entry;
+    const catalog = this.getCatalogById(entry.catalogId);
+    const byNumber = new Map((catalog?.questions || []).map(q => [q.number, q]));
+    const items = entry.answers.filter(Array.isArray).map(([number, correct, mask]) => {
+      const q = byNumber.get(number);
+      if (!q) {
+        return { questionNumber: number, question: '', explanation: '', isCorrect: correct === 1, answers: [], missing: true };
       }
-    }
-    if (profile.history.length > 100) {
-      profile.history = profile.history.slice(0, 100);
-    }
+      return {
+        questionNumber: number,
+        question: q.question,
+        explanation: q.explanation || '',
+        image: q.image || '',
+        isCorrect: correct === 1,
+        answers: (q.answers || []).map((a, i) => ({
+          text: a.text,
+          isCorrect: Boolean(a.isCorrect),
+          userSelected: (Number(mask) & (1 << i)) !== 0
+        }))
+      };
+    });
+    const { answers, ...summary } = entry;
+    return { ...summary, items };
   }
 
   // Speichert eine abgegebene Prüfung: Lernstand aller Fragen und Verlaufseintrag in einem Schreibvorgang.

@@ -150,7 +150,7 @@ if (typeof FeuerwehrApp !== 'undefined') {
             <li><strong>„Katalog gemeistert“</strong>, <strong>„Prüfungen bestanden“</strong> und <strong>„Ø Prüfungs-Ergebnis“</strong> fassen deinen Stand zusammen.</li>
             <li>Der Knopf <strong>„🎯 … Problemfrage(n) jetzt üben“</strong> übt alle Fragen deiner Fehlerliste.</li>
             <li>${helpBtn('Fortschritt zurücksetzen', 'danger-outline')} löscht nach einer Rückfrage Lernstand und Verlauf dieses Fragebogens. Mit dem Haken <strong>„⭐ Merkliste ebenfalls leeren“</strong> wird auch die Merkliste geleert, sonst bleibt sie erhalten.</li>
-            <li><strong>„🕓 Letzte Prüfungen & Übungen“</strong> listet deine Durchgänge. ${helpBtn('Details')} öffnet die Auswertung eines Durchgangs.</li>
+            <li><strong>„🕓 Letzte Prüfungen & Übungen“</strong> listet deine Durchgänge. Über <strong>Alle</strong>, <strong>🎓 Prüfungen</strong> und <strong>📚 Übungen</strong> filterst du die Liste, <strong>„Weitere anzeigen“</strong> zeigt ältere Einträge. ${helpBtn('Details')} öffnet die Auswertung eines Durchgangs.</li>
           </ul>
         `
       },

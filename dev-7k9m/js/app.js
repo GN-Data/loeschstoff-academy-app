@@ -44,6 +44,8 @@ class FeuerwehrApp {
     // Auswertung nach Übung oder Prüfung
     this.lastResult = null;
     this.resultFilter = 'all'; // 'all' | 'wrong' | 'correct'
+    this.historyFilter = 'all'; // Verlauf in der Statistik: 'all' | 'exam' | 'practice'
+    this.historyLimit = 20; // So viele Verlaufseinträge zeigt die Statistik, „Weitere anzeigen“ erhöht
 
     // Rollen, Admin- und Entwickler-Bereich, Einrichtung und Einführung
     this.adminUnlocked = false;
@@ -2188,6 +2190,7 @@ class FeuerwehrApp {
         explanation: item.explanation,
         isCorrect,
         answers: item.answers.map(a => ({
+          idx: Number(String(a.id).replace('ans_', '')),
           text: a.text,
           isCorrect: a.isCorrect,
           userSelected: a.clicked
@@ -2258,6 +2261,7 @@ class FeuerwehrApp {
         explanation: item.explanation,
         isCorrect,
         answers: item.answers.map(a => ({
+          idx: Number(String(a.id).replace('ans_', '')),
           text: a.text,
           isCorrect: a.isCorrect,
           userSelected: a.selected
@@ -3317,6 +3321,21 @@ class FeuerwehrApp {
             Keine Fragen in dieser Filter-Ansicht.
           </p>
         ` : filteredItems.map(item => {
+          if (item.missing) {
+            return `
+          <div class="review-item ${item.isCorrect ? 'review-correct' : 'review-wrong'}">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+              <span style="font-weight:800; font-size:0.84rem; color:var(--text-main);">Frage Nr. ${item.questionNumber}</span>
+              <span class="badge ${item.isCorrect ? 'badge-green' : 'badge-red'}">
+                ${item.isCorrect ? '✓ Richtig beantwortet' : '✗ Falsch / Mit Fehler'}
+              </span>
+            </div>
+            <p style="margin:8px 0 0 0; font-size:0.85rem; color:var(--text-muted);">
+              Diese Frage gibt es im Fragebogen nicht mehr. Text und Antworten lassen sich deshalb nicht anzeigen.
+            </p>
+          </div>
+        `;
+          }
           const itemImg = item.image || (evalCatalog?.questions?.find(q => q.number === item.questionNumber)?.image) || '';
           return `
           <div class="review-item ${item.isCorrect ? 'review-correct' : 'review-wrong'}">
@@ -3403,6 +3422,9 @@ class FeuerwehrApp {
     }
 
     const stats = this.storage.getCatalogStatsForProfile(catalog?.id, profile);
+    const historyShown = this.historyFilter === 'all'
+      ? stats.history
+      : stats.history.filter(h => (h.mode === 'exam') === (this.historyFilter === 'exam'));
     const correctPct = stats.totalQuestions > 0 ? Math.round((stats.masteredCount / stats.totalQuestions) * 100) : 0;
     const wrongPct = stats.totalQuestions > 0 ? Math.round((stats.wrongCount / stats.totalQuestions) * 100) : 0;
 
@@ -3474,8 +3496,24 @@ class FeuerwehrApp {
             Noch keine abgeschlossenen Durchgänge für diesen Fragebogen vorhanden.
           </p>
         ` : `
+          <div class="filter-tabs">
+            <button class="tab-btn ${this.historyFilter === 'all' ? 'active' : ''}" onclick="app.setHistoryFilter('all')">
+              Alle (${stats.history.length})
+            </button>
+            <button class="tab-btn ${this.historyFilter === 'exam' ? 'active' : ''}" onclick="app.setHistoryFilter('exam')">
+              🎓 Prüfungen (${stats.history.filter(h => h.mode === 'exam').length})
+            </button>
+            <button class="tab-btn ${this.historyFilter === 'practice' ? 'active' : ''}" onclick="app.setHistoryFilter('practice')">
+              📚 Übungen (${stats.history.filter(h => h.mode !== 'exam').length})
+            </button>
+          </div>
           <div style="display:flex; flex-direction:column; gap:10px;">
-            ${stats.history.slice(0, 20).map((h) => `
+            ${historyShown.length === 0 ? `
+              <p style="color:var(--text-muted); font-size:0.88rem; text-align:center; padding:8px 0; margin:0;">
+                Keine Einträge in dieser Ansicht.
+              </p>
+            ` : ''}
+            ${historyShown.slice(0, this.historyLimit).map((h) => `
               <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; padding:12px; border-radius:var(--radius-md); border:1px solid var(--border-color); background:var(--bg-subtle);">
                 <div>
                   <div style="display:flex; align-items:center; gap:6px; margin-bottom:3px;">
@@ -3492,7 +3530,7 @@ class FeuerwehrApp {
                   <span class="badge ${h.passed ? 'badge-green' : 'badge-red'}">
                     ${h.passed ? 'Bestanden' : 'Nicht best.'}
                   </span>
-                  ${Array.isArray(h.items) ? `
+                  ${this.storage.historyEntryHasDetails(h) ? `
                     <button class="btn btn-outline btn-sm"
                             data-session-id="${this.escapeHtml(h.id)}"
                             onclick="app.viewHistorySession(this.dataset.sessionId)">
@@ -3502,10 +3540,28 @@ class FeuerwehrApp {
                 </div>
               </div>
             `).join('')}
+            ${historyShown.length > this.historyLimit ? `
+              <button class="btn btn-outline btn-block" onclick="app.showMoreHistory()">
+                Weitere anzeigen (${historyShown.length - this.historyLimit} älter)
+              </button>
+            ` : ''}
           </div>
         `}
       </div>
     `;
+  }
+
+  // Wählt, welche Verlaufseinträge die Statistik zeigt (alle, Prüfungen, Übungen)
+  setHistoryFilter(filter) {
+    this.historyFilter = filter;
+    this.historyLimit = 20;
+    this.render();
+  }
+
+  // Zeigt im Verlauf der Statistik 20 weitere ältere Einträge
+  showMoreHistory() {
+    this.historyLimit += 20;
+    this.render();
   }
 
   // Öffnet eine frühere Übung oder Prüfung aus dem Verlauf in der Auswertung
@@ -3514,7 +3570,7 @@ class FeuerwehrApp {
     if (!profile || !Array.isArray(profile.history)) return;
     const found = profile.history.find(h => h.id === sessionId);
     if (found) {
-      this.lastResult = found;
+      this.lastResult = this.storage.expandHistoryEntry(found);
       this.resultFilter = 'all';
       window.scrollTo({ top: 0, behavior: 'smooth' });
       this.render();
