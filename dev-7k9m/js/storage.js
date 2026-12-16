@@ -362,22 +362,42 @@ class AppStorage {
       baseHash: this.computeContentHash(defaults),
       catalogs: this.catalogs
     };
+    const devServer = this.isLocalDevServerHost();
     try {
       localStorage.setItem(STORAGE_KEYS.CUSTOM_CATALOGS, JSON.stringify(payload));
+      this.catalogBrowserStorageFull = false;
     } catch (err) {
-      if (typeof alert === 'function') {
-        alert('Speicherplatz im Browser (localStorage) ist voll. Bitte große Bilder verkleinern oder nicht benötigte lokale Daten entfernen.');
+      // Am PC landet der Stand trotzdem über server.js in data/; voller Browserspeicher ist dort nur ein Hinweis
+      if (!devServer) {
+        if (typeof alert === 'function') {
+          alert('Speicherplatz im Browser (localStorage) ist voll. Bitte große Bilder verkleinern oder nicht benötigte lokale Daten entfernen.');
+        }
+        throw err;
       }
-      throw err;
+      this.catalogBrowserStorageFull = true;
     }
-    // Live-Speicherung über server.js; Fehler bewusst ignorieren (z. B. Server nicht gestartet)
-    if (this.isLocalDevServerHost()) {
-      fetch('/api/save-catalogs', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(this.catalogs)
-      }).catch(() => {});
-    }
+    if (devServer) this.queueCatalogServerSave(JSON.parse(JSON.stringify(this.catalogs)));
+  }
+
+  // Live-Speicherung über server.js: Aufträge laufen nacheinander, damit die letzte Fassung in der Datei landet.
+  // Beim ersten Fehler einmal ein Fenster, danach nur der Hinweis im Entwickler-Reiter bis zum nächsten Erfolg.
+  queueCatalogServerSave(catalogs) {
+    this.catalogSaveQueue = (this.catalogSaveQueue || Promise.resolve()).then(async () => {
+      const result = await this.postToDevServer('/api/save-catalogs', catalogs);
+      if (result.ok) {
+        this.catalogSaveError = '';
+        this.catalogSaveErrorAlerted = false;
+      } else {
+        this.catalogSaveError = result.error;
+        if (!this.catalogSaveErrorAlerted && typeof alert === 'function') {
+          this.catalogSaveErrorAlerted = true;
+          alert(`Speichern fehlgeschlagen. Läuft START_APP.bat? (Fehler: ${result.error})`);
+        }
+      }
+      if (typeof this.onCatalogSaveStatus === 'function') this.onCatalogSaveStatus();
+      return result;
+    });
+    return this.catalogSaveQueue;
   }
 
   // Verwirft lokale Änderungen an den Fragebögen und lädt den Standard

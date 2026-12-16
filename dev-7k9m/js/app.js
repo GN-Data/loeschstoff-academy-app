@@ -13,6 +13,11 @@ class FeuerwehrApp {
   // Legt den Anfangszustand der Oberfläche fest und startet die App
   constructor() {
     this.storage = window.appStorage;
+    // Ergebnis der Live-Speicherung der Fragebögen nur im Hinweisfeld zeigen (kein Neuzeichnen, Eingaben bleiben)
+    this.storage.onCatalogSaveStatus = () => {
+      const box = document.getElementById('dev-catalog-save-status');
+      if (box) box.innerHTML = this.renderCatalogSaveStatus();
+    };
     this.currentTab = 'home'; // 'home' | 'docs' | 'stats' | 'profiles' | 'admin' | 'dev' | 'install'
     this.selectedCatalogId = this.storage.getPreferredCatalogId();
     this.catalogProfileId = null; // Profil, zu dem die aktuelle Fragebogen-Auswahl gehört
@@ -3529,6 +3534,24 @@ class FeuerwehrApp {
   // ==================== ANSICHT 7: ENTWICKLER-BEREICH (ROOT / CODE / EXPORT) ====================
 
   // Entwickler-Bereich: Export-Toolbar, Branding, Fragebogen-Editor mit Import, Dokumente, Entwickler-PIN
+  // Entwickler-Reiter: dauerhafter Hinweis, solange die Fragebögen nicht über server.js gespeichert wurden
+  // oder der Browserspeicher voll ist
+  renderCatalogSaveStatus() {
+    const notes = [];
+    if (this.storage.catalogSaveError) {
+      notes.push(`<strong>⚠️ Fragebögen nur im Browser gespeichert, nicht in den Projektdateien. Läuft START_APP.bat?</strong> (Fehler: ${this.escapeHtml(this.storage.catalogSaveError)}) Die nächste Änderung versucht es erneut.`);
+    }
+    if (this.storage.catalogBrowserStorageFull) {
+      notes.push('<strong>Browserspeicher voll.</strong> Die Fragebögen werden nur noch über server.js in data/ gespeichert.');
+    }
+    if (!notes.length) return '';
+    return `
+      <div role="alert" style="margin-bottom:14px; padding:10px 12px; border-radius:8px; border:1.5px solid var(--danger-label); font-size:0.86rem; line-height:1.5; color:var(--text-main);">
+        ${notes.join('<br/>')}
+      </div>
+    `;
+  }
+
   renderDeveloperView() {
     if (!this.devUnlocked) {
       return this.renderHomeView();
@@ -3545,6 +3568,7 @@ class FeuerwehrApp {
     const btnStyleJson = 'background:#FFFFFF; color:#0F172A; border:1px solid #CBD5E1; font-weight:700; font-size:0.8rem; padding:6px 10px; border-radius:6px; cursor:pointer; box-shadow:0 1px 3px rgba(0,0,0,0.08);';
 
     return `
+      <div id="dev-catalog-save-status">${this.renderCatalogSaveStatus()}</div>
       <!-- TOP BAR ENTWICKLER -->
       <div class="card" style="background:var(--bg-card); color:var(--text-main); border:1.5px solid var(--border-color); padding:16px; box-shadow:var(--shadow-md);">
         <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:12px; margin-bottom:14px;">
@@ -5489,7 +5513,8 @@ class FeuerwehrApp {
             <label>${isEdit ? 'Option B: Link / URL ändern' : 'Option B: Link / URL zum Dokument'}</label>
             <input type="text" id="doc-url-in" class="form-input"
                    value="${this.escapeHtml(existingDoc?.url || '')}"
-                   placeholder="https://... oder docs/datei.pdf" />
+                   placeholder="https://... oder docs/datei.pdf"
+                   oninput="app.handleDocUrlInput()" />
           </div>
 
           <div style="display:flex; gap:10px;">
@@ -5522,6 +5547,18 @@ class FeuerwehrApp {
       if (urlInput) urlInput.value = `[Neue PDF-Datei ausgewählt: ${file.name} (${sizeStr})]`;
     };
     reader.readAsDataURL(file);
+  }
+
+  // Entwickler: Wer nach dem Wählen einer PDF den Link eintippt, wechselt zu Option B; die gewählte Datei wird verworfen
+  handleDocUrlInput() {
+    if (!window._newDocData || !window._newDocData.upload) return;
+    window._newDocData.upload = null;
+    window._newDocData.size = '';
+    const fileInput = document.getElementById('doc-file-in');
+    if (fileInput) fileInput.value = '';
+    const urlInput = document.getElementById('doc-url-in');
+    // Nur den Hinweis auf die gewählte Datei entfernen, bereits Getipptes bleibt
+    if (urlInput) urlInput.value = urlInput.value.replace(/^\[Neue PDF-Datei[^\]]*\]/, '').trim();
   }
 
   // Entwickler: prüft Titel und Adresse und speichert das Dokument (neu oder bearbeitet) über den lokalen Server
