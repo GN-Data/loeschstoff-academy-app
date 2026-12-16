@@ -149,6 +149,8 @@ class FeuerwehrApp {
 
     if (this.storage.isDeviceAuthorized()) {
       this.requestPersistentStorage();
+      // Bereits freigeschaltet: ein erneut geöffneter Einladungslink wird nicht gebraucht
+      if (this.urlInviteToken) this.removeInviteFromAddress();
     }
 
     // Gültigen Fragebogen auswählen und sofort mit dem gemerkten Sperrwert zeichnen (kein Warten auf das Netz)
@@ -602,6 +604,20 @@ class FeuerwehrApp {
     status.style.display = message ? 'block' : 'none';
   }
 
+  // Entfernt Einladungs-Schlüssel (?token=, ?invite=, #token=, #invite=) und brand aus der Adresszeile,
+  // damit sie nicht in Verlauf oder Lesezeichen bleiben
+  removeInviteFromAddress() {
+    if (!window.location || !String(window.location.protocol).startsWith('http') || !window.history || !window.history.replaceState) return;
+    try {
+      const u = new URL(window.location.href);
+      u.searchParams.delete('token');
+      u.searchParams.delete('invite');
+      u.searchParams.delete('brand');
+      if (/^#(token|invite)=/.test(u.hash)) u.hash = '';
+      window.history.replaceState({}, '', u.toString());
+    } catch (_) {}
+  }
+
   // Prüft die PIN vom Sperrbildschirm und schaltet das Gerät frei
   submitLockPin() {
     // Schlüssel aus der Adresse oder aus dem eingefügten Einladungslink
@@ -622,16 +638,7 @@ class FeuerwehrApp {
     const res = this.storage.authorizeDevice(pin, token, brandingMode);
     if (res.success) {
       this.requestPersistentStorage();
-      // Token aus der Adresszeile entfernen, damit er nicht in Verlauf oder Lesezeichen bleibt
-      if (window.location && window.location.protocol.startsWith('http') && window.history && window.history.replaceState) {
-        try {
-          const u = new URL(window.location.href);
-          u.searchParams.delete('token');
-          u.searchParams.delete('invite');
-          u.searchParams.delete('brand');
-          window.history.replaceState({}, '', u.toString());
-        } catch (_) {}
-      }
+      this.removeInviteFromAddress();
       if (res.role === 'dev' || res.role === 'admin' || res.role === 'partner') {
         this.storage.markPrivilegedDevice(res.role);
       }
@@ -3966,7 +3973,9 @@ class FeuerwehrApp {
     }
     this.appLockCardValue = value;
     this.closeModal();
-    alert('Gespeichert. Die Sperre wirkt, sobald die Änderung in main gemergt ist.');
+    alert(value === 'keine'
+      ? 'Gespeichert. Die Sperre ist aufgehoben, sobald die Änderung in main gemergt ist.'
+      : 'Gespeichert. Die Sperre wirkt, sobald die Änderung in main gemergt ist.');
     this.render();
   }
 
