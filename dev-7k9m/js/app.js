@@ -2590,7 +2590,12 @@ class FeuerwehrApp {
     const modalRoot = document.getElementById('modal-root');
     const appRoot = document.getElementById('app-root');
     if (modalRoot) new MutationObserver(() => this.onModalChanged(modalRoot)).observe(modalRoot, { childList: true });
-    if (appRoot) new MutationObserver(() => this.linkFormLabels(appRoot)).observe(appRoot, { childList: true });
+    if (appRoot) {
+      new MutationObserver(() => {
+        this.linkFormLabels(appRoot);
+        this.keepActiveNavVisible();
+      }).observe(appRoot, { childList: true });
+    }
   }
 
   // Fenster geöffnet, neu gezeichnet oder geschlossen
@@ -2685,6 +2690,14 @@ class FeuerwehrApp {
       }
       label.htmlFor = field.id;
     });
+  }
+
+  // Scrollbare Navigation (schmale Handys mit Admin- und Entwicklerbereich): aktiven Reiter ins Bild holen (#174)
+  keepActiveNavVisible() {
+    const nav = document.querySelector('.bottom-nav');
+    const active = nav && nav.querySelector('.nav-btn.active');
+    if (!active || nav.scrollWidth <= nav.clientWidth) return;
+    nav.scrollLeft = Math.max(0, active.offsetLeft - (nav.clientWidth - active.offsetWidth) / 2);
   }
 
   // Scrollverhalten: ohne Animation, wenn das Gerät „Bewegung reduzieren“ verlangt
@@ -3586,13 +3599,13 @@ class FeuerwehrApp {
 
                 if (a.isCorrect && a.userSelected) {
                   bg = 'var(--success-bg)'; border = 'var(--success-border)';
-                  badge = '<span class="badge badge-green">✓ Deine Wahl (Richtig)</span>';
+                  badge = '<span class="badge badge-wrap badge-green">✓ Deine Wahl (Richtig)</span>';
                 } else if (a.isCorrect && !a.userSelected) {
                   bg = 'rgba(234, 179, 8, 0.18)'; border = '#CA8A04';
-                  badge = '<span class="badge" style="background:#FEF08A;color:#854D0E;">✓ Richtige Antwort (nicht gewählt)</span>';
+                  badge = '<span class="badge badge-wrap" style="background:#FEF08A;color:#854D0E;">✓ Richtige Antwort (nicht gewählt)</span>';
                 } else if (!a.isCorrect && a.userSelected) {
                   bg = 'var(--danger-bg)'; border = 'var(--danger-border)';
-                  badge = '<span class="badge badge-red">✗ Deine Wahl (Falsch)</span>';
+                  badge = '<span class="badge badge-wrap badge-red">✗ Deine Wahl (Falsch)</span>';
                 }
 
                 return `
@@ -3947,7 +3960,7 @@ class FeuerwehrApp {
             <h2 style="margin:0; font-size:1.15rem;">Zugangslinks & PIN-Verwaltung</h2>
           </div>
           <div style="display:flex; gap:8px;">
-            <button class="btn btn-sm" style="background:#EF4444; color:#FFFFFF; border:none; font-weight:700; padding:6px 14px; border-radius:6px; cursor:pointer; box-shadow:0 2px 6px rgba(239,68,68,0.3);"
+            <button class="btn btn-sm" style="background:#EF4444; color:#FFFFFF; border:none; font-weight:700; padding:6px 14px; border-radius:6px; cursor:pointer; box-shadow:0 2px 6px rgba(239,68,68,0.3); white-space:nowrap; flex-shrink:0;"
                     onclick="app.lockAdminArea();" title="Admin-Bereich sperren">
               🔒 Sperren
             </button>
@@ -4070,7 +4083,7 @@ class FeuerwehrApp {
             </div>
             <h2 style="margin:0; font-size:1.18rem; color:var(--text-main);">Fragebögen, Dokumente & App-Einstellungen</h2>
           </div>
-          <button class="btn btn-sm" style="background:#EF4444; color:#FFFFFF; border:none; font-weight:700; display:flex; align-items:center; gap:6px; cursor:pointer; padding:6px 14px; border-radius:6px; box-shadow:0 2px 6px rgba(239,68,68,0.3);"
+          <button class="btn btn-sm" style="background:#EF4444; color:#FFFFFF; border:none; font-weight:700; display:flex; align-items:center; gap:6px; cursor:pointer; padding:6px 14px; border-radius:6px; box-shadow:0 2px 6px rgba(239,68,68,0.3); white-space:nowrap; flex-shrink:0;"
                   onclick="app.lockAdminArea();" title="Entwickler- und Admin-Modus jetzt wieder sperren">
             🔒 Sperren
           </button>
@@ -5306,11 +5319,11 @@ class FeuerwehrApp {
                      oninput="window._editingQuestionData.number = Number(this.value); app.checkQuestionNumberInput()" />
               <div id="qmodal-num-hint" role="alert" style="display:none; margin-top:4px; font-size:0.78rem; font-weight:700; color:var(--danger-label);"></div>
             </div>
-            <div class="input-group">
+            <div class="input-group" style="grid-column:1 / -1;">
               <label>Fragetext</label>
-              <input type="text" id="qmodal-text" class="form-input" value="${this.escapeHtml(qData.question)}"
-                     placeholder="Wie lautet die Prüfungsfrage?"
-                     oninput="window._editingQuestionData.question = this.value" />
+              <textarea id="qmodal-text" class="form-textarea" rows="3"
+                        placeholder="Wie lautet die Prüfungsfrage?"
+                        oninput="window._editingQuestionData.question = this.value">${this.escapeHtml(qData.question)}</textarea>
             </div>
           </div>
 
@@ -5347,9 +5360,9 @@ class FeuerwehrApp {
 
           <div class="input-group" style="margin-bottom:12px;">
             <label>Erklärung / Hinweis beim Üben (optional)</label>
-            <input type="text" class="form-input" value="${this.escapeHtml(qData.explanation || '')}"
-                   placeholder="Kurze Erklärung zur richtigen Lösung"
-                   oninput="window._editingQuestionData.explanation = this.value" />
+            <textarea class="form-textarea" rows="3"
+                      placeholder="Kurze Erklärung zur richtigen Lösung"
+                      oninput="window._editingQuestionData.explanation = this.value">${this.escapeHtml(qData.explanation || '')}</textarea>
           </div>
 
           <div class="input-group" style="margin-bottom:16px; background:var(--bg-subtle); border:1px solid var(--border-color); padding:10px 12px; border-radius:8px;">
