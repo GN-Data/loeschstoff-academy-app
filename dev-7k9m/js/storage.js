@@ -84,6 +84,9 @@ const PROFILE_PICKER_COLORS = [
   '#0284C7', '#2563EB', '#7C3AED', '#DB2777'
 ];
 
+// Höchstlänge aller PIN-Eingaben; muss MAX_PIN_LENGTH in server.js entsprechen (npm test prüft das)
+const PIN_MAX_LENGTH = 64;
+
 // Teilnehmer-Profilsicherung (Datei-Export/-Import)
 const PROFILE_BACKUP_APP_ID = 'loeschstoff-academy-profil';
 const PROFILE_BACKUP_VERSION = 1;
@@ -2333,6 +2336,7 @@ function scoreQuestions(questions, passPercentage) {
 
 // Für js/app.js global bereitstellen und die Datenschicht einmal anlegen
 window.scoreQuestions = scoreQuestions;
+window.PIN_MAX_LENGTH = PIN_MAX_LENGTH;
 window.AVATAR_COLORS = AVATAR_COLORS;
 window.PROFILE_PICKER_COLORS = PROFILE_PICKER_COLORS;
 window.PROFILE_BACKUP_MAX_BYTES = PROFILE_BACKUP_MAX_BYTES;

@@ -249,7 +249,7 @@ class FeuerwehrApp {
           <form onsubmit="event.preventDefault(); app.submitPrivilegedPin();">
             <div class="input-group" style="text-align:left; margin-bottom:16px;">
               <label for="privileged-pin-input">PIN eingeben</label>
-              <input type="password" id="privileged-pin-input" class="form-input" placeholder="PIN eingeben" autocomplete="off" required />
+              <input type="password" id="privileged-pin-input" class="form-input" placeholder="PIN eingeben" autocomplete="off" maxlength="${PIN_MAX_LENGTH}" required />
             </div>
             <div style="display:flex; gap:10px;">
               <button type="button" class="btn btn-outline" style="flex:1" onclick="app.closeModal()">Abbrechen</button>
@@ -522,7 +522,7 @@ class FeuerwehrApp {
               <label for="lock-pin-input" style="text-align:center; display:block; font-weight:700;">PIN eingeben</label>
               <input type="password" id="lock-pin-input" class="form-input"
                      placeholder="PIN"
-                     autocomplete="off" maxlength="10" style="font-weight:900; font-size:1.3rem; text-align:center; letter-spacing:0.25em; padding:12px;" required ${hasToken ? 'autofocus' : ''} />
+                     autocomplete="off" maxlength="${PIN_MAX_LENGTH}" style="font-weight:900; font-size:1.3rem; text-align:center; letter-spacing:0.25em; padding:12px;" required ${hasToken ? 'autofocus' : ''} />
             </div>
 
             <button type="submit" class="btn btn-primary btn-block" style="padding:13px; font-size:1rem; font-weight:800;">
@@ -4390,11 +4390,11 @@ class FeuerwehrApp {
           <form onsubmit="event.preventDefault(); app.submitPinChange('${target}');">
             <div class="input-group" style="margin-bottom:12px;">
               <label for="pin-change-new">Neue PIN</label>
-              <input type="password" id="pin-change-new" class="form-input" placeholder="PIN eingeben" autocomplete="off" />
+              <input type="password" id="pin-change-new" class="form-input" placeholder="PIN eingeben" autocomplete="off" maxlength="${PIN_MAX_LENGTH}" />
             </div>
             <div class="input-group" style="margin-bottom:12px;">
               <label for="pin-change-confirm">PIN bestätigen</label>
-              <input type="password" id="pin-change-confirm" class="form-input" placeholder="PIN wiederholen" autocomplete="off" />
+              <input type="password" id="pin-change-confirm" class="form-input" placeholder="PIN wiederholen" autocomplete="off" maxlength="${PIN_MAX_LENGTH}" />
             </div>
             <p id="pin-change-error" role="alert" style="display:none; margin:0 0 12px 0; font-size:0.86rem; font-weight:600; color:var(--danger-label);"></p>
             <div style="display:flex; gap:10px;">
