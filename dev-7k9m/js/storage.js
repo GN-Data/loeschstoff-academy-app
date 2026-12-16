@@ -1996,62 +1996,81 @@ class AppStorage {
     return JSON.stringify(this.catalogs, null, 2);
   }
 
-  // Importiert Fragebögen aus JSON: Felder bereinigen, leere Fragen verwerfen,
-  // dann ergänzen (merge) oder alle Fragebögen ersetzen
+  // Importiert Fragebögen aus JSON: prüfen (prepareCatalogImport), dann ergänzen (merge) oder alle ersetzen
   importCatalogsFromJsonString(jsonStr, merge = true) {
-    const parsed = JSON.parse(jsonStr);
-    const list = Array.isArray(parsed) ? parsed : [parsed];
+    const prepared = this.prepareCatalogImport(jsonStr);
+    this.applyCatalogImport(prepared, merge);
+    return prepared;
+  }
 
-    const validCatalogs = [];
-    for (const item of list) {
-      if (!item || !Array.isArray(item.questions)) continue;
-      const normalized = {
-        id: item.id || ('cat_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6)),
-        title: item.title || 'Importierter Fragebogen',
-        subtitle: item.subtitle || '',
-        category: item.category || 'Allgemein',
-        icon: item.icon || '🚒',
+  // Liest Fragebögen aus JSON, ohne etwas zu ändern. Fehlende Angaben (ID, Titel, Prüfungsbedingungen) werden ergänzt,
+  // vorhandene aber nie umgedeutet: Jeder Fragebogen muss danach den gemeinsamen Prüfer bestehen,
+  // sonst wird die ganze Datei mit allen Meldungen abgelehnt.
+  prepareCatalogImport(jsonStr) {
+    let parsed;
+    try {
+      parsed = JSON.parse(jsonStr);
+    } catch (_) {
+      throw new Error('Die Datei ist kein gültiges JSON.');
+    }
+    const list = Array.isArray(parsed) ? parsed : [parsed];
+    if (list.length === 0) throw new Error('Keine Fragebögen in der JSON-Datei gefunden.');
+
+    const prepared = list.map((item) => {
+      if (!item || typeof item !== 'object' || !Array.isArray(item.questions)) return item;
+      const exam = item.examConfig && typeof item.examConfig === 'object' ? item.examConfig : {};
+      const pick = (value, fallback) => (value === undefined || value === null || value === '' ? fallback : value);
+      return {
+        ...item,
+        id: pick(item.id, 'cat_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6)),
+        title: pick(item.title, 'Importierter Fragebogen'),
+        subtitle: pick(item.subtitle, ''),
+        category: pick(item.category, 'Allgemein'),
+        icon: pick(item.icon, '🚒'),
         updatedAt: new Date().toISOString().slice(0, 10),
-        requiresUnlock: item.requiresUnlock === false ? false : true,
+        requiresUnlock: pick(item.requiresUnlock, true),
         explanationsUnverified: item.explanationsUnverified === true,
         examConfig: {
-          questionCount: Number(item.examConfig?.questionCount) || Math.min(50, item.questions.length),
-          passPercentage: Number(item.examConfig?.passPercentage) || 75,
-          timeLimitMinutes: Number(item.examConfig?.timeLimitMinutes) || 0
-        },
-        questions: item.questions.map((q, idx) => ({
-          number: Number(q.number) || (idx + 1),
-          question: String(q.question || '').trim(),
-          explanation: String(q.explanation || '').trim(),
-          image: q.image || '',
-          answers: Array.isArray(q.answers)
-            ? q.answers.map(a => ({
-                text: String(a.text || '').trim(),
-                isCorrect: Boolean(a.isCorrect)
-              })).filter(a => a.text.length > 0)
-            : []
-        })).filter(q => q.question.length > 0 && q.answers.length > 0)
+          questionCount: pick(exam.questionCount, Math.max(1, Math.min(50, item.questions.length))),
+          passPercentage: pick(exam.passPercentage, 75),
+          timeLimitMinutes: pick(exam.timeLimitMinutes, 0)
+        }
       };
-      validCatalogs.push(normalized);
-    }
+    });
 
-    if (validCatalogs.length === 0) {
-      throw new Error('Keine gültigen Fragebögen in der JSON-Datei gefunden.');
+    const errors = window.CatalogValidator.validateCatalogs(prepared);
+    if (errors.length) {
+      const err = new Error(`Die Datei enthält Fehler. Es wurde nichts übernommen.\n${window.CatalogValidator.formatErrors(errors)}`);
+      err.importErrors = errors;
+      throw err;
     }
+    return prepared;
+  }
 
+  // Übernimmt geprüfte Fragebögen: ergänzen bzw. gleiche ID ersetzen (merge) oder alle Fragebögen ersetzen
+  applyCatalogImport(prepared, merge = true) {
     if (merge) {
-      for (const cat of validCatalogs) {
+      for (const cat of prepared) {
         this.upsertCatalog(cat);
       }
     } else {
-      this.catalogs = validCatalogs;
+      this.catalogs = prepared;
       this.saveCatalogs();
     }
-
-    return validCatalogs;
   }
 
-  // Wandelt Tabellenzeilen (CSV oder Excel) in Fragen um
+  // Bereitet den Import von CSV- oder Excel-Fragen in einen Fragebogen vor, ohne den Bestand zu ändern:
+  // liefert die geänderte Kopie, Angaben für die Vorschau und die Meldungen des gemeinsamen Prüfers
+  prepareQuestionImport(catalog, importedQuestions, mode = 'replace') {
+    const copy = JSON.parse(JSON.stringify(catalog));
+    const previousCount = Array.isArray(copy.questions) ? copy.questions.length : 0;
+    const info = this.mergeQuestionsIntoCatalog(copy, importedQuestions, mode);
+    copy.updatedAt = new Date().toISOString().slice(0, 10);
+    return { catalog: copy, info, previousCount, errors: window.CatalogValidator.validateCatalog(copy) };
+  }
+
+  // Wandelt Tabellenzeilen (CSV oder Excel) in Fragen um. Ist eine Zeile ungültig (z. B. Lösung fehlt oder ist unklar),
+  // bricht der ganze Import mit allen Zeilennummern ab (Fehler mit importErrors).
   parseRowsToQuestions(rows) {
     if (!rows || rows.length === 0) return [];
 
@@ -2082,6 +2101,7 @@ class AppStorage {
       /^(?:(?:antwort|answer)\s*)?[a-f1-6](?:[\s,;/]+(?:(?:antwort|answer)\s*)?[a-f1-6])*$/i.test(String(v || '').trim());
     const dataRows = hasHeader ? rows.slice(1) : rows;
     const questions = [];
+    const rowErrors = [];
 
     for (let i = 0; i < dataRows.length; i++) {
       const cols = dataRows[i].map(c => String(c ?? '').trim());
@@ -2103,7 +2123,7 @@ class AppStorage {
         }
         questionText = cols[headerIndices.question] || '';
         rawAnswers = headerIndices.answers.map(idx => cols[idx] || '');
-        correctSpec = (headerIndices.correct >= 0 ? cols[headerIndices.correct] : '') || 'A';
+        correctSpec = headerIndices.correct >= 0 ? (cols[headerIndices.correct] || '') : '';
         explanation = headerIndices.explanation >= 0 ? (cols[headerIndices.explanation] || '') : '';
         image = headerIndices.image >= 0 ? (cols[headerIndices.image] || '') : '';
       } else if (
@@ -2113,7 +2133,7 @@ class AppStorage {
         number = parseInt(cols[0], 10);
         questionText = cols[1];
         rawAnswers = [cols[2], cols[3], cols[4], cols[5], cols[6], cols[7]];
-        correctSpec = cols[8] || 'A';
+        correctSpec = cols[8] || '';
         explanation = cols[9] || '';
         image = cols[10] || '';
       } else if (cols.length >= 6) {
@@ -2121,13 +2141,13 @@ class AppStorage {
           number = parseInt(cols[0], 10);
           questionText = cols[1];
           rawAnswers = [cols[2], cols[3], cols[4], cols[5]];
-          correctSpec = cols[6] || 'A';
+          correctSpec = cols[6] || '';
           explanation = cols[7] || '';
           image = cols[8] || '';
         } else {
           questionText = cols[0];
           rawAnswers = [cols[1], cols[2], cols[3], cols[4]];
-          correctSpec = cols[5] || 'A';
+          correctSpec = cols[5] || '';
           explanation = cols[6] || '';
           image = cols[7] || '';
         }
@@ -2137,45 +2157,59 @@ class AppStorage {
         correctSpec = cols[cols.length - 1];
       }
 
-      if (!questionText) continue;
-
-      // Richtige Antworten auswerten: Buchstaben (A, B), Nummern (1, 2) oder zusammengeschrieben (AB)
-      const correctUpper = correctSpec.toUpperCase().trim();
-      const correctTokens = correctUpper.split(/[,;\s/]+/).filter(Boolean);
-      const compactLettersOnly = /^[A-F]+$/.test(correctUpper);
-      const letterMap = ['A', 'B', 'C', 'D', 'E', 'F'];
-      const answers = [];
-
-      rawAnswers.forEach((ansText, idx) => {
-        if (!ansText) return;
-        const letter = letterMap[idx];
-        const idxStr = String(idx + 1);
-        const isCorrect =
-          correctTokens.includes(letter) ||
-          correctTokens.includes(idxStr) ||
-          (compactLettersOnly && correctUpper.includes(letter)) ||
-          (idx === 0 && !correctSpec);
-        answers.push({
-          text: ansText,
-          isCorrect
-        });
-      });
-
-      // Nur Fragen mit mindestens zwei Antworten; ohne erkannte Lösung gilt die erste Antwort als richtig
-      if (answers.length >= 2) {
-        if (!answers.some(a => a.isCorrect)) {
-          answers[0].isCorrect = true;
-        }
-        questions.push({
-          number,
-          question: questionText,
-          explanation,
-          image,
-          answers
-        });
+      // Zeilennummer wie in der Tabelle (Kopfzeile = Zeile 1)
+      const rowLabel = `Zeile ${i + 1 + (hasHeader ? 1 : 0)}`;
+      if (!questionText) {
+        rowErrors.push(`${rowLabel}: Der Fragetext fehlt.`);
+        continue;
       }
+
+      // Antworten mit ihrem Buchstaben merken; leere Zellen zählen nicht als Antwort
+      const letterMap = ['A', 'B', 'C', 'D', 'E', 'F'];
+      const filled = rawAnswers
+        .map((text, idx) => ({ text, letter: letterMap[idx] }))
+        .filter((a) => a.text);
+      if (filled.length < 2) {
+        rowErrors.push(`${rowLabel}: Mindestens 2 Antworten nötig.`);
+        continue;
+      }
+
+      // Lösung auswerten: Buchstaben (A, B), Nummern (1, 2), zusammengeschrieben (AB) oder „Antwort B“.
+      // Ohne eindeutige Lösung wird die Zeile abgelehnt, nie eine Antwort geraten.
+      const correctLetters = new Set();
+      let specError = '';
+      const tokens = correctSpec.toUpperCase().replace(/\b(?:ANTWORT|ANSWER)\b/g, ' ').split(/[,;\s/]+/).filter(Boolean);
+      if (!tokens.length) specError = 'Die richtige Antwort fehlt.';
+      for (const token of tokens) {
+        if (/^[1-6]$/.test(token)) {
+          correctLetters.add(letterMap[Number(token) - 1]);
+        } else if (/^[A-F]+$/.test(token)) {
+          token.split('').forEach((l) => correctLetters.add(l));
+        } else {
+          specError = `Die Lösung „${correctSpec}“ ist unklar.`;
+        }
+      }
+      const emptyRef = [...correctLetters].find((l) => !filled.some((a) => a.letter === l));
+      if (!specError && emptyRef) specError = `Die Lösung „${correctSpec}“ verweist auf die leere Antwort ${emptyRef}.`;
+      if (specError) {
+        rowErrors.push(`${rowLabel}: ${specError}`);
+        continue;
+      }
+
+      questions.push({
+        number,
+        question: questionText,
+        explanation,
+        image,
+        answers: filled.map((a) => ({ text: a.text, isCorrect: correctLetters.has(a.letter) }))
+      });
     }
 
+    if (rowErrors.length) {
+      const err = new Error(`Die Datei enthält Fehler. Es wurde nichts übernommen.\n${window.CatalogValidator.formatErrors(rowErrors)}`);
+      err.importErrors = rowErrors;
+      throw err;
+    }
     return questions;
   }
 

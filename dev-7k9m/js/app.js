@@ -4809,8 +4809,10 @@ class FeuerwehrApp {
           <div style="display:grid; grid-template-columns:110px 1fr; gap:10px; margin-bottom:12px;">
             <div class="input-group">
               <label>Frage-Nr.</label>
-              <input type="number" id="qmodal-num" class="form-input" value="${qData.number}"
-                     oninput="window._editingQuestionData.number = parseInt(this.value,10)||1" />
+              <input type="number" id="qmodal-num" class="form-input" value="${qData.number}" min="1" step="1"
+                     aria-describedby="qmodal-num-hint"
+                     oninput="window._editingQuestionData.number = Number(this.value); app.checkQuestionNumberInput()" />
+              <div id="qmodal-num-hint" role="alert" style="display:none; margin-top:4px; font-size:0.78rem; font-weight:700; color:var(--danger-label);"></div>
             </div>
             <div class="input-group">
               <label>Fragetext</label>
@@ -4886,7 +4888,27 @@ class FeuerwehrApp {
     `;
   }
 
-  // Prüft die Frage aus dem Editor (Text, mindestens 2 Antworten, eine richtig) und speichert sie sortiert
+  // Editor: markiert eine schon vergebene Fragenummer direkt beim Tippen
+  checkQuestionNumberInput() {
+    const cat = this.storage.getCatalogById(this.devEditingCatalogId);
+    const n = window._editingQuestionData && window._editingQuestionData.number;
+    const clash = cat && cat.questions.some((q, i) => q.number === n && i !== window._editingQuestionIdx);
+    this.showQuestionNumberHint(clash ? n : null);
+  }
+
+  // Editor: zeigt oder entfernt den Hinweis „Nummer schon vergeben“ am Nummernfeld
+  showQuestionNumberHint(duplicateNumber) {
+    const hint = document.getElementById('qmodal-num-hint');
+    const input = document.getElementById('qmodal-num');
+    if (!hint || !input) return;
+    const show = duplicateNumber !== null && duplicateNumber !== undefined;
+    hint.textContent = show ? `⚠️ Nr. ${duplicateNumber} ist schon vergeben.` : '';
+    hint.style.display = show ? 'block' : 'none';
+    input.style.borderColor = show ? 'var(--danger-label)' : '';
+    input.setAttribute('aria-invalid', show ? 'true' : 'false');
+  }
+
+  // Prüft die Frage aus dem Editor (gemeinsamer Prüfer, doppelte Nummer) und speichert sie sortiert
   saveQuestionFromModal() {
     const cat = this.storage.getCatalogById(this.devEditingCatalogId);
     const qData = window._editingQuestionData;
@@ -4911,12 +4933,22 @@ class FeuerwehrApp {
     }
 
     const finalQ = {
-      number: Number(qData.number) || (cat.questions.length + 1),
+      number: Number(qData.number),
       question: cleanQuestion,
       explanation: String(qData.explanation || '').trim(),
       image: qData.image || '',
       answers: validAnswers
     };
+
+    // Gemeinsamer Prüfer (Nummer, 2–6 Antworten …) und doppelte Nummer, bevor etwas gespeichert wird
+    const questionErrors = window.CatalogValidator.validateQuestion(finalQ, `Frage ${qData.number || '?'}`);
+    const clash = cat.questions.find((q, i) => q.number === finalQ.number && i !== window._editingQuestionIdx);
+    if (clash) questionErrors.push(`Die Nummer ${finalQ.number} ist schon an die Frage „${clash.question}“ vergeben.`);
+    if (questionErrors.length) {
+      this.showQuestionNumberHint(clash ? finalQ.number : null);
+      alert(`Die Frage wurde nicht gespeichert:\n${window.CatalogValidator.formatErrors(questionErrors)}`);
+      return;
+    }
 
     if (window._editingQuestionIdx >= 0) {
       cat.questions[window._editingQuestionIdx] = finalQ;
@@ -5079,13 +5111,21 @@ class FeuerwehrApp {
     const targetCat = this.storage.getCatalogs().find(c => c.id === this.devEditingCatalogId);
     const importMode = document.querySelector('input[name="dev-import-mode"]:checked')?.value || this.devImportMode || 'replace';
 
+    // Erst alle Zeilen bzw. Fragebögen prüfen, dann Vorschau; erst nach Bestätigung wird etwas geändert
     try {
       if (fileName.endsWith('.json')) {
-        const text = await file.text();
-        const imported = this.storage.importCatalogsFromJsonString(text, true);
-        this.devEditingCatalogId = imported[0].id;
-        this.selectedCatalogId = imported[0].id;
-        alert(`JSON-Import erfolgreich! ${imported.length} Fragebogen/Katalog(e) geladen.`);
+        const prepared = this.storage.prepareCatalogImport(await file.text());
+        const lines = prepared.map((cat) => {
+          const existing = this.storage.getCatalogById(cat.id);
+          return existing
+            ? `• „${cat.title}“: ${cat.questions.length} Fragen (ersetzt den vorhandenen Fragebogen mit ${existing.questions.length} Fragen)`
+            : `• „${cat.title}“: ${cat.questions.length} Fragen (neu)`;
+        });
+        if (!confirm(`${prepared.length} Fragebogen/Fragebögen aus „${file.name}“ übernehmen?\n${lines.join('\n')}`)) return;
+        this.storage.applyCatalogImport(prepared, true);
+        this.devEditingCatalogId = prepared[0].id;
+        this.selectedCatalogId = prepared[0].id;
+        alert(`JSON-Import erfolgreich! ${prepared.length} Fragebogen/Katalog(e) geladen.`);
       } else if (fileName.endsWith('.csv') || fileName.endsWith('.xlsx')) {
         if (!targetCat) {
           alert('Bitte wähle zuerst einen Ziel-Fragebogen aus.');
@@ -5099,9 +5139,16 @@ class FeuerwehrApp {
             ? 'Keine gültigen Fragen in der CSV-Datei erkannt.'
             : 'Keine Fragen in der Excel-Datei erkannt.');
         }
-        const mergeInfo = this.storage.mergeQuestionsIntoCatalog(targetCat, questions, importMode);
-        targetCat.updatedAt = new Date().toISOString().slice(0, 10);
-        this.storage.upsertCatalog(targetCat);
+        const plan = this.storage.prepareQuestionImport(targetCat, questions, importMode);
+        if (plan.errors.length) {
+          throw new Error(`Die Datei enthält Fehler. Es wurde nichts übernommen.\n${window.CatalogValidator.formatErrors(plan.errors)}`);
+        }
+        const mergeInfo = plan.info;
+        const preview = mergeInfo.mode === 'append'
+          ? `${mergeInfo.addedCount} Frage(n) aus „${file.name}“ an „${targetCat.title}“ anhängen (Nr. ${mergeInfo.startNumber}–${mergeInfo.endNumber})?`
+          : `${mergeInfo.addedCount} Frage(n) aus „${file.name}“ in „${targetCat.title}“ übernehmen? Die bisherigen ${plan.previousCount} Fragen werden ersetzt.`;
+        if (!confirm(preview)) return;
+        this.storage.upsertCatalog(plan.catalog);
         const sourceLabel = fileName.endsWith('.xlsx') ? ' aus Excel-Datei' : '';
         if (mergeInfo.mode === 'append') {
           alert(`${mergeInfo.addedCount} zusätzliche Frage(n)${sourceLabel} an „${targetCat.title}“ angehängt (Nr. ${mergeInfo.startNumber}–${mergeInfo.endNumber}, gesamt ${mergeInfo.totalCount} Fragen)!`);
