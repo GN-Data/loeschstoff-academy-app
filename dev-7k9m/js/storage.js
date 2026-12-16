@@ -662,8 +662,9 @@ class AppStorage {
     return true;
   }
 
-  // Speichert alle Profile; bei vollem Speicher werden alte Einzelauswertungen gekürzt und erneut gespeichert
-  saveProfiles() {
+  // Speichert alle Profile; bei vollem Speicher werden alte Einzelauswertungen gekürzt und erneut gespeichert.
+  // alertWhenFull: false, wenn der Aufrufer den vollen Speicher selbst sichtbar meldet.
+  saveProfiles({ alertWhenFull = true } = {}) {
     try {
       localStorage.setItem(STORAGE_KEYS.PROFILES, JSON.stringify(this.profiles));
     } catch (err) {
@@ -685,7 +686,7 @@ class AppStorage {
           return;
         } catch (_) {}
       }
-      if (typeof alert === 'function') {
+      if (alertWhenFull && typeof alert === 'function') {
         alert('Speicherplatz im Browser (localStorage) ist voll. Bitte nicht benötigte lokale Daten oder alte Profile entfernen.');
       }
       throw err;
@@ -887,7 +888,12 @@ class AppStorage {
   recordQuestionResult(catalogId, questionNumber, { correct, countAsPracticed }) {
     const profile = this.getActiveProfile();
     if (!profile) return;
+    this.applyQuestionResult(profile, catalogId, questionNumber, { correct, countAsPracticed });
+    this.saveProfiles();
+  }
 
+  // Trägt das Ergebnis einer Frage in ein Profil ein, ohne zu speichern
+  applyQuestionResult(profile, catalogId, questionNumber, { correct, countAsPracticed }) {
     const entry = this.getQuestionProgressEntry(profile, catalogId, questionNumber);
     if (correct) {
       entry.mistakeStreakNeeded = Math.max(0, entry.mistakeStreakNeeded - 1);
@@ -896,7 +902,6 @@ class AppStorage {
     }
     if (countAsPracticed) entry.practicedCount += 1;
     entry.updatedAt = new Date().toISOString();
-    this.saveProfiles();
   }
 
   // Prüft, ob eine Frage auf der Merkliste steht
@@ -921,6 +926,12 @@ class AppStorage {
   recordSessionHistory(sessionSummary) {
     const profile = this.getActiveProfile();
     if (!profile) return;
+    this.applySessionHistory(profile, sessionSummary);
+    this.saveProfiles();
+  }
+
+  // Trägt eine Runde in den Verlauf eines Profils ein, ohne zu speichern
+  applySessionHistory(profile, sessionSummary) {
     if (!Array.isArray(profile.history)) profile.history = [];
 
     profile.history.unshift({
@@ -939,7 +950,25 @@ class AppStorage {
     if (profile.history.length > 100) {
       profile.history = profile.history.slice(0, 100);
     }
-    this.saveProfiles();
+  }
+
+  // Speichert eine abgegebene Prüfung: Lernstand aller Fragen und Verlaufseintrag in einem Schreibvorgang.
+  // Bei vollem Speicher bleibt der alte Stand erhalten (auch im Arbeitsspeicher), damit ein erneuter Versuch
+  // genau einmal zählt. Liefert true bei Erfolg.
+  recordExamSubmission(catalogId, questionResults, sessionSummary) {
+    const profile = this.getActiveProfile();
+    if (!profile) return true;
+    const snapshot = JSON.stringify(this.profiles);
+
+    questionResults.forEach(r => this.applyQuestionResult(profile, catalogId, r.questionNumber, r));
+    this.applySessionHistory(profile, sessionSummary);
+    try {
+      this.saveProfiles({ alertWhenFull: false });
+      return true;
+    } catch (_) {
+      this.profiles = JSON.parse(snapshot);
+      return false;
+    }
   }
 
   // Setzt Lernstand und Verlauf eines Fragebogens zurück, auf Wunsch bleibt die Merkliste erhalten

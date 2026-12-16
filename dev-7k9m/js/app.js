@@ -71,6 +71,8 @@ class FeuerwehrApp {
     this.appLockValue = this.storage.getStoredAppLock();
     this.appLockCardValue = this.appLockValue;
     this.appLockDismissed = false;
+    // Prüfungsabgabe, die wegen vollem Speicher noch nicht gespeichert ist (Hinweis in der Auswertung)
+    this.pendingExamSave = null;
 
     // Zurückgehaltener Installationsdialog des Browsers (Android / Chrome)
     this.deferredInstallPrompt = null;
@@ -2002,15 +2004,15 @@ class FeuerwehrApp {
       passPercentage
     );
 
+    // Lernstand je Frage: Unbeantwortete Fragen zählen als Fehler, aber nicht als geübt.
+    const questionResults = this.session.items.map((item, i) => ({
+      questionNumber: item.questionNumber,
+      correct: score.results[i],
+      countAsPracticed: item.answers.some(a => a.selected)
+    }));
+
     const evaluatedItems = this.session.items.map((item, i) => {
       const isCorrect = score.results[i];
-
-      // Unbeantwortete Fragen zählen als Fehler, aber nicht als geübt.
-      this.storage.recordQuestionResult(this.session.catalogId, item.questionNumber, {
-        correct: isCorrect,
-        countAsPracticed: item.answers.some(a => a.selected)
-      });
-
       return {
         questionNumber: item.questionNumber,
         question: item.question,
@@ -2039,11 +2041,25 @@ class FeuerwehrApp {
       items: evaluatedItems
     };
 
-    this.storage.recordSessionHistory(resultObj);
+    // Lernstand und Verlauf in einem Schreibvorgang; bei vollem Speicher wird das Ergebnis trotzdem gezeigt
+    const saved = this.storage.recordExamSubmission(this.session.catalogId, questionResults, resultObj);
+    this.pendingExamSave = saved ? null : { catalogId: this.session.catalogId, questionResults, resultObj };
     this.lastResult = resultObj;
     this.resultFilter = 'all';
     this.session = null;
     window.scrollTo({ top: 0, behavior: 'smooth' });
+    this.render();
+  }
+
+  // Speichert eine Prüfungsabgabe erneut, die wegen vollem Speicher nicht gespeichert wurde
+  retryExamSave() {
+    const pending = this.pendingExamSave;
+    if (!pending) return;
+    if (this.storage.recordExamSubmission(pending.catalogId, pending.questionResults, pending.resultObj)) {
+      this.pendingExamSave = null;
+    } else {
+      alert('Der Speicher ist noch immer voll. Bitte nicht benötigte lokale Daten oder alte Profile entfernen und dann erneut speichern.');
+    }
     this.render();
   }
 
@@ -2955,7 +2971,17 @@ class FeuerwehrApp {
       return true;
     });
 
+    const unsaved = this.pendingExamSave && this.pendingExamSave.resultObj === res;
+
     return `
+      ${unsaved ? `
+        <div class="card" role="alert" style="border:2px solid var(--danger-border); background:var(--danger-bg); margin-bottom:16px;">
+          <p style="margin:0 0 12px 0; font-weight:700;">
+            ⚠️ Das Ergebnis wurde nicht gespeichert, weil der Speicher dieses Geräts voll ist. Lernstand und Verlauf sind unverändert.
+          </p>
+          <button class="btn btn-primary btn-block" onclick="app.retryExamSave()">💾 Erneut speichern</button>
+        </div>
+      ` : ''}
       <div class="result-hero ${res.passed ? 'passed' : 'failed'}">
         <div style="font-size:2.4rem;">${res.passed ? '🏆' : '⚠️'}</div>
         <h2 style="margin:6px 0 2px 0; font-size:1.5rem; font-weight:900;">
