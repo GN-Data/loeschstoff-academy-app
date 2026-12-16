@@ -13,13 +13,15 @@
   --border-selected-red: #FECACA;
 
   --text-main: #0F172A;
-  --text-muted: #64748B;
+  --text-muted: #5B6B80;
   --border-color: #E2E8F0;
   --input-border: #CBD5E1;
 
   --accent-text: var(--fw-red);
-  --danger-label: #DC2626;
+  --danger-label: #B91C1C;
   --exam-box-title: #EF4444;
+  /* Textfarbe für Erfolg/richtig (≥ 4,5 : 1 auf Karte, Hintergrund und --success-bg) */
+  --success-label: #15803D;
 
   --success-bg: #DCFCE7;
   --success-border: #16A34A;
@@ -57,6 +59,7 @@
   --accent-text: #FCA5A5;
   --danger-label: #FCA5A5;
   --exam-box-title: #F8FAFC;
+  --success-label: #4ADE80;
 
   --success-bg: rgba(22, 163, 74, 0.22);
   --success-border: #22C55E;
@@ -123,22 +126,47 @@ html, body {
   gap: 10px;
   cursor: pointer;
   min-width: 0;
+  flex: 1 1 auto;
+  touch-action: manipulation;
 }
 
+/* Header-Logo mit 5-Klick: schnelles Tippen darf weder zoomen noch Text markieren oder ein Kontextmenü öffnen (#203) */
 .brand-icon {
   width: 40px;
   height: 40px;
   border-radius: 10px;
+  object-fit: cover;
+  cursor: pointer;
   box-shadow: 0 2px 6px rgba(0,0,0,0.25);
   background: #fff;
   flex-shrink: 0;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
 }
+
 
 .brand-title {
   font-size: 1.02rem;
   font-weight: 800;
-  letter-spacing: -0.01em;
+  letter-spacing: 0.04em;
   line-height: 1.15;
+}
+
+.brand-title-sub {
+  font-weight: 600;
+  font-size: 0.82em;
+  opacity: 0.92;
+}
+
+.brand-slogan {
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  margin-top: 1px;
 }
 
 .header-actions {
@@ -180,6 +208,58 @@ html, body {
   font-size: 0.82rem;
   font-weight: 600;
   transition: transform 0.15s ease, background 0.15s ease;
+}
+
+.profile-pill {
+  min-width: 0;
+}
+
+.profile-name {
+  max-width: 140px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Schmale Handys: Slogan und Design-Text ausblenden, Profilname kürzer, damit sich nichts überdeckt (#165) */
+@media (max-width: 420px) {
+  .app-header {
+    padding-left: 12px;
+    padding-right: 12px;
+    gap: 8px;
+  }
+  .brand-slogan,
+  .theme-label {
+    display: none;
+  }
+  .theme-pill-btn {
+    padding: 6px 8px;
+  }
+  .profile-pill {
+    gap: 6px;
+  }
+  .profile-name {
+    max-width: 80px;
+  }
+}
+
+@media (max-width: 374px) {
+  .brand-wrap {
+    gap: 8px;
+  }
+  .brand-icon {
+    width: 34px;
+    height: 34px;
+  }
+  .brand-title {
+    font-size: 0.88rem;
+  }
+  .profile-name {
+    max-width: 52px;
+  }
+  .profile-caret {
+    display: none;
+  }
 }
 
 .profile-pill:hover {
@@ -273,7 +353,7 @@ html, body {
 }
 
 .nav-btn.active {
-  color: #EF4444;
+  color: var(--accent-text);
   font-weight: 700;
 }
 
@@ -319,9 +399,9 @@ html, body {
   font-weight: 700;
 }
 
-.badge-red { background: var(--fw-red-light); color: #EF4444; }
-[data-theme="dark"] .badge-red { background: var(--fw-red-light); color: #FCA5A5; border: 1px solid rgba(252, 165, 165, 0.28); }
-.badge-green { background: var(--success-bg); color: var(--success-border); }
+.badge-red { background: var(--fw-red-light); color: var(--danger-label); }
+[data-theme="dark"] .badge-red { border: 1px solid rgba(252, 165, 165, 0.28); }
+.badge-green { background: var(--success-bg); color: var(--success-label); }
 .badge-blue { background: var(--exam-bg); color: var(--exam-border); }
 .badge-slate { background: var(--bg-subtle); color: var(--text-muted); border: 1px solid var(--border-color); }
 
@@ -385,12 +465,11 @@ html, body {
 
 .btn-danger-outline {
   background: var(--bg-card);
-  color: #EF4444;
+  color: var(--danger-label);
   border: 1.5px solid rgba(239, 68, 68, 0.5);
 }
 
 [data-theme="dark"] .btn-danger-outline {
-  color: #FCA5A5;
   border-color: rgba(252, 165, 165, 0.45);
 }
 
@@ -724,7 +803,7 @@ html, body {
 }
 
 .answer-slot.practice-correct .slot-status {
-  color: var(--success-border);
+  color: var(--success-label);
 }
 
 /* PRACTICE MODE: Immediately RED when wrong answer clicked */
@@ -745,7 +824,7 @@ html, body {
 }
 
 .answer-slot.practice-wrong .slot-status {
-  color: var(--danger-border);
+  color: var(--danger-label);
 }
 
 /* EXAM MODE: Neutral cross-box selection [X] */
@@ -929,6 +1008,17 @@ html, body {
   font-weight: 700;
   cursor: pointer;
   white-space: nowrap;
+}
+
+/* Verlauf in der Statistik: kleinere Knöpfe, auf sehr schmalen Handys umbrechen statt abschneiden */
+.filter-tabs-compact {
+  flex-wrap: wrap;
+  overflow-x: visible;
+}
+
+.filter-tabs-compact .tab-btn {
+  padding: 8px 6px;
+  font-size: 0.78rem;
 }
 
 .tab-btn.active {

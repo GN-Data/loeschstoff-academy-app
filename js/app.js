@@ -13,6 +13,21 @@ class FeuerwehrApp {
   // Legt den Anfangszustand der Oberfläche fest und startet die App
   constructor() {
     this.storage = window.appStorage;
+    // Ergebnis der Live-Speicherung der Fragebögen nur im Hinweisfeld zeigen (kein Neuzeichnen, Eingaben bleiben)
+    this.storage.onCatalogSaveStatus = () => {
+      const box = document.getElementById('dev-catalog-save-status');
+      if (box) box.innerHTML = this.renderCatalogSaveStatus();
+    };
+    // Profile aus einem anderen Fenster übernommen: neu zeichnen, außer während einer laufenden Runde
+    this.storage.onProfilesChanged = () => {
+      if (this.session && !this.session.finished) return;
+      this.render();
+    };
+    // Dasselbe Profil wurde auch in einem anderen Fenster geändert: Hinweis oben zeigen, ohne Eingaben zu verlieren
+    this.storage.onProfileConflict = () => {
+      const box = document.getElementById('profile-conflict-box');
+      if (box) box.innerHTML = this.renderProfileConflictNotice();
+    };
     this.currentTab = 'home'; // 'home' | 'docs' | 'stats' | 'profiles' | 'admin' | 'dev' | 'install'
     this.selectedCatalogId = this.storage.getPreferredCatalogId();
     this.catalogProfileId = null; // Profil, zu dem die aktuelle Fragebogen-Auswahl gehört
@@ -29,6 +44,8 @@ class FeuerwehrApp {
     // Auswertung nach Übung oder Prüfung
     this.lastResult = null;
     this.resultFilter = 'all'; // 'all' | 'wrong' | 'correct'
+    this.historyFilter = 'all'; // Verlauf in der Statistik: 'all' | 'exam' | 'practice'
+    this.historyLimit = 20; // So viele Verlaufseinträge zeigt die Statistik, „Weitere anzeigen“ erhöht
 
     // Rollen, Admin- und Entwickler-Bereich, Einrichtung und Einführung
     this.adminUnlocked = false;
@@ -149,6 +166,8 @@ class FeuerwehrApp {
 
     if (this.storage.isDeviceAuthorized()) {
       this.requestPersistentStorage();
+      // Bereits freigeschaltet: ein erneut geöffneter Einladungslink wird nicht gebraucht
+      if (this.urlInviteToken) this.removeInviteFromAddress();
     }
 
     // Gültigen Fragebogen auswählen und sofort mit dem gemerkten Sperrwert zeichnen (kein Warten auf das Netz)
@@ -159,6 +178,7 @@ class FeuerwehrApp {
     }
 
     this.render();
+    this.finishExpiredRunningExam();
     this.refreshAppLockInBackground();
   }
 
@@ -432,6 +452,7 @@ class FeuerwehrApp {
         : 'Möchtest du die laufende Übung wirklich beenden?';
       if (!confirm(msg)) return;
       this.stopTimer();
+      this.storage.clearRunningSession(this.session.profileId);
       this.session = null;
     }
     this.lastResult = null;
@@ -585,7 +606,7 @@ class FeuerwehrApp {
 
     const parsed = this.parseInviteText(linkInput.value);
     let message = '';
-    let color = '#16A34A';
+    let color = 'var(--success-label)';
     if (parsed.inviteToken && parsed.pin) {
       pinInput.value = parsed.pin;
       message = '✅ Einladungslink und PIN erkannt';
@@ -600,6 +621,20 @@ class FeuerwehrApp {
     status.textContent = message;
     status.style.color = color;
     status.style.display = message ? 'block' : 'none';
+  }
+
+  // Entfernt Einladungs-Schlüssel (?token=, ?invite=, #token=, #invite=) und brand aus der Adresszeile,
+  // damit sie nicht in Verlauf oder Lesezeichen bleiben
+  removeInviteFromAddress() {
+    if (!window.location || !String(window.location.protocol).startsWith('http') || !window.history || !window.history.replaceState) return;
+    try {
+      const u = new URL(window.location.href);
+      u.searchParams.delete('token');
+      u.searchParams.delete('invite');
+      u.searchParams.delete('brand');
+      if (/^#(token|invite)=/.test(u.hash)) u.hash = '';
+      window.history.replaceState({}, '', u.toString());
+    } catch (_) {}
   }
 
   // Prüft die PIN vom Sperrbildschirm und schaltet das Gerät frei
@@ -622,16 +657,7 @@ class FeuerwehrApp {
     const res = this.storage.authorizeDevice(pin, token, brandingMode);
     if (res.success) {
       this.requestPersistentStorage();
-      // Token aus der Adresszeile entfernen, damit er nicht in Verlauf oder Lesezeichen bleibt
-      if (window.location && window.location.protocol.startsWith('http') && window.history && window.history.replaceState) {
-        try {
-          const u = new URL(window.location.href);
-          u.searchParams.delete('token');
-          u.searchParams.delete('invite');
-          u.searchParams.delete('brand');
-          window.history.replaceState({}, '', u.toString());
-        } catch (_) {}
-      }
+      this.removeInviteFromAddress();
       if (res.role === 'dev' || res.role === 'admin' || res.role === 'partner') {
         this.storage.markPrivilegedDevice(res.role);
       }
@@ -1393,7 +1419,9 @@ class FeuerwehrApp {
 
     this.session = {
       mode: 'practice',
+      profileId: profile.id,
       catalogId: catalog.id,
+      catalogHash: this.storage.getCatalogQuestionsHash(catalog),
       catalogTitle: catalog.title,
       modeLabel,
       startedAt: Date.now(),
@@ -1401,6 +1429,7 @@ class FeuerwehrApp {
       items,
       finished: false
     };
+    this.persistSession();
     this.lastResult = null;
     window.scrollTo({ top: 0, behavior: 'smooth' });
     this.render();
@@ -1810,7 +1839,9 @@ class FeuerwehrApp {
     const now = Date.now();
     this.session = {
       mode: 'exam',
+      profileId: profile.id,
       catalogId: catalog.id,
+      catalogHash: this.storage.getCatalogQuestionsHash(catalog),
       catalogTitle: catalog.title,
       modeLabel: `Prüfung (${randomQuestions.length} Fragen, mind. ${passPercentage}%)`,
       passPercentage,
@@ -1823,11 +1854,8 @@ class FeuerwehrApp {
       finished: false
     };
 
-    if (this.session.timeLimitSeconds > 0) {
-      this.timerInterval = setInterval(() => {
-        this.syncExamTimer();
-      }, 1000);
-    }
+    this.startExamTimer();
+    this.persistSession();
 
     this.lastResult = null;
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -1854,12 +1882,185 @@ class FeuerwehrApp {
     }
   }
 
+  // Startet den Prüfungs-Timer, wenn die Prüfung ein Zeitlimit hat
+  startExamTimer() {
+    this.stopTimer();
+    if (this.session && this.session.timeLimitSeconds > 0) {
+      this.timerInterval = setInterval(() => {
+        this.syncExamTimer();
+      }, 1000);
+    }
+  }
+
   // Hält den Prüfungs-Timer an
   stopTimer() {
     if (this.timerInterval) {
       clearInterval(this.timerInterval);
       this.timerInterval = null;
     }
+  }
+
+  // ==================== UNTERBROCHENE RUNDE FORTSETZEN ====================
+
+  // Sichert die laufende Runde unter dem Profil: Fragen, Antwort-Reihenfolge, Auswahl, Position, Endzeitpunkt.
+  // Der Lernstand wird dabei nicht geschrieben.
+  persistSession() {
+    const s = this.session;
+    if (!s || s.finished || !s.profileId) return;
+    const chosenKey = s.mode === 'practice' ? 'clicked' : 'selected';
+    this.storage.saveRunningSession(s.profileId, {
+      mode: s.mode,
+      catalogId: s.catalogId,
+      catalogHash: s.catalogHash,
+      catalogTitle: s.catalogTitle,
+      modeLabel: s.modeLabel,
+      passPercentage: s.passPercentage || 0,
+      timeLimitSeconds: s.timeLimitSeconds || 0,
+      endTimestamp: s.endTimestamp || 0,
+      startedAt: s.startedAt,
+      currentIndex: s.currentIndex,
+      items: s.items.map(it => ({
+        n: it.questionNumber,
+        order: it.answers.map(a => Number(String(a.id).replace('ans_', ''))),
+        chosen: it.answers.map((a, i) => (a[chosenKey] ? i : -1)).filter(i => i >= 0),
+        wrong: it.hadWrongClick === true,
+        mistake: it.mistakeRecorded === true,
+        done: it.completed === true,
+        recorded: it.recordedInStorage === true
+      }))
+    });
+  }
+
+  // Liefert die gesicherte Runde des aktiven Profils und ob sie noch zum Fragebogen passt
+  getResumableSession() {
+    const profile = this.storage.getActiveProfile();
+    const saved = profile ? this.storage.getRunningSession(profile.id) : null;
+    if (!saved) return null;
+    const catalog = this.storage.getCatalogById(saved.catalogId);
+    const fits = Boolean(catalog && this.getVisibleCatalogs().some(c => c.id === catalog.id) &&
+      this.storage.getCatalogQuestionsHash(catalog) === saved.catalogHash);
+    return { profileId: profile.id, saved, catalog, fits };
+  }
+
+  // Baut aus einer gesicherten Runde wieder eine Sitzung; null, wenn eine Frage fehlt
+  restoreSessionFrom(saved, catalog, profileId) {
+    const byNumber = new Map(catalog.questions.map(q => [q.number, q]));
+    const items = [];
+    for (const it of saved.items) {
+      const q = byNumber.get(it.n);
+      if (!q || !Array.isArray(it.order) || it.order.some(i => !q.answers[i])) return null;
+      const chosen = new Set(it.chosen || []);
+      const answers = it.order.map((idx, pos) => {
+        const a = { id: 'ans_' + idx, text: q.answers[idx].text, isCorrect: Boolean(q.answers[idx].isCorrect) };
+        a[saved.mode === 'practice' ? 'clicked' : 'selected'] = chosen.has(pos);
+        return a;
+      });
+      const item = { questionNumber: q.number, question: q.question, explanation: q.explanation || '', image: q.image || '', answers };
+      if (saved.mode === 'practice') {
+        Object.assign(item, { hadWrongClick: it.wrong === true, mistakeRecorded: it.mistake === true, completed: it.done === true, recordedInStorage: it.recorded === true });
+      }
+      items.push(item);
+    }
+    if (items.length === 0) return null;
+    const timeLimitSeconds = Number(saved.timeLimitSeconds) || 0;
+    const endTimestamp = Number(saved.endTimestamp) || 0;
+    return {
+      mode: saved.mode === 'exam' ? 'exam' : 'practice',
+      profileId,
+      catalogId: catalog.id,
+      catalogHash: saved.catalogHash,
+      catalogTitle: catalog.title,
+      modeLabel: saved.modeLabel || '',
+      passPercentage: Number(saved.passPercentage) || 0,
+      timeLimitSeconds,
+      remainingSeconds: endTimestamp > 0 ? Math.max(0, Math.ceil((endTimestamp - Date.now()) / 1000)) : timeLimitSeconds,
+      endTimestamp,
+      startedAt: Number(saved.startedAt) || Date.now(),
+      currentIndex: Math.min(Math.max(0, Number(saved.currentIndex) || 0), items.length - 1),
+      items,
+      finished: false
+    };
+  }
+
+  // Setzt die unterbrochene Runde fort. Die Prüfungszeit läuft ab dem ursprünglichen Endzeitpunkt weiter;
+  // ist sie inzwischen abgelaufen, wird direkt ausgewertet.
+  resumeRunningSession() {
+    const info = this.getResumableSession();
+    if (!info) return;
+    const session = info.fits ? this.restoreSessionFrom(info.saved, info.catalog, info.profileId) : null;
+    if (!session) {
+      this.storage.clearRunningSession(info.profileId);
+      alert('Der Fragebogen wurde inzwischen geändert oder gelöscht. Die unterbrochene Runde wurde verworfen.');
+      this.render();
+      return;
+    }
+    this.selectedCatalogId = session.catalogId;
+    this.currentTab = 'home';
+    this.lastResult = null;
+    this.session = session;
+    if (session.mode === 'exam' && session.endTimestamp > 0 && session.endTimestamp <= Date.now()) {
+      alert('Die Prüfungszeit ist während der Unterbrechung abgelaufen. Deine Prüfung wird jetzt ausgewertet.');
+      this.finishExam(true);
+      return;
+    }
+    if (session.mode === 'exam') this.startExamTimer();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    this.render();
+    this.scrollToQuestionCard();
+  }
+
+  // Verwirft die unterbrochene Runde nach Rückfrage; der Lernstand bleibt unverändert
+  discardRunningSession() {
+    const info = this.getResumableSession();
+    if (!info) return;
+    const what = info.saved.mode === 'exam' ? 'Prüfung' : 'Übung';
+    if (info.fits && !confirm(`Unterbrochene ${what} wirklich verwerfen?`)) return;
+    this.storage.clearRunningSession(info.profileId);
+    this.render();
+  }
+
+  // Wertet beim Start eine Prüfung aus, deren Zeit während der Unterbrechung abgelaufen ist
+  finishExpiredRunningExam() {
+    if (this.session || this.isAppLockActive() || !this.storage.isDeviceAuthorized()) return;
+    const info = this.getResumableSession();
+    if (!info || !info.fits || info.saved.mode !== 'exam') return;
+    const end = Number(info.saved.endTimestamp) || 0;
+    if (end > 0 && end <= Date.now()) this.resumeRunningSession();
+  }
+
+  // Karte auf der Startseite: unterbrochene Runde fortsetzen oder verwerfen
+  renderResumeSessionCard() {
+    if (this.session) return '';
+    const info = this.getResumableSession();
+    if (!info) return '';
+    const saved = info.saved;
+    const what = saved.mode === 'exam' ? 'Prüfung' : 'Übung';
+    if (!info.fits) {
+      return `
+        <div class="card" role="status" style="border:2px solid var(--exam-border);">
+          <p style="margin:0 0 12px 0; font-weight:700;">⚠️ Deine unterbrochene ${what} passt nicht mehr zum Fragebogen, weil er geändert oder gelöscht wurde.</p>
+          <button class="btn btn-outline btn-block" onclick="app.discardRunningSession()">OK, verwerfen</button>
+        </div>
+      `;
+    }
+    const total = saved.items.length;
+    const answered = saved.items.filter(it => (it.chosen || []).length > 0).length;
+    const end = Number(saved.endTimestamp) || 0;
+    const timeText = end > 0
+      ? ` · Restzeit ${this.formatSeconds(Math.max(0, Math.ceil((end - Date.now()) / 1000)))}`
+      : '';
+    return `
+      <div class="card" role="status" style="border:2px solid var(--exam-border);">
+        <h3 style="margin:0 0 4px 0; font-size:1.05rem;">⏸ Unterbrochene ${what}</h3>
+        <p style="margin:0 0 12px 0; font-size:0.9rem; color:var(--text-muted);">
+          ${this.escapeHtml(info.catalog.title)} · Frage ${Math.min(total, (Number(saved.currentIndex) || 0) + 1)} von ${total} · ${answered} beantwortet${timeText}
+        </p>
+        <div style="display:flex; gap:10px; flex-wrap:wrap;">
+          <button class="btn btn-outline" style="flex:1; white-space:nowrap;" onclick="app.discardRunningSession()">🗑 Verwerfen</button>
+          <button class="btn btn-success" style="flex:1; white-space:nowrap;" onclick="app.resumeRunningSession()">▶ Fortsetzen</button>
+        </div>
+      </div>
+    `;
   }
 
   // ==================== BEDIENUNG IN ÜBUNG UND PRÜFUNG ====================
@@ -1896,12 +2097,11 @@ class FeuerwehrApp {
       if (allCorrectClicked) {
         currentItem.completed = true;
       }
-
-      this.render();
     } else {
       ans.selected = !ans.selected;
-      this.render();
     }
+    this.persistSession();
+    this.render();
   }
 
   // Weiter zur nächsten Frage; nach der letzten Frage folgt die Auswertung
@@ -1923,6 +2123,7 @@ class FeuerwehrApp {
 
     if (this.session.currentIndex < this.session.items.length - 1) {
       this.session.currentIndex++;
+      this.persistSession();
       this.render();
       this.scrollToQuestionCard();
     } else {
@@ -1939,6 +2140,7 @@ class FeuerwehrApp {
     if (!this.session) return;
     if (this.session.currentIndex > 0) {
       this.session.currentIndex--;
+      this.persistSession();
       this.render();
       this.scrollToQuestionCard();
     }
@@ -1962,6 +2164,7 @@ class FeuerwehrApp {
     if (!this.session || this.session.mode !== 'exam') return;
     if (index >= 0 && index < this.session.items.length) {
       this.session.currentIndex = index;
+      this.persistSession();
       this.render();
     }
   }
@@ -1987,6 +2190,7 @@ class FeuerwehrApp {
         explanation: item.explanation,
         isCorrect,
         answers: item.answers.map(a => ({
+          idx: Number(String(a.id).replace('ans_', '')),
           text: a.text,
           isCorrect: a.isCorrect,
           userSelected: a.clicked
@@ -2010,6 +2214,7 @@ class FeuerwehrApp {
     };
 
     this.storage.recordSessionHistory(resultObj);
+    this.storage.clearRunningSession(this.session.profileId);
     this.lastResult = resultObj;
     this.resultFilter = 'all';
     this.session = null;
@@ -2056,6 +2261,7 @@ class FeuerwehrApp {
         explanation: item.explanation,
         isCorrect,
         answers: item.answers.map(a => ({
+          idx: Number(String(a.id).replace('ans_', '')),
           text: a.text,
           isCorrect: a.isCorrect,
           userSelected: a.selected
@@ -2081,6 +2287,8 @@ class FeuerwehrApp {
     // Lernstand und Verlauf in einem Schreibvorgang; bei vollem Speicher wird das Ergebnis trotzdem gezeigt
     const saved = this.storage.recordExamSubmission(this.session.catalogId, questionResults, resultObj);
     this.pendingExamSave = saved ? null : { catalogId: this.session.catalogId, questionResults, resultObj };
+    // Die Abgabe ist erfolgt (das Ergebnis bleibt bei Speicherproblemen in pendingExamSave), die Runde ist vorbei
+    this.storage.clearRunningSession(this.session.profileId);
     this.lastResult = resultObj;
     this.resultFilter = 'all';
     this.session = null;
@@ -2095,7 +2303,9 @@ class FeuerwehrApp {
     if (this.storage.recordExamSubmission(pending.catalogId, pending.questionResults, pending.resultObj)) {
       this.pendingExamSave = null;
     } else {
-      alert('Der Speicher ist noch immer voll. Bitte nicht benötigte lokale Daten oder alte Profile entfernen und dann erneut speichern.');
+      if (!this.storage.profileConflict) {
+        alert('Der Speicher ist noch immer voll. Bitte nicht benötigte lokale Daten oder alte Profile entfernen und dann erneut speichern.');
+      }
     }
     this.render();
   }
@@ -2344,7 +2554,8 @@ class FeuerwehrApp {
     const activeProfile = this.storage.getActiveProfile();
     const appConfig = this.storage.getAppConfig();
     const themeMode = this.storage.getTheme();
-    const themeIcon = themeMode === 'light' ? '☀️ Hell' : (themeMode === 'dark' ? '🌙 Dunkel' : '🌓 Auto');
+    const themeIcon = themeMode === 'light' ? '☀️' : (themeMode === 'dark' ? '🌙' : '🌓');
+    const themeLabel = themeMode === 'light' ? 'Hell' : (themeMode === 'dark' ? 'Dunkel' : 'Auto');
     const initials = activeProfile
       ? activeProfile.name.split(/\s+/).map(p => p[0]).join('').toUpperCase().slice(0, 2)
       : '?';
@@ -2353,31 +2564,32 @@ class FeuerwehrApp {
       <div class="app-shell">
         <header class="app-header">
           <div class="brand-wrap" onclick="app.switchTab('home')">
-            <img src="assets/app-logo.jpg" alt="LÖSCHSTOFF ACADEMY Logo" class="brand-icon" style="object-fit:cover; cursor:pointer; border-radius:10px;"
+            <img src="assets/app-logo.jpg" alt="LÖSCHSTOFF ACADEMY Logo" class="brand-icon" draggable="false"
                  onclick="app.handleLogoSecretClick(event)" title="LÖSCHSTOFF ACADEMY – Wissen. Trainieren. Einsatzbereit." />
-            <div>
-              <div class="brand-title" style="letter-spacing:0.04em;">LÖSCHSTOFF <span style="font-weight:600; font-size:0.82em; opacity:0.92;">ACADEMY</span></div>
-              <div style="font-size:0.65rem; font-weight:700; letter-spacing:0.08em; opacity:0.85; text-transform:uppercase; margin-top:1px;">
-                Wissen. Trainieren. Einsatzbereit.
-              </div>
+            <div class="brand-text">
+              <div class="brand-title">LÖSCHSTOFF <span class="brand-title-sub">ACADEMY</span></div>
+              <div class="brand-slogan">Wissen. Trainieren. Einsatzbereit.</div>
             </div>
           </div>
           <div class="header-actions">
-            <button class="theme-pill-btn" onclick="app.cycleTheme()" title="Design umschalten (Hell / Dunkel / Automatisch)">
-              <span>${themeIcon}</span>
+            <button class="theme-pill-btn" onclick="app.cycleTheme()" title="Design umschalten (Hell / Dunkel / Automatisch)"
+                    aria-label="Design: ${themeLabel}. Umschalten">
+              <span aria-hidden="true">${themeIcon}</span><span class="theme-label" aria-hidden="true">${themeLabel}</span>
             </button>
-            <button class="profile-pill" onclick="app.switchTab('profiles')" title="Profil wechseln oder verwalten">
-              <span class="profile-avatar" style="background:${activeProfile ? activeProfile.color : '#64748B'}">
+            <button class="profile-pill" onclick="app.switchTab('profiles')" title="Profil wechseln oder verwalten"
+                    aria-label="Profil: ${activeProfile ? this.escapeHtml(activeProfile.name) : 'kein Profil'}. Wechseln oder verwalten">
+              <span class="profile-avatar" style="background:${activeProfile ? activeProfile.color : '#64748B'}" aria-hidden="true">
                 ${this.escapeHtml(initials)}
               </span>
-              <span>${activeProfile ? this.escapeHtml(activeProfile.name) : 'Profil'} ▾</span>
+              <span class="profile-name" aria-hidden="true">${activeProfile ? this.escapeHtml(activeProfile.name) : 'Profil'}</span><span class="profile-caret" aria-hidden="true">▾</span>
             </button>
           </div>
         </header>
 
         <main class="main-content">
+          <div id="profile-conflict-box">${this.renderProfileConflictNotice()}</div>
           ${this.renderMainView()}
-          <footer style="text-align:center; padding:18px 12px 8px 12px; font-size:0.76rem; color:var(--text-muted); opacity:0.85;">
+          <footer style="text-align:center; padding:18px 12px 8px 12px; font-size:0.76rem; color:var(--text-muted);">
             <strong>LÖSCHSTOFF ACADEMY</strong> · Wissen. Trainieren. Einsatzbereit.<br/>
             Entwickelt von <strong>Nico Galicki</strong>
           </footer>
@@ -2388,6 +2600,28 @@ class FeuerwehrApp {
     `;
     this.showCatalogUpdatePopupIfNeeded();
     this.scheduleInviteExpiryRefresh();
+  }
+
+  // Hinweis, wenn dasselbe Profil in einem anderen Fenster geändert wurde; die Änderung hier ist noch nicht gespeichert
+  renderProfileConflictNotice() {
+    if (!this.storage.profileConflict) return '';
+    return `
+      <div class="card" role="alert" style="border:2px solid var(--danger-border); background:var(--danger-bg); margin-bottom:16px;">
+        <p style="margin:0 0 12px 0; font-weight:700;">
+          ⚠️ Dieses Profil wurde gleichzeitig in einem anderen Fenster geändert. Die letzte Änderung hier ist nicht gespeichert.
+        </p>
+        <p style="margin:0 0 12px 0; font-size:0.9rem;">
+          Übernimm den Stand aus dem anderen Fenster und arbeite nur in einem Fenster weiter.${this.pendingExamSave ? ' Das Prüfungsergebnis bleibt erhalten und lässt sich danach erneut speichern.' : ''}
+        </p>
+        <button class="btn btn-primary btn-block" onclick="app.adoptProfilesFromOtherWindow()">🔄 Stand aus dem anderen Fenster übernehmen</button>
+      </div>
+    `;
+  }
+
+  // Übernimmt nach einem Konflikt den gespeicherten Stand des anderen Fensters
+  adoptProfilesFromOtherWindow() {
+    this.storage.adoptStoredProfiles();
+    this.render();
   }
 
   // Navigation unten; Admin und Entwickler nur, wenn freigeschaltet
@@ -2550,6 +2784,7 @@ class FeuerwehrApp {
     const fwName = appConfig.feuerwehrName || 'Freiwillige Feuerwehr';
 
     return `
+      ${this.renderResumeSessionCard()}
       <!-- STARTSEITEN-BANNER MIT EIGENEM FEUERWEHR-LOGO / WAPPEN -->
       <div class="card" style="background:linear-gradient(135deg, #1E293B 0%, #0F172A 100%); color:#FFF; border:none; padding:18px 20px;">
         <div style="display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap;">
@@ -2667,7 +2902,7 @@ class FeuerwehrApp {
           ${activeCatalog && stats ? `
             <div style="margin-top:14px; padding-top:14px; border-top:1px solid var(--border-color);">
               <div style="display:flex; justify-content:space-between; font-size:0.8rem; font-weight:700; margin-bottom:6px;">
-                <span style="color:#16A34A;">✓ ${stats.masteredCount} Sicher gewusst</span>
+                <span style="color:var(--success-label);">✓ ${stats.masteredCount} Sicher gewusst</span>
                 <span style="color:var(--danger-label);">✗ ${stats.wrongCount} Fehlerfragen</span>
                 <span style="color:var(--text-muted);">○ ${stats.unseenCount} Offen</span>
               </div>
@@ -2802,7 +3037,7 @@ class FeuerwehrApp {
 
               ${stats?.lastExam ? `
                 <div style="font-size:0.8rem; color:var(--text-muted); margin-bottom:8px;">
-                  Letzte Prüfung: <strong style="color:${stats.lastExam.passed ? '#16A34A' : 'var(--danger-label)'}">
+                  Letzte Prüfung: <strong style="color:${stats.lastExam.passed ? 'var(--success-label)' : 'var(--danger-label)'}">
                     ${stats.lastExam.percentage}% (${stats.lastExam.passed ? 'Bestanden' : 'Nicht bestanden'})
                   </strong>
                 </div>
@@ -3014,7 +3249,9 @@ class FeuerwehrApp {
       ${unsaved ? `
         <div class="card" role="alert" style="border:2px solid var(--danger-border); background:var(--danger-bg); margin-bottom:16px;">
           <p style="margin:0 0 12px 0; font-weight:700;">
-            ⚠️ Das Ergebnis wurde nicht gespeichert, weil der Speicher dieses Geräts voll ist. Lernstand und Verlauf sind unverändert.
+            ${this.storage.profileConflict
+              ? '⚠️ Das Ergebnis wurde nicht gespeichert, weil dieses Profil gleichzeitig in einem anderen Fenster geändert wurde. Lernstand und Verlauf sind unverändert.'
+              : '⚠️ Das Ergebnis wurde nicht gespeichert, weil der Speicher dieses Geräts voll ist. Lernstand und Verlauf sind unverändert.'}
           </p>
           <button class="btn btn-primary btn-block" onclick="app.retryExamSave()">💾 Erneut speichern</button>
         </div>
@@ -3036,7 +3273,7 @@ class FeuerwehrApp {
 
       <div class="stats-kpi-grid">
         <div class="kpi-box">
-          <div class="kpi-val" style="color:#16A34A;">${res.correctCount}</div>
+          <div class="kpi-val" style="color:var(--success-label);">${res.correctCount}</div>
           <div class="kpi-lbl">✓ Richtige Fragen</div>
         </div>
         <div class="kpi-box">
@@ -3085,6 +3322,21 @@ class FeuerwehrApp {
             Keine Fragen in dieser Filter-Ansicht.
           </p>
         ` : filteredItems.map(item => {
+          if (item.missing) {
+            return `
+          <div class="review-item ${item.isCorrect ? 'review-correct' : 'review-wrong'}">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+              <span style="font-weight:800; font-size:0.84rem; color:var(--text-main);">Frage Nr. ${item.questionNumber}</span>
+              <span class="badge ${item.isCorrect ? 'badge-green' : 'badge-red'}">
+                ${item.isCorrect ? '✓ Richtig beantwortet' : '✗ Falsch / Mit Fehler'}
+              </span>
+            </div>
+            <p style="margin:8px 0 0 0; font-size:0.85rem; color:var(--text-muted);">
+              Diese Frage gibt es im Fragebogen nicht mehr. Text und Antworten lassen sich deshalb nicht anzeigen.
+            </p>
+          </div>
+        `;
+          }
           const itemImg = item.image || (evalCatalog?.questions?.find(q => q.number === item.questionNumber)?.image) || '';
           return `
           <div class="review-item ${item.isCorrect ? 'review-correct' : 'review-wrong'}">
@@ -3171,6 +3423,9 @@ class FeuerwehrApp {
     }
 
     const stats = this.storage.getCatalogStatsForProfile(catalog?.id, profile);
+    const historyShown = this.historyFilter === 'all'
+      ? stats.history
+      : stats.history.filter(h => (h.mode === 'exam') === (this.historyFilter === 'exam'));
     const correctPct = stats.totalQuestions > 0 ? Math.round((stats.masteredCount / stats.totalQuestions) * 100) : 0;
     const wrongPct = stats.totalQuestions > 0 ? Math.round((stats.wrongCount / stats.totalQuestions) * 100) : 0;
 
@@ -3181,7 +3436,7 @@ class FeuerwehrApp {
             <h2 class="card-title">📊 Statistik für ${this.escapeHtml(profile.name)}</h2>
             <p class="card-subtitle">Persönlicher Lernfortschritt & Prüfungsergebnisse</p>
           </div>
-          <select class="form-select" style="width:auto; font-weight:700; font-size:0.85rem;"
+          <select class="form-select" aria-label="Fragebogen für die Statistik wählen" style="width:auto; font-weight:700; font-size:0.85rem;"
                   onchange="app.selectCatalog(this.value)">
             ${catalogs.map(c => `
               <option value="${this.escapeHtml(c.id)}" ${c.id === catalog?.id ? 'selected' : ''}>
@@ -3193,7 +3448,7 @@ class FeuerwehrApp {
 
         <div class="stats-kpi-grid">
           <div class="kpi-box">
-            <div class="kpi-val" style="color:#16A34A;">${stats.masteredPercent}%</div>
+            <div class="kpi-val" style="color:var(--success-label);">${stats.masteredPercent}%</div>
             <div class="kpi-lbl">Katalog gemeistert (${stats.masteredCount}/${stats.totalQuestions})</div>
           </div>
           <div class="kpi-box">
@@ -3208,7 +3463,7 @@ class FeuerwehrApp {
 
         <div style="margin-bottom:12px;">
           <div style="display:flex; justify-content:space-between; font-size:0.82rem; font-weight:700; margin-bottom:6px;">
-            <span style="color:#16A34A;">✓ Sicher gewusst: ${stats.masteredCount}</span>
+            <span style="color:var(--success-label);">✓ Sicher gewusst: ${stats.masteredCount}</span>
             <span style="color:var(--danger-label);">✗ Fehlerfragen: ${stats.wrongCount}</span>
             <span style="color:var(--text-muted);">○ Noch offen: ${stats.unseenCount}</span>
           </div>
@@ -3223,7 +3478,7 @@ class FeuerwehrApp {
             <button class="btn btn-primary btn-sm" data-cat-id="${this.escapeHtml(catalog.id)}" onclick="app.startWrongQuestionsPractice(this.dataset.catId)">
               🎯 ${stats.wrongCount} Problemfrage(n) jetzt üben
             </button>
-          ` : `<span style="font-size:0.82rem; color:#16A34A; font-weight:700;">Keine offenen Fehlerfragen!</span>`}
+          ` : `<span style="font-size:0.82rem; color:var(--success-label); font-weight:700;">Keine offenen Fehlerfragen!</span>`}
 
           <button class="btn btn-danger-outline btn-sm"
                   data-cat-id="${this.escapeHtml(catalog.id)}"
@@ -3242,8 +3497,24 @@ class FeuerwehrApp {
             Noch keine abgeschlossenen Durchgänge für diesen Fragebogen vorhanden.
           </p>
         ` : `
+          <div class="filter-tabs filter-tabs-compact">
+            <button class="tab-btn ${this.historyFilter === 'all' ? 'active' : ''}" onclick="app.setHistoryFilter('all')">
+              Alle (${stats.history.length})
+            </button>
+            <button class="tab-btn ${this.historyFilter === 'exam' ? 'active' : ''}" onclick="app.setHistoryFilter('exam')">
+              Prüfungen (${stats.history.filter(h => h.mode === 'exam').length})
+            </button>
+            <button class="tab-btn ${this.historyFilter === 'practice' ? 'active' : ''}" onclick="app.setHistoryFilter('practice')">
+              Übungen (${stats.history.filter(h => h.mode !== 'exam').length})
+            </button>
+          </div>
           <div style="display:flex; flex-direction:column; gap:10px;">
-            ${stats.history.slice(0, 20).map((h) => `
+            ${historyShown.length === 0 ? `
+              <p style="color:var(--text-muted); font-size:0.88rem; text-align:center; padding:8px 0; margin:0;">
+                Keine Einträge in dieser Ansicht.
+              </p>
+            ` : ''}
+            ${historyShown.slice(0, this.historyLimit).map((h) => `
               <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; padding:12px; border-radius:var(--radius-md); border:1px solid var(--border-color); background:var(--bg-subtle);">
                 <div>
                   <div style="display:flex; align-items:center; gap:6px; margin-bottom:3px;">
@@ -3260,7 +3531,7 @@ class FeuerwehrApp {
                   <span class="badge ${h.passed ? 'badge-green' : 'badge-red'}">
                     ${h.passed ? 'Bestanden' : 'Nicht best.'}
                   </span>
-                  ${Array.isArray(h.items) ? `
+                  ${this.storage.historyEntryHasDetails(h) ? `
                     <button class="btn btn-outline btn-sm"
                             data-session-id="${this.escapeHtml(h.id)}"
                             onclick="app.viewHistorySession(this.dataset.sessionId)">
@@ -3270,10 +3541,28 @@ class FeuerwehrApp {
                 </div>
               </div>
             `).join('')}
+            ${historyShown.length > this.historyLimit ? `
+              <button class="btn btn-outline btn-block" onclick="app.showMoreHistory()">
+                Weitere anzeigen (${historyShown.length - this.historyLimit} älter)
+              </button>
+            ` : ''}
           </div>
         `}
       </div>
     `;
+  }
+
+  // Wählt, welche Verlaufseinträge die Statistik zeigt (alle, Prüfungen, Übungen)
+  setHistoryFilter(filter) {
+    this.historyFilter = filter;
+    this.historyLimit = 20;
+    this.render();
+  }
+
+  // Zeigt im Verlauf der Statistik 20 weitere ältere Einträge
+  showMoreHistory() {
+    this.historyLimit += 20;
+    this.render();
   }
 
   // Öffnet eine frühere Übung oder Prüfung aus dem Verlauf in der Auswertung
@@ -3282,7 +3571,7 @@ class FeuerwehrApp {
     if (!profile || !Array.isArray(profile.history)) return;
     const found = profile.history.find(h => h.id === sessionId);
     if (found) {
-      this.lastResult = found;
+      this.lastResult = this.storage.expandHistoryEntry(found);
       this.resultFilter = 'all';
       window.scrollTo({ top: 0, behavior: 'smooth' });
       this.render();
@@ -3522,6 +3811,24 @@ class FeuerwehrApp {
   // ==================== ANSICHT 7: ENTWICKLER-BEREICH (ROOT / CODE / EXPORT) ====================
 
   // Entwickler-Bereich: Export-Toolbar, Branding, Fragebogen-Editor mit Import, Dokumente, Entwickler-PIN
+  // Entwickler-Reiter: dauerhafter Hinweis, solange die Fragebögen nicht über server.js gespeichert wurden
+  // oder der Browserspeicher voll ist
+  renderCatalogSaveStatus() {
+    const notes = [];
+    if (this.storage.catalogSaveError) {
+      notes.push(`<strong>⚠️ Fragebögen nur im Browser gespeichert, nicht in den Projektdateien. Läuft START_APP.bat?</strong> (Fehler: ${this.escapeHtml(this.storage.catalogSaveError)}) Die nächste Änderung versucht es erneut.`);
+    }
+    if (this.storage.catalogBrowserStorageFull) {
+      notes.push('<strong>Browserspeicher voll.</strong> Die Fragebögen werden nur noch über server.js in data/ gespeichert.');
+    }
+    if (!notes.length) return '';
+    return `
+      <div role="alert" style="margin-bottom:14px; padding:10px 12px; border-radius:8px; border:1.5px solid var(--danger-label); font-size:0.86rem; line-height:1.5; color:var(--text-main);">
+        ${notes.join('<br/>')}
+      </div>
+    `;
+  }
+
   renderDeveloperView() {
     if (!this.devUnlocked) {
       return this.renderHomeView();
@@ -3538,6 +3845,7 @@ class FeuerwehrApp {
     const btnStyleJson = 'background:#FFFFFF; color:#0F172A; border:1px solid #CBD5E1; font-weight:700; font-size:0.8rem; padding:6px 10px; border-radius:6px; cursor:pointer; box-shadow:0 1px 3px rgba(0,0,0,0.08);';
 
     return `
+      <div id="dev-catalog-save-status">${this.renderCatalogSaveStatus()}</div>
       <!-- TOP BAR ENTWICKLER -->
       <div class="card" style="background:var(--bg-card); color:var(--text-main); border:1.5px solid var(--border-color); padding:16px; box-shadow:var(--shadow-md);">
         <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:12px; margin-bottom:14px;">
@@ -3966,7 +4274,9 @@ class FeuerwehrApp {
     }
     this.appLockCardValue = value;
     this.closeModal();
-    alert('Gespeichert. Die Sperre wirkt, sobald die Änderung in main gemergt ist.');
+    alert(value === 'keine'
+      ? 'Gespeichert. Die Sperre ist aufgehoben, sobald die Änderung in main gemergt ist.'
+      : 'Gespeichert. Die Sperre wirkt, sobald die Änderung in main gemergt ist.');
     this.render();
   }
 
@@ -4776,8 +5086,10 @@ class FeuerwehrApp {
           <div style="display:grid; grid-template-columns:110px 1fr; gap:10px; margin-bottom:12px;">
             <div class="input-group">
               <label>Frage-Nr.</label>
-              <input type="number" id="qmodal-num" class="form-input" value="${qData.number}"
-                     oninput="window._editingQuestionData.number = parseInt(this.value,10)||1" />
+              <input type="number" id="qmodal-num" class="form-input" value="${qData.number}" min="1" step="1"
+                     aria-describedby="qmodal-num-hint"
+                     oninput="window._editingQuestionData.number = Number(this.value); app.checkQuestionNumberInput()" />
+              <div id="qmodal-num-hint" role="alert" style="display:none; margin-top:4px; font-size:0.78rem; font-weight:700; color:var(--danger-label);"></div>
             </div>
             <div class="input-group">
               <label>Fragetext</label>
@@ -4853,7 +5165,27 @@ class FeuerwehrApp {
     `;
   }
 
-  // Prüft die Frage aus dem Editor (Text, mindestens 2 Antworten, eine richtig) und speichert sie sortiert
+  // Editor: markiert eine schon vergebene Fragenummer direkt beim Tippen
+  checkQuestionNumberInput() {
+    const cat = this.storage.getCatalogById(this.devEditingCatalogId);
+    const n = window._editingQuestionData && window._editingQuestionData.number;
+    const clash = cat && cat.questions.some((q, i) => q.number === n && i !== window._editingQuestionIdx);
+    this.showQuestionNumberHint(clash ? n : null);
+  }
+
+  // Editor: zeigt oder entfernt den Hinweis „Nummer schon vergeben“ am Nummernfeld
+  showQuestionNumberHint(duplicateNumber) {
+    const hint = document.getElementById('qmodal-num-hint');
+    const input = document.getElementById('qmodal-num');
+    if (!hint || !input) return;
+    const show = duplicateNumber !== null && duplicateNumber !== undefined;
+    hint.textContent = show ? `⚠️ Nr. ${duplicateNumber} ist schon vergeben.` : '';
+    hint.style.display = show ? 'block' : 'none';
+    input.style.borderColor = show ? 'var(--danger-label)' : '';
+    input.setAttribute('aria-invalid', show ? 'true' : 'false');
+  }
+
+  // Prüft die Frage aus dem Editor (gemeinsamer Prüfer, doppelte Nummer) und speichert sie sortiert
   saveQuestionFromModal() {
     const cat = this.storage.getCatalogById(this.devEditingCatalogId);
     const qData = window._editingQuestionData;
@@ -4878,12 +5210,22 @@ class FeuerwehrApp {
     }
 
     const finalQ = {
-      number: Number(qData.number) || (cat.questions.length + 1),
+      number: Number(qData.number),
       question: cleanQuestion,
       explanation: String(qData.explanation || '').trim(),
       image: qData.image || '',
       answers: validAnswers
     };
+
+    // Gemeinsamer Prüfer (Nummer, 2–6 Antworten …) und doppelte Nummer, bevor etwas gespeichert wird
+    const questionErrors = window.CatalogValidator.validateQuestion(finalQ, `Frage ${qData.number || '?'}`);
+    const clash = cat.questions.find((q, i) => q.number === finalQ.number && i !== window._editingQuestionIdx);
+    if (clash) questionErrors.push(`Die Nummer ${finalQ.number} ist schon an die Frage „${clash.question}“ vergeben.`);
+    if (questionErrors.length) {
+      this.showQuestionNumberHint(clash ? finalQ.number : null);
+      alert(`Die Frage wurde nicht gespeichert:\n${window.CatalogValidator.formatErrors(questionErrors)}`);
+      return;
+    }
 
     if (window._editingQuestionIdx >= 0) {
       cat.questions[window._editingQuestionIdx] = finalQ;
@@ -5046,13 +5388,21 @@ class FeuerwehrApp {
     const targetCat = this.storage.getCatalogs().find(c => c.id === this.devEditingCatalogId);
     const importMode = document.querySelector('input[name="dev-import-mode"]:checked')?.value || this.devImportMode || 'replace';
 
+    // Erst alle Zeilen bzw. Fragebögen prüfen, dann Vorschau; erst nach Bestätigung wird etwas geändert
     try {
       if (fileName.endsWith('.json')) {
-        const text = await file.text();
-        const imported = this.storage.importCatalogsFromJsonString(text, true);
-        this.devEditingCatalogId = imported[0].id;
-        this.selectedCatalogId = imported[0].id;
-        alert(`JSON-Import erfolgreich! ${imported.length} Fragebogen/Katalog(e) geladen.`);
+        const prepared = this.storage.prepareCatalogImport(await file.text());
+        const lines = prepared.map((cat) => {
+          const existing = this.storage.getCatalogById(cat.id);
+          return existing
+            ? `• „${cat.title}“: ${cat.questions.length} Fragen (ersetzt den vorhandenen Fragebogen mit ${existing.questions.length} Fragen)`
+            : `• „${cat.title}“: ${cat.questions.length} Fragen (neu)`;
+        });
+        if (!confirm(`${prepared.length} Fragebogen/Fragebögen aus „${file.name}“ übernehmen?\n${lines.join('\n')}`)) return;
+        this.storage.applyCatalogImport(prepared, true);
+        this.devEditingCatalogId = prepared[0].id;
+        this.selectedCatalogId = prepared[0].id;
+        alert(`JSON-Import erfolgreich! ${prepared.length} Fragebogen/Katalog(e) geladen.`);
       } else if (fileName.endsWith('.csv') || fileName.endsWith('.xlsx')) {
         if (!targetCat) {
           alert('Bitte wähle zuerst einen Ziel-Fragebogen aus.');
@@ -5066,9 +5416,16 @@ class FeuerwehrApp {
             ? 'Keine gültigen Fragen in der CSV-Datei erkannt.'
             : 'Keine Fragen in der Excel-Datei erkannt.');
         }
-        const mergeInfo = this.storage.mergeQuestionsIntoCatalog(targetCat, questions, importMode);
-        targetCat.updatedAt = new Date().toISOString().slice(0, 10);
-        this.storage.upsertCatalog(targetCat);
+        const plan = this.storage.prepareQuestionImport(targetCat, questions, importMode);
+        if (plan.errors.length) {
+          throw new Error(`Die Datei enthält Fehler. Es wurde nichts übernommen.\n${window.CatalogValidator.formatErrors(plan.errors)}`);
+        }
+        const mergeInfo = plan.info;
+        const preview = mergeInfo.mode === 'append'
+          ? `${mergeInfo.addedCount} Frage(n) aus „${file.name}“ an „${targetCat.title}“ anhängen (Nr. ${mergeInfo.startNumber}–${mergeInfo.endNumber})?`
+          : `${mergeInfo.addedCount} Frage(n) aus „${file.name}“ in „${targetCat.title}“ übernehmen? Die bisherigen ${plan.previousCount} Fragen werden ersetzt.`;
+        if (!confirm(preview)) return;
+        this.storage.upsertCatalog(plan.catalog);
         const sourceLabel = fileName.endsWith('.xlsx') ? ' aus Excel-Datei' : '';
         if (mergeInfo.mode === 'append') {
           alert(`${mergeInfo.addedCount} zusätzliche Frage(n)${sourceLabel} an „${targetCat.title}“ angehängt (Nr. ${mergeInfo.startNumber}–${mergeInfo.endNumber}, gesamt ${mergeInfo.totalCount} Fragen)!`);
@@ -5480,7 +5837,8 @@ class FeuerwehrApp {
             <label>${isEdit ? 'Option B: Link / URL ändern' : 'Option B: Link / URL zum Dokument'}</label>
             <input type="text" id="doc-url-in" class="form-input"
                    value="${this.escapeHtml(existingDoc?.url || '')}"
-                   placeholder="https://... oder docs/datei.pdf" />
+                   placeholder="https://... oder docs/datei.pdf"
+                   oninput="app.handleDocUrlInput()" />
           </div>
 
           <div style="display:flex; gap:10px;">
@@ -5513,6 +5871,18 @@ class FeuerwehrApp {
       if (urlInput) urlInput.value = `[Neue PDF-Datei ausgewählt: ${file.name} (${sizeStr})]`;
     };
     reader.readAsDataURL(file);
+  }
+
+  // Entwickler: Wer nach dem Wählen einer PDF den Link eintippt, wechselt zu Option B; die gewählte Datei wird verworfen
+  handleDocUrlInput() {
+    if (!window._newDocData || !window._newDocData.upload) return;
+    window._newDocData.upload = null;
+    window._newDocData.size = '';
+    const fileInput = document.getElementById('doc-file-in');
+    if (fileInput) fileInput.value = '';
+    const urlInput = document.getElementById('doc-url-in');
+    // Nur den Hinweis auf die gewählte Datei entfernen, bereits Getipptes bleibt
+    if (urlInput) urlInput.value = urlInput.value.replace(/^\[Neue PDF-Datei[^\]]*\]/, '').trim();
   }
 
   // Entwickler: prüft Titel und Adresse und speichert das Dokument (neu oder bearbeitet) über den lokalen Server

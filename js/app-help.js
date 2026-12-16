@@ -58,7 +58,7 @@ if (typeof FeuerwehrApp !== 'undefined') {
             <li>Die Leiste darunter zeigt deinen Lernstand: <strong>„✓ Sicher gewusst“</strong>, <strong>„✗ Fehlerfragen“</strong> und <strong>„○ Offen“</strong>. Sicher gewusst heißt: mindestens einmal geübt und nicht auf der Fehlerliste.</li>
           </ul>
           <p>Kommt ein Fragebogen dazu oder ändert sich einer, erscheint beim Start einmal ein Hinweis. Er schließt über <strong>„✓ Verstanden“</strong>.</p>
-          <p>Oben rechts in der Kopfzeile wechselt der Design-Knopf (z. B. <strong>„🌓 Auto“</strong>) bei jedem Tipp zwischen Automatisch, Hell und Dunkel. Ein Tipp auf deinen Namen daneben öffnet den Reiter <strong>„👥 Profile“</strong>.</p>
+          <p>Oben rechts in der Kopfzeile wechselt der Design-Knopf (z. B. <strong>„🌓 Auto“</strong>, auf schmalen Handys nur <strong>„🌓“</strong>) bei jedem Tipp zwischen Automatisch, Hell und Dunkel. Lange Namen werden dort mit „…“ gekürzt. Ein Tipp auf deinen Namen daneben öffnet den Reiter <strong>„👥 Profile“</strong>.</p>
         `
       },
       {
@@ -150,7 +150,7 @@ if (typeof FeuerwehrApp !== 'undefined') {
             <li><strong>„Katalog gemeistert“</strong>, <strong>„Prüfungen bestanden“</strong> und <strong>„Ø Prüfungs-Ergebnis“</strong> fassen deinen Stand zusammen.</li>
             <li>Der Knopf <strong>„🎯 … Problemfrage(n) jetzt üben“</strong> übt alle Fragen deiner Fehlerliste.</li>
             <li>${helpBtn('Fortschritt zurücksetzen', 'danger-outline')} löscht nach einer Rückfrage Lernstand und Verlauf dieses Fragebogens. Mit dem Haken <strong>„⭐ Merkliste ebenfalls leeren“</strong> wird auch die Merkliste geleert, sonst bleibt sie erhalten.</li>
-            <li><strong>„🕓 Letzte Prüfungen & Übungen“</strong> listet deine Durchgänge. ${helpBtn('Details')} öffnet die Auswertung eines Durchgangs.</li>
+            <li><strong>„🕓 Letzte Prüfungen & Übungen“</strong> listet deine Durchgänge. Über <strong>Alle</strong>, <strong>Prüfungen</strong> und <strong>Übungen</strong> filterst du die Liste, <strong>„Weitere anzeigen“</strong> zeigt ältere Einträge. ${helpBtn('Details')} öffnet die Auswertung eines Durchgangs.</li>
           </ul>
         `
       },

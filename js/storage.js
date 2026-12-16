@@ -27,7 +27,8 @@ const STORAGE_KEYS = {
   PRIVILEGED_DEVICE: 'fw_trainer_privileged_device_v1',
   NEW_CATALOGS: 'fw_trainer_new_catalogs_v1',
   QUESTION_REPORTS: 'fw_trainer_question_reports_v1',
-  APP_LOCK: 'fw_trainer_app_lock_v1'
+  APP_LOCK: 'fw_trainer_app_lock_v1',
+  RUNNING_SESSIONS: 'fw_trainer_running_sessions_v1'
 };
 
 // Erlaubte Werte der App-Sperre in data/sperre.json (gleiche Liste wie APP_LOCK_VALUES in server.js)
@@ -94,6 +95,10 @@ const PROFILE_BACKUP_CHECKSUM_PREFIX = 'loeschstoff-profil-v1|';
 const PROFILE_BACKUP_MAX_BYTES = 5 * 1024 * 1024;
 // Kleinere Sicherung: Einzelauswertungen nur für die neuesten Runden im Verlauf
 const PROFILE_BACKUP_KEEP_DETAILS = 5;
+// Verlauf: eigenes Limit je Modus, damit viele Übungen keine Prüfungsergebnisse verdrängen
+const HISTORY_LIMITS = { exam: 50, practice: 100 };
+// So viele Einzelauswertungen entfernt die Notkürzung bei vollem Speicher je Versuch
+const HISTORY_TRIM_STEP = 5;
 const PROFILE_BACKUP_INVALID_MSG = 'Diese Datei ist keine gültige Profil-Sicherung der LÖSCHSTOFF ACADEMY.';
 const PROFILE_BACKUP_MODIFIED_MSG = 'Diese Sicherungsdatei wurde verändert und kann nicht geladen werden.';
 
@@ -119,7 +124,14 @@ class AppStorage {
     this.appConfig = this.getDefaultAppConfig();
     this.documents = [];
     this.invites = [];
+    // Zuletzt gelesene bzw. geschriebene Fassung der Profile; zeigt, ob ein anderes Fenster inzwischen gespeichert hat
+    this.profilesStoredRaw = null;
+    // true, wenn dasselbe Profil hier und in einem anderen Fenster geändert wurde und hier nicht gespeichert ist
+    this.profileConflict = false;
+    this.onProfilesChanged = null;
+    this.onProfileConflict = null;
     this.init();
+    this.listenForExternalProfileChanges();
   }
 
   // Berechnet einen Inhalts-Hash (keine Verschlüsselung), um Datenstände zu vergleichen
@@ -246,6 +258,7 @@ class AppStorage {
     try {
       const savedProfiles = localStorage.getItem(STORAGE_KEYS.PROFILES);
       this.profiles = savedProfiles ? JSON.parse(savedProfiles) : [];
+      this.profilesStoredRaw = savedProfiles;
     } catch (e) {
       this.profiles = [];
     }
@@ -362,22 +375,42 @@ class AppStorage {
       baseHash: this.computeContentHash(defaults),
       catalogs: this.catalogs
     };
+    const devServer = this.isLocalDevServerHost();
     try {
       localStorage.setItem(STORAGE_KEYS.CUSTOM_CATALOGS, JSON.stringify(payload));
+      this.catalogBrowserStorageFull = false;
     } catch (err) {
-      if (typeof alert === 'function') {
-        alert('Speicherplatz im Browser (localStorage) ist voll. Bitte große Bilder verkleinern oder nicht benötigte lokale Daten entfernen.');
+      // Am PC landet der Stand trotzdem über server.js in data/; voller Browserspeicher ist dort nur ein Hinweis
+      if (!devServer) {
+        if (typeof alert === 'function') {
+          alert('Speicherplatz im Browser (localStorage) ist voll. Bitte große Bilder verkleinern oder nicht benötigte lokale Daten entfernen.');
+        }
+        throw err;
       }
-      throw err;
+      this.catalogBrowserStorageFull = true;
     }
-    // Live-Speicherung über server.js; Fehler bewusst ignorieren (z. B. Server nicht gestartet)
-    if (this.isLocalDevServerHost()) {
-      fetch('/api/save-catalogs', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(this.catalogs)
-      }).catch(() => {});
-    }
+    if (devServer) this.queueCatalogServerSave(JSON.parse(JSON.stringify(this.catalogs)));
+  }
+
+  // Live-Speicherung über server.js: Aufträge laufen nacheinander, damit die letzte Fassung in der Datei landet.
+  // Beim ersten Fehler einmal ein Fenster, danach nur der Hinweis im Entwickler-Reiter bis zum nächsten Erfolg.
+  queueCatalogServerSave(catalogs) {
+    this.catalogSaveQueue = (this.catalogSaveQueue || Promise.resolve()).then(async () => {
+      const result = await this.postToDevServer('/api/save-catalogs', catalogs);
+      if (result.ok) {
+        this.catalogSaveError = '';
+        this.catalogSaveErrorAlerted = false;
+      } else {
+        this.catalogSaveError = result.error;
+        if (!this.catalogSaveErrorAlerted && typeof alert === 'function') {
+          this.catalogSaveErrorAlerted = true;
+          alert(`Speichern fehlgeschlagen. Läuft START_APP.bat? (Fehler: ${result.error})`);
+        }
+      }
+      if (typeof this.onCatalogSaveStatus === 'function') this.onCatalogSaveStatus();
+      return result;
+    });
+    return this.catalogSaveQueue;
   }
 
   // Verwirft lokale Änderungen an den Fragebögen und lädt den Standard
@@ -662,6 +695,7 @@ class AppStorage {
   deleteProfile(profileId) {
     if (this.profiles.length <= 1) return false;
     this.profiles = this.profiles.filter(p => p.id !== profileId);
+    this.clearRunningSession(profileId);
     if (this.activeProfileId === profileId) {
       this.activeProfileId = this.profiles.length > 0 ? this.profiles[0].id : null;
       if (this.activeProfileId) {
@@ -674,28 +708,123 @@ class AppStorage {
     return true;
   }
 
-  // Speichert alle Profile; bei vollem Speicher werden alte Einzelauswertungen gekürzt und erneut gespeichert.
-  // alertWhenFull: false, wenn der Aufrufer den vollen Speicher selbst sichtbar meldet.
-  saveProfiles({ alertWhenFull = true } = {}) {
+  // ==================== MEHRERE FENSTER ====================
+
+  // Übernimmt Profiländerungen aus einem anderen Fenster derselben App (gleicher Ursprung), solange hier nichts offen ist
+  listenForExternalProfileChanges() {
+    if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') return;
+    window.addEventListener('storage', (event) => {
+      if (event.key !== STORAGE_KEYS.PROFILES && event.key !== null) return;
+      // Bei einem Konflikt bleibt der eigene Stand im Arbeitsspeicher, bis die Übernahme bestätigt ist
+      if (this.profileConflict) return;
+      this.adoptStoredProfiles();
+      if (typeof this.onProfilesChanged === 'function') this.onProfilesChanged();
+    });
+  }
+
+  // Lädt die Profile neu aus dem Gerätespeicher; ungespeicherte Änderungen dieses Fensters werden verworfen
+  adoptStoredProfiles() {
+    let raw = null;
+    let parsed = [];
     try {
-      localStorage.setItem(STORAGE_KEYS.PROFILES, JSON.stringify(this.profiles));
-    } catch (err) {
-      // Bei vollem Speicher ältere Einzelauswertungen (items) ab dem 16. Eintrag kürzen
-      let trimmed = false;
-      for (const prof of this.profiles) {
-        if (Array.isArray(prof.history)) {
-          for (let i = 15; i < prof.history.length; i++) {
-            if (prof.history[i] && prof.history[i].items) {
-              delete prof.history[i].items;
-              trimmed = true;
-            }
-          }
-        }
+      raw = localStorage.getItem(STORAGE_KEYS.PROFILES);
+      parsed = raw ? JSON.parse(raw) : [];
+    } catch (_) {
+      parsed = [];
+    }
+    this.profiles = Array.isArray(parsed) ? parsed : [];
+    this.profilesStoredRaw = raw;
+    this.profileConflict = false;
+    if (!this.profiles.some(p => p.id === this.activeProfileId)) {
+      const savedActive = localStorage.getItem(STORAGE_KEYS.ACTIVE_PROFILE);
+      const fallback = this.profiles.find(p => p.id === savedActive) || this.profiles[0];
+      this.activeProfileId = fallback ? fallback.id : null;
+    }
+  }
+
+  // Führt den eigenen Stand mit dem eines anderen Fensters profilweise zusammen.
+  // Je Profil gewinnt die Seite, die es seit dem letzten Lesen geändert hat; haben beide dasselbe Profil
+  // geändert, wird nichts zusammengeführt (keine gemischten Fehlerfolgen), sondern ein Konflikt gemeldet.
+  mergeProfilesWithStored(baseRaw, storedRaw) {
+    const parseList = (raw) => {
+      try {
+        const list = raw ? JSON.parse(raw) : [];
+        return Array.isArray(list) ? list : [];
+      } catch (_) {
+        return [];
       }
-      if (trimmed) {
+    };
+    const toMap = (list) => new Map(list.filter(p => p && p.id).map(p => [p.id, JSON.stringify(p)]));
+    const base = toMap(parseList(baseRaw));
+    const theirsList = parseList(storedRaw);
+    const theirs = toMap(theirsList);
+    const mine = toMap(this.profiles);
+
+    const conflicts = [];
+    const merged = [];
+    const ids = new Set([...theirsList.map(p => p && p.id), ...this.profiles.map(p => p && p.id)].filter(Boolean));
+    for (const id of ids) {
+      const b = base.has(id) ? base.get(id) : null;
+      const t = theirs.has(id) ? theirs.get(id) : null;
+      const m = mine.has(id) ? mine.get(id) : null;
+      const mineChanged = m !== b;
+      const theirsChanged = t !== b;
+      let result = t;
+      if (mineChanged && theirsChanged && m !== t) {
+        conflicts.push(id);
+      } else if (mineChanged) {
+        result = m;
+      }
+      if (result !== null) merged.push(JSON.parse(result));
+    }
+    return { profiles: merged, conflicts };
+  }
+
+  // Speichert alle Profile; bei vollem Speicher werden alte Einzelauswertungen gekürzt und erneut gespeichert.
+  // Hat ein anderes Fenster seit dem letzten Lesen gespeichert, werden beide Stände profilweise zusammengeführt.
+  // Wurde dasselbe Profil in beiden Fenstern geändert, wird nicht geschrieben: Konflikt-Hinweis, Rückgabe false
+  // (mit throwOnConflict ein Fehler mit code 'PROFILE_CONFLICT').
+  // alertWhenFull: false, wenn der Aufrufer den vollen Speicher selbst sichtbar meldet.
+  saveProfiles({ alertWhenFull = true, throwOnConflict = false } = {}) {
+    // Web Locks gehen hier nicht: Sie arbeiten nur asynchron, der Aufrufer braucht das Ergebnis sofort.
+    // localStorage schreibt je Fenster am Stück, deshalb genügt der Abgleich direkt vor dem Schreiben.
+    let storedRaw = null;
+    try {
+      storedRaw = localStorage.getItem(STORAGE_KEYS.PROFILES);
+    } catch (_) {}
+    if (storedRaw !== this.profilesStoredRaw) {
+      const { profiles, conflicts } = this.mergeProfilesWithStored(this.profilesStoredRaw, storedRaw);
+      if (conflicts.length > 0) {
+        this.profileConflict = true;
+        if (typeof this.onProfileConflict === 'function') this.onProfileConflict();
+        if (throwOnConflict) {
+          const conflictErr = new Error('Profil wurde in einem anderen Fenster geändert.');
+          conflictErr.code = 'PROFILE_CONFLICT';
+          throw conflictErr;
+        }
+        return false;
+      }
+      this.profiles = profiles;
+      if (!this.profiles.some(p => p.id === this.activeProfileId)) {
+        this.activeProfileId = this.profiles.length > 0 ? this.profiles[0].id : null;
+      }
+    }
+    this.profileConflict = false;
+    try {
+      this.writeProfiles();
+      return true;
+    } catch (err) {
+      // Bei vollem Speicher schrittweise die Einzelauswertungen der ältesten Runden entfernen, bis es passt.
+      // Ergebnisse (Prozent, bestanden) bleiben im Verlauf.
+      const candidates = this.getHistoryDetailTrimOrder();
+      for (let start = 0; start < candidates.length; start += HISTORY_TRIM_STEP) {
+        candidates.slice(start, start + HISTORY_TRIM_STEP).forEach(entry => {
+          delete entry.items;
+          delete entry.answers;
+        });
         try {
-          localStorage.setItem(STORAGE_KEYS.PROFILES, JSON.stringify(this.profiles));
-          return;
+          this.writeProfiles();
+          return true;
         } catch (_) {}
       }
       if (alertWhenFull && typeof alert === 'function') {
@@ -703,6 +832,73 @@ class AppStorage {
       }
       throw err;
     }
+  }
+
+  // Reihenfolge der Notkürzung: zuerst große Einträge im alten Format (items), dann kompakte; jeweils die ältesten zuerst
+  getHistoryDetailTrimOrder() {
+    const withDetails = [];
+    for (const prof of this.profiles) {
+      if (!Array.isArray(prof.history)) continue;
+      prof.history.forEach(entry => {
+        if (entry && (entry.items || entry.answers)) withDetails.push(entry);
+      });
+    }
+    const time = (entry) => Date.parse(entry.timestamp) || 0;
+    return withDetails.sort((a, b) => (a.items ? 0 : 1) - (b.items ? 0 : 1) || time(a) - time(b));
+  }
+
+  // Schreibt die Profile und merkt sich die geschriebene Fassung für den Abgleich mit anderen Fenstern
+  writeProfiles() {
+    const raw = JSON.stringify(this.profiles);
+    localStorage.setItem(STORAGE_KEYS.PROFILES, raw);
+    this.profilesStoredRaw = raw;
+  }
+
+  // ==================== UNTERBROCHENE RUNDE ====================
+
+  // Liest alle gesicherten laufenden Runden ({ [profileId]: Runde })
+  getRunningSessions() {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(STORAGE_KEYS.RUNNING_SESSIONS) || '{}');
+      return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+    } catch (_) {
+      return {};
+    }
+  }
+
+  // Liefert die gesicherte laufende Runde eines Profils oder null
+  getRunningSession(profileId) {
+    const saved = profileId ? this.getRunningSessions()[profileId] : null;
+    return saved && typeof saved === 'object' && Array.isArray(saved.items) ? saved : null;
+  }
+
+  // Sichert die laufende Runde eines Profils. Ein voller Speicher hält die Runde nicht auf.
+  saveRunningSession(profileId, data) {
+    if (!profileId) return;
+    const all = this.getRunningSessions();
+    all[profileId] = data;
+    try {
+      localStorage.setItem(STORAGE_KEYS.RUNNING_SESSIONS, JSON.stringify(all));
+    } catch (_) {}
+  }
+
+  // Löscht die gesicherte Runde eines Profils (nach Abgabe, Verwerfen oder Löschen des Profils)
+  clearRunningSession(profileId) {
+    const all = this.getRunningSessions();
+    if (!profileId || !(profileId in all)) return;
+    delete all[profileId];
+    try {
+      if (Object.keys(all).length === 0) {
+        localStorage.removeItem(STORAGE_KEYS.RUNNING_SESSIONS);
+      } else {
+        localStorage.setItem(STORAGE_KEYS.RUNNING_SESSIONS, JSON.stringify(all));
+      }
+    } catch (_) {}
+  }
+
+  // Prüfsumme der Fragen eines Fragebogens; eine gesicherte Runde passt nur zum unveränderten Bogen
+  getCatalogQuestionsHash(catalog) {
+    return catalog ? this.computeContentHash(catalog.questions || []) : '';
   }
 
   // ==================== PROFIL SICHERN & WIEDERHERSTELLEN ====================
@@ -723,8 +919,8 @@ class AppStorage {
     let history = Array.isArray(prof.history) ? prof.history : [];
     if (withoutOlderDetails) {
       history = history.map((entry, i) => {
-        if (i < PROFILE_BACKUP_KEEP_DETAILS || !entry || !entry.items) return entry;
-        const { items, ...summary } = entry;
+        if (i < PROFILE_BACKUP_KEEP_DETAILS || !entry || !(entry.items || entry.answers)) return entry;
+        const { items, answers, ...summary } = entry;
         return summary;
       });
     }
@@ -832,7 +1028,7 @@ class AppStorage {
           color: allowedColors.includes(p.color) ? p.color : AVATAR_COLORS[0],
           createdAt: typeof p.createdAt === 'string' ? p.createdAt : new Date().toISOString(),
           progress,
-          history: p.history.filter(isPlainObject).slice(0, 100)
+          history: this.limitHistory(p.history.filter(isPlainObject))
         },
         unlockedCatalogIds,
         branding,
@@ -872,13 +1068,15 @@ class AppStorage {
       };
       this.profiles.push(profile);
       try {
-        this.saveProfiles({ alertWhenFull: false });
-      } catch (_) {
-        // Speicher voll: Profile auf den Stand vor dem Einspielen zurücksetzen
+        this.saveProfiles({ alertWhenFull: false, throwOnConflict: true });
+      } catch (err) {
+        // Speicher voll oder Konflikt mit einem anderen Fenster: Profile auf den Stand vor dem Einspielen zurücksetzen
         this.profiles = JSON.parse(snapshot);
         return {
           success: false,
-          error: 'Der Speicherplatz auf diesem Gerät reicht für die Sicherung nicht aus. Deine vorhandenen Profile sind unverändert.'
+          error: err && err.code === 'PROFILE_CONFLICT'
+            ? 'Profile wurden in einem anderen Fenster geändert. Bitte den Stand aus dem anderen Fenster übernehmen und die Sicherung erneut einlesen.'
+            : 'Der Speicherplatz auf diesem Gerät reicht für die Sicherung nicht aus. Deine vorhandenen Profile sind unverändert.'
         };
       }
     }
@@ -964,8 +1162,7 @@ class AppStorage {
     return entry.bookmarked;
   }
 
-  // Speichert eine abgeschlossene Übung oder Prüfung im Verlauf.
-  // Wegen des Speicherplatzes: ab Eintrag 21 ohne Einzelauswertung, höchstens 100 Einträge.
+  // Speichert eine abgeschlossene Übung oder Prüfung im Verlauf (kompakt, Limits je Modus siehe HISTORY_LIMITS)
   recordSessionHistory(sessionSummary) {
     const profile = this.getActiveProfile();
     if (!profile) return;
@@ -980,24 +1177,73 @@ class AppStorage {
     profile.history.unshift({
       id: 'sess_' + Date.now(),
       timestamp: new Date().toISOString(),
-      ...sessionSummary
+      ...this.compactSessionSummary(sessionSummary)
     });
+    profile.history = this.limitHistory(profile.history);
+  }
 
-    if (profile.history.length > 20) {
-      for (let i = 20; i < profile.history.length; i++) {
-        if (profile.history[i] && profile.history[i].items) {
-          delete profile.history[i].items;
-        }
+  // Verkleinert eine Auswertung für den Verlauf: je Frage nur [Fragenummer, richtig (1/0), gewählte Antworten].
+  // Die gewählten Antworten sind ein Bitfeld über die Antwort-Positionen im Fragebogen (Bit 0 = erste Antwort).
+  // Texte, Erklärungen und Bilder werden beim Anzeigen aus dem Fragebogen geholt (Bezug ist die Fragenummer).
+  compactSessionSummary(sessionSummary) {
+    const { items, ...summary } = sessionSummary || {};
+    if (!Array.isArray(items)) return summary;
+    const canCompact = items.every(it => it && Array.isArray(it.answers) && it.answers.every(a => Number.isInteger(a.idx)));
+    if (!canCompact) return { ...summary, items };
+    summary.answers = items.map(it => [
+      it.questionNumber,
+      it.isCorrect ? 1 : 0,
+      it.answers.reduce((mask, a) => (a.userSelected ? mask | (1 << a.idx) : mask), 0)
+    ]);
+    return summary;
+  }
+
+  // Kürzt den Verlauf (neueste zuerst) auf die Limits je Modus
+  limitHistory(history) {
+    const counts = { exam: 0, practice: 0 };
+    return history.filter(entry => {
+      const mode = entry && entry.mode === 'exam' ? 'exam' : 'practice';
+      counts[mode] += 1;
+      return counts[mode] <= HISTORY_LIMITS[mode];
+    });
+  }
+
+  // Liefert, ob ein Verlaufseintrag eine Einzelauswertung hat (altes oder kompaktes Format)
+  historyEntryHasDetails(entry) {
+    return Boolean(entry && (Array.isArray(entry.items) || Array.isArray(entry.answers)));
+  }
+
+  // Baut aus einem Verlaufseintrag die Auswertung zum Anzeigen. Alte Einträge (items) bleiben unverändert.
+  // Kompakte Einträge holen die Texte aus dem Fragebogen; fehlende Fragen werden markiert (missing).
+  expandHistoryEntry(entry) {
+    if (!entry || Array.isArray(entry.items) || !Array.isArray(entry.answers)) return entry;
+    const catalog = this.getCatalogById(entry.catalogId);
+    const byNumber = new Map((catalog?.questions || []).map(q => [q.number, q]));
+    const items = entry.answers.filter(Array.isArray).map(([number, correct, mask]) => {
+      const q = byNumber.get(number);
+      if (!q) {
+        return { questionNumber: number, question: '', explanation: '', isCorrect: correct === 1, answers: [], missing: true };
       }
-    }
-    if (profile.history.length > 100) {
-      profile.history = profile.history.slice(0, 100);
-    }
+      return {
+        questionNumber: number,
+        question: q.question,
+        explanation: q.explanation || '',
+        image: q.image || '',
+        isCorrect: correct === 1,
+        answers: (q.answers || []).map((a, i) => ({
+          text: a.text,
+          isCorrect: Boolean(a.isCorrect),
+          userSelected: (Number(mask) & (1 << i)) !== 0
+        }))
+      };
+    });
+    const { answers, ...summary } = entry;
+    return { ...summary, items };
   }
 
   // Speichert eine abgegebene Prüfung: Lernstand aller Fragen und Verlaufseintrag in einem Schreibvorgang.
-  // Bei vollem Speicher bleibt der alte Stand erhalten (auch im Arbeitsspeicher), damit ein erneuter Versuch
-  // genau einmal zählt. Liefert true bei Erfolg.
+  // Bei vollem Speicher oder einem Konflikt mit einem anderen Fenster bleibt der alte Stand erhalten
+  // (auch im Arbeitsspeicher), damit ein erneuter Versuch genau einmal zählt. Liefert true bei Erfolg.
   recordExamSubmission(catalogId, questionResults, sessionSummary) {
     const profile = this.getActiveProfile();
     if (!profile) return true;
@@ -1006,7 +1252,7 @@ class AppStorage {
     questionResults.forEach(r => this.applyQuestionResult(profile, catalogId, r.questionNumber, r));
     this.applySessionHistory(profile, sessionSummary);
     try {
-      this.saveProfiles({ alertWhenFull: false });
+      this.saveProfiles({ alertWhenFull: false, throwOnConflict: true });
       return true;
     } catch (_) {
       this.profiles = JSON.parse(snapshot);
@@ -1976,62 +2222,81 @@ class AppStorage {
     return JSON.stringify(this.catalogs, null, 2);
   }
 
-  // Importiert Fragebögen aus JSON: Felder bereinigen, leere Fragen verwerfen,
-  // dann ergänzen (merge) oder alle Fragebögen ersetzen
+  // Importiert Fragebögen aus JSON: prüfen (prepareCatalogImport), dann ergänzen (merge) oder alle ersetzen
   importCatalogsFromJsonString(jsonStr, merge = true) {
-    const parsed = JSON.parse(jsonStr);
-    const list = Array.isArray(parsed) ? parsed : [parsed];
+    const prepared = this.prepareCatalogImport(jsonStr);
+    this.applyCatalogImport(prepared, merge);
+    return prepared;
+  }
 
-    const validCatalogs = [];
-    for (const item of list) {
-      if (!item || !Array.isArray(item.questions)) continue;
-      const normalized = {
-        id: item.id || ('cat_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6)),
-        title: item.title || 'Importierter Fragebogen',
-        subtitle: item.subtitle || '',
-        category: item.category || 'Allgemein',
-        icon: item.icon || '🚒',
+  // Liest Fragebögen aus JSON, ohne etwas zu ändern. Fehlende Angaben (ID, Titel, Prüfungsbedingungen) werden ergänzt,
+  // vorhandene aber nie umgedeutet: Jeder Fragebogen muss danach den gemeinsamen Prüfer bestehen,
+  // sonst wird die ganze Datei mit allen Meldungen abgelehnt.
+  prepareCatalogImport(jsonStr) {
+    let parsed;
+    try {
+      parsed = JSON.parse(jsonStr);
+    } catch (_) {
+      throw new Error('Die Datei ist kein gültiges JSON.');
+    }
+    const list = Array.isArray(parsed) ? parsed : [parsed];
+    if (list.length === 0) throw new Error('Keine Fragebögen in der JSON-Datei gefunden.');
+
+    const prepared = list.map((item) => {
+      if (!item || typeof item !== 'object' || !Array.isArray(item.questions)) return item;
+      const exam = item.examConfig && typeof item.examConfig === 'object' ? item.examConfig : {};
+      const pick = (value, fallback) => (value === undefined || value === null || value === '' ? fallback : value);
+      return {
+        ...item,
+        id: pick(item.id, 'cat_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6)),
+        title: pick(item.title, 'Importierter Fragebogen'),
+        subtitle: pick(item.subtitle, ''),
+        category: pick(item.category, 'Allgemein'),
+        icon: pick(item.icon, '🚒'),
         updatedAt: new Date().toISOString().slice(0, 10),
-        requiresUnlock: item.requiresUnlock === false ? false : true,
+        requiresUnlock: pick(item.requiresUnlock, true),
         explanationsUnverified: item.explanationsUnverified === true,
         examConfig: {
-          questionCount: Number(item.examConfig?.questionCount) || Math.min(50, item.questions.length),
-          passPercentage: Number(item.examConfig?.passPercentage) || 75,
-          timeLimitMinutes: Number(item.examConfig?.timeLimitMinutes) || 0
-        },
-        questions: item.questions.map((q, idx) => ({
-          number: Number(q.number) || (idx + 1),
-          question: String(q.question || '').trim(),
-          explanation: String(q.explanation || '').trim(),
-          image: q.image || '',
-          answers: Array.isArray(q.answers)
-            ? q.answers.map(a => ({
-                text: String(a.text || '').trim(),
-                isCorrect: Boolean(a.isCorrect)
-              })).filter(a => a.text.length > 0)
-            : []
-        })).filter(q => q.question.length > 0 && q.answers.length > 0)
+          questionCount: pick(exam.questionCount, Math.max(1, Math.min(50, item.questions.length))),
+          passPercentage: pick(exam.passPercentage, 75),
+          timeLimitMinutes: pick(exam.timeLimitMinutes, 0)
+        }
       };
-      validCatalogs.push(normalized);
-    }
+    });
 
-    if (validCatalogs.length === 0) {
-      throw new Error('Keine gültigen Fragebögen in der JSON-Datei gefunden.');
+    const errors = window.CatalogValidator.validateCatalogs(prepared);
+    if (errors.length) {
+      const err = new Error(`Die Datei enthält Fehler. Es wurde nichts übernommen.\n${window.CatalogValidator.formatErrors(errors)}`);
+      err.importErrors = errors;
+      throw err;
     }
+    return prepared;
+  }
 
+  // Übernimmt geprüfte Fragebögen: ergänzen bzw. gleiche ID ersetzen (merge) oder alle Fragebögen ersetzen
+  applyCatalogImport(prepared, merge = true) {
     if (merge) {
-      for (const cat of validCatalogs) {
+      for (const cat of prepared) {
         this.upsertCatalog(cat);
       }
     } else {
-      this.catalogs = validCatalogs;
+      this.catalogs = prepared;
       this.saveCatalogs();
     }
-
-    return validCatalogs;
   }
 
-  // Wandelt Tabellenzeilen (CSV oder Excel) in Fragen um
+  // Bereitet den Import von CSV- oder Excel-Fragen in einen Fragebogen vor, ohne den Bestand zu ändern:
+  // liefert die geänderte Kopie, Angaben für die Vorschau und die Meldungen des gemeinsamen Prüfers
+  prepareQuestionImport(catalog, importedQuestions, mode = 'replace') {
+    const copy = JSON.parse(JSON.stringify(catalog));
+    const previousCount = Array.isArray(copy.questions) ? copy.questions.length : 0;
+    const info = this.mergeQuestionsIntoCatalog(copy, importedQuestions, mode);
+    copy.updatedAt = new Date().toISOString().slice(0, 10);
+    return { catalog: copy, info, previousCount, errors: window.CatalogValidator.validateCatalog(copy) };
+  }
+
+  // Wandelt Tabellenzeilen (CSV oder Excel) in Fragen um. Ist eine Zeile ungültig (z. B. Lösung fehlt oder ist unklar),
+  // bricht der ganze Import mit allen Zeilennummern ab (Fehler mit importErrors).
   parseRowsToQuestions(rows) {
     if (!rows || rows.length === 0) return [];
 
@@ -2062,6 +2327,7 @@ class AppStorage {
       /^(?:(?:antwort|answer)\s*)?[a-f1-6](?:[\s,;/]+(?:(?:antwort|answer)\s*)?[a-f1-6])*$/i.test(String(v || '').trim());
     const dataRows = hasHeader ? rows.slice(1) : rows;
     const questions = [];
+    const rowErrors = [];
 
     for (let i = 0; i < dataRows.length; i++) {
       const cols = dataRows[i].map(c => String(c ?? '').trim());
@@ -2083,7 +2349,7 @@ class AppStorage {
         }
         questionText = cols[headerIndices.question] || '';
         rawAnswers = headerIndices.answers.map(idx => cols[idx] || '');
-        correctSpec = (headerIndices.correct >= 0 ? cols[headerIndices.correct] : '') || 'A';
+        correctSpec = headerIndices.correct >= 0 ? (cols[headerIndices.correct] || '') : '';
         explanation = headerIndices.explanation >= 0 ? (cols[headerIndices.explanation] || '') : '';
         image = headerIndices.image >= 0 ? (cols[headerIndices.image] || '') : '';
       } else if (
@@ -2093,7 +2359,7 @@ class AppStorage {
         number = parseInt(cols[0], 10);
         questionText = cols[1];
         rawAnswers = [cols[2], cols[3], cols[4], cols[5], cols[6], cols[7]];
-        correctSpec = cols[8] || 'A';
+        correctSpec = cols[8] || '';
         explanation = cols[9] || '';
         image = cols[10] || '';
       } else if (cols.length >= 6) {
@@ -2101,13 +2367,13 @@ class AppStorage {
           number = parseInt(cols[0], 10);
           questionText = cols[1];
           rawAnswers = [cols[2], cols[3], cols[4], cols[5]];
-          correctSpec = cols[6] || 'A';
+          correctSpec = cols[6] || '';
           explanation = cols[7] || '';
           image = cols[8] || '';
         } else {
           questionText = cols[0];
           rawAnswers = [cols[1], cols[2], cols[3], cols[4]];
-          correctSpec = cols[5] || 'A';
+          correctSpec = cols[5] || '';
           explanation = cols[6] || '';
           image = cols[7] || '';
         }
@@ -2117,45 +2383,59 @@ class AppStorage {
         correctSpec = cols[cols.length - 1];
       }
 
-      if (!questionText) continue;
-
-      // Richtige Antworten auswerten: Buchstaben (A, B), Nummern (1, 2) oder zusammengeschrieben (AB)
-      const correctUpper = correctSpec.toUpperCase().trim();
-      const correctTokens = correctUpper.split(/[,;\s/]+/).filter(Boolean);
-      const compactLettersOnly = /^[A-F]+$/.test(correctUpper);
-      const letterMap = ['A', 'B', 'C', 'D', 'E', 'F'];
-      const answers = [];
-
-      rawAnswers.forEach((ansText, idx) => {
-        if (!ansText) return;
-        const letter = letterMap[idx];
-        const idxStr = String(idx + 1);
-        const isCorrect =
-          correctTokens.includes(letter) ||
-          correctTokens.includes(idxStr) ||
-          (compactLettersOnly && correctUpper.includes(letter)) ||
-          (idx === 0 && !correctSpec);
-        answers.push({
-          text: ansText,
-          isCorrect
-        });
-      });
-
-      // Nur Fragen mit mindestens zwei Antworten; ohne erkannte Lösung gilt die erste Antwort als richtig
-      if (answers.length >= 2) {
-        if (!answers.some(a => a.isCorrect)) {
-          answers[0].isCorrect = true;
-        }
-        questions.push({
-          number,
-          question: questionText,
-          explanation,
-          image,
-          answers
-        });
+      // Zeilennummer wie in der Tabelle (Kopfzeile = Zeile 1)
+      const rowLabel = `Zeile ${i + 1 + (hasHeader ? 1 : 0)}`;
+      if (!questionText) {
+        rowErrors.push(`${rowLabel}: Der Fragetext fehlt.`);
+        continue;
       }
+
+      // Antworten mit ihrem Buchstaben merken; leere Zellen zählen nicht als Antwort
+      const letterMap = ['A', 'B', 'C', 'D', 'E', 'F'];
+      const filled = rawAnswers
+        .map((text, idx) => ({ text, letter: letterMap[idx] }))
+        .filter((a) => a.text);
+      if (filled.length < 2) {
+        rowErrors.push(`${rowLabel}: Mindestens 2 Antworten nötig.`);
+        continue;
+      }
+
+      // Lösung auswerten: Buchstaben (A, B), Nummern (1, 2), zusammengeschrieben (AB) oder „Antwort B“.
+      // Ohne eindeutige Lösung wird die Zeile abgelehnt, nie eine Antwort geraten.
+      const correctLetters = new Set();
+      let specError = '';
+      const tokens = correctSpec.toUpperCase().replace(/\b(?:ANTWORT|ANSWER)\b/g, ' ').split(/[,;\s/]+/).filter(Boolean);
+      if (!tokens.length) specError = 'Die richtige Antwort fehlt.';
+      for (const token of tokens) {
+        if (/^[1-6]$/.test(token)) {
+          correctLetters.add(letterMap[Number(token) - 1]);
+        } else if (/^[A-F]+$/.test(token)) {
+          token.split('').forEach((l) => correctLetters.add(l));
+        } else {
+          specError = `Die Lösung „${correctSpec}“ ist unklar.`;
+        }
+      }
+      const emptyRef = [...correctLetters].find((l) => !filled.some((a) => a.letter === l));
+      if (!specError && emptyRef) specError = `Die Lösung „${correctSpec}“ verweist auf die leere Antwort ${emptyRef}.`;
+      if (specError) {
+        rowErrors.push(`${rowLabel}: ${specError}`);
+        continue;
+      }
+
+      questions.push({
+        number,
+        question: questionText,
+        explanation,
+        image,
+        answers: filled.map((a) => ({ text: a.text, isCorrect: correctLetters.has(a.letter) }))
+      });
     }
 
+    if (rowErrors.length) {
+      const err = new Error(`Die Datei enthält Fehler. Es wurde nichts übernommen.\n${window.CatalogValidator.formatErrors(rowErrors)}`);
+      err.importErrors = rowErrors;
+      throw err;
+    }
     return questions;
   }
 

@@ -29,7 +29,7 @@ if (typeof FeuerwehrApp !== 'undefined') {
           </div>
 
           <div style="background:rgba(22, 163, 74, 0.1); border:1.5px solid #16A34A; border-radius:8px; padding:12px 14px; margin-bottom:14px;">
-            <div style="font-weight:800; color:#16A34A; margin-bottom:4px; font-size:0.95rem;">
+            <div style="font-weight:800; color:var(--success-label); margin-bottom:4px; font-size:0.95rem;">
               💻 Am PC über START_APP.bat
             </div>
             <p style="margin:0; font-size:0.86rem; line-height:1.5; color:var(--text-main);">
