@@ -2177,7 +2177,25 @@ class FeuerwehrApp {
       ans.selected = !ans.selected;
     }
     this.persistSession();
+    this.renderQuizKeepingPosition(`.answer-slot[data-answer-index="${answerIndex}"]`);
+  }
+
+  // Zeichnet die laufende Runde neu, ohne dass Ansicht, Nummernleiste oder Fokus springen (#172)
+  renderQuizKeepingPosition(focusSelector) {
+    const scrollY = window.scrollY;
     this.render();
+    window.scrollTo({ top: scrollY, behavior: 'instant' });
+    this.keepCurrentPillVisible();
+    const target = focusSelector && document.querySelector(focusSelector);
+    if (target) target.focus({ preventScroll: true });
+  }
+
+  // Schiebt die Nummernleiste der Prüfung so, dass die aktuelle Nummer mittig sichtbar ist (ohne Animation)
+  keepCurrentPillVisible() {
+    const strip = document.querySelector('.exam-nav-strip');
+    const pill = strip && strip.querySelector('.exam-q-pill.current');
+    if (!pill) return;
+    strip.scrollLeft = Math.max(0, pill.offsetLeft - strip.offsetLeft - (strip.clientWidth - pill.offsetWidth) / 2);
   }
 
   // Weiter zur nächsten Frage; nach der letzten Frage folgt die Auswertung
@@ -2222,7 +2240,8 @@ class FeuerwehrApp {
     }
   }
 
-  // Springt direkt an den Anfang der Fragen-Karte (unterhalb des festen roten Kopfes)
+  // Springt direkt an den Anfang der Fragen-Karte (unterhalb des festen roten Kopfes).
+  // Der Fokus geht auf den Fragetext, damit Tastatur und Screenreader bei der neuen Frage weitermachen (#172).
   scrollToQuestionCard() {
     const card = document.querySelector('.question-card');
     if (!card) {
@@ -2233,6 +2252,8 @@ class FeuerwehrApp {
     const headerHeight = header ? header.getBoundingClientRect().height : 0;
     const targetTop = Math.max(0, window.scrollY + card.getBoundingClientRect().top - headerHeight - 12);
     window.scrollTo({ top: targetTop, behavior: 'instant' });
+    this.keepCurrentPillVisible();
+    card.querySelector('.question-text')?.focus({ preventScroll: true });
   }
 
   // Springt in der Prüfung direkt zu einer Frage
@@ -2241,7 +2262,8 @@ class FeuerwehrApp {
     if (index >= 0 && index < this.session.items.length) {
       this.session.currentIndex = index;
       this.persistSession();
-      this.render();
+      // Position halten, damit die Leiste im Blick bleibt; Fokus auf die gewählte Nummer
+      this.renderQuizKeepingPosition('.exam-q-pill.current');
     }
   }
 
@@ -3291,13 +3313,14 @@ class FeuerwehrApp {
       </div>
 
       ${!isPractice ? `
-        <div class="exam-nav-strip">
+        <div class="exam-nav-strip" role="group" aria-label="Fragenübersicht">
           ${s.items.map((it, idx) => {
             const isAns = it.answers.some(a => a.selected);
             const isCurr = idx === s.currentIndex;
             return `
-              <button class="exam-q-pill ${isAns ? 'answered' : ''} ${isCurr ? 'current' : ''}"
-                      onclick="app.jumpToQuestion(${idx})"
+              <button type="button" class="exam-q-pill ${isAns ? 'answered' : ''} ${isCurr ? 'current' : ''}"
+                      onclick="app.jumpToQuestion(${idx})" ${isCurr ? 'aria-current="step"' : ''}
+                      aria-label="Frage ${idx + 1}${isAns ? ', beantwortet' : ''}"
                       title="Frage Nr. ${it.questionNumber}">
                 ${idx + 1}
               </button>
@@ -3318,7 +3341,7 @@ class FeuerwehrApp {
           </span>
         </div>
 
-        <h2 class="question-text">${this.escapeHtml(item.question)}</h2>
+        <h2 class="question-text" tabindex="-1">${this.escapeHtml(item.question)}</h2>
 
         ${item.image ? `
           <div class="question-image-wrap" style="margin:12px 0 16px 0; text-align:center;">
@@ -3352,7 +3375,7 @@ class FeuerwehrApp {
 
               return `
                 <button type="button"
-                        class="answer-slot ${stateClass}"
+                        class="answer-slot ${stateClass}" data-answer-index="${idx}" aria-pressed="${ans.clicked ? 'true' : 'false'}"
                         onclick="app.handleAnswerClick(${idx})">
                   <span class="slot-letter">${letter}</span>
                   <span class="slot-text">${this.escapeHtml(ans.text)}</span>
@@ -3363,7 +3386,7 @@ class FeuerwehrApp {
               const selClass = ans.selected ? 'exam-selected' : '';
               return `
                 <button type="button"
-                        class="answer-slot ${selClass}"
+                        class="answer-slot ${selClass}" data-answer-index="${idx}" aria-pressed="${ans.selected ? 'true' : 'false'}"
                         onclick="app.handleAnswerClick(${idx})">
                   <span class="slot-letter">${letter}</span>
                   <span class="slot-text">${this.escapeHtml(ans.text)}</span>

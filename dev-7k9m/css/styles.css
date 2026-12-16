@@ -701,6 +701,11 @@ html, body {
   font-weight: 800;
 }
 
+/* Fragetext bekommt nach einem Fragenwechsel den Fokus (#172); kein Rahmen, weil er nicht bedienbar ist */
+.question-text:focus {
+  outline: none;
+}
+
 .question-text {
   font-size: 1.12rem;
   font-weight: 700;
