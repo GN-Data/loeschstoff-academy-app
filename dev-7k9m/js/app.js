@@ -1778,20 +1778,26 @@ class FeuerwehrApp {
     this.render();
   }
 
-  // Zieht zufällig bis zu count Fragen; inhaltlich gleiche Fragen (gleicher Text und gleiche Antworten) nur einmal,
-  // auch wenn der Fragebogen sie doppelt enthält (z. B. wie im Papierbogen)
+  // Zieht zufällig count Fragen; inhaltlich gleiche Fragen (gleicher Text, gleiche Antworten, gleiches Bild) nur einmal,
+  // auch wenn der Fragebogen sie doppelt enthält (z. B. wie im Papierbogen).
+  // Reichen die verschiedenen Fragen nicht, wird mit Dubletten aufgefüllt, damit die angekündigte Zahl stimmt (#170).
   pickUniqueQuestions(questions, count) {
     const norm = s => String(s || '').toLowerCase().replace(/\s+/g, ' ').trim();
     const seen = new Set();
     const picked = [];
+    const duplicates = [];
     for (const q of this.shuffleArray(questions)) {
       if (picked.length >= count) break;
-      const key = norm(q.question) + '|' + (q.answers || []).map(a => norm(a.text)).sort().join('#');
-      if (seen.has(key)) continue;
+      const key = norm(q.question) + '|' + (q.answers || []).map(a => norm(a.text)).sort().join('#') + '|' + String(q.image || '');
+      if (seen.has(key)) {
+        duplicates.push(q);
+        continue;
+      }
       seen.add(key);
       picked.push(q);
     }
-    return picked;
+    while (picked.length < count && duplicates.length) picked.push(duplicates.shift());
+    return this.shuffleArray(picked);
   }
 
   // Startet eine Prüfung mit zufälligen Fragen nach den Prüfungsbedingungen des Fragebogens
