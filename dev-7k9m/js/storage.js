@@ -279,23 +279,6 @@ class AppStorage {
     this.catalogs = defaults;
   }
 
-  // Lädt data/frageboegen.json nach, wenn die Datei erreichbar ist (Server oder GitHub Pages)
-  async syncExternalJsonIfAvailable() {
-    // Falls noch keine lokalen Entwickler-Änderungen vorliegen, versuche data/frageboegen.json zu laden
-    if (localStorage.getItem(STORAGE_KEYS.CUSTOM_CATALOGS)) return;
-    try {
-      const res = await fetch('./data/frageboegen.json', { cache: 'no-cache' });
-      if (res.ok) {
-        const json = await res.json();
-        if (Array.isArray(json) && json.length > 0) {
-          this.catalogs = json;
-        }
-      }
-    } catch (_) {
-      // Offline oder file:// Protokoll -> nutzt window.DEFAULT_CATALOGS
-    }
-  }
-
   // ==================== APP-SPERRE (data/sperre.json) ====================
 
   // Liefert die Adresse der Sperr-Datei. Die dev-Vorschau liest die Datei der veröffentlichten App,

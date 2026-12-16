@@ -66,8 +66,8 @@ class FeuerwehrApp {
     this.logoClickBlockedUntil = 0;
     this.logoZoomTimer = null;
 
-    // App-Sperre (data/sperre.json): Wert vom Start gilt bis zum Neuladen, der Wert der Karte folgt dem Speichern.
-    // Bis die Datei geladen ist, gilt der gemerkte Wert, damit ein gesperrtes Gerät auch offline gesperrt bleibt.
+    // App-Sperre (data/sperre.json): Der Start zeichnet mit dem gemerkten Wert, damit ein gesperrtes Gerät auch
+    // offline gesperrt bleibt. Die Datei wird im Hintergrund nachgeladen; ein geänderter Wert sperrt bzw. entsperrt sofort.
     this.appLockValue = this.storage.getStoredAppLock();
     this.appLockCardValue = this.appLockValue;
     this.appLockDismissed = false;
@@ -80,7 +80,7 @@ class FeuerwehrApp {
   }
 
   // Startet die App: Farbschema, Link-Parameter auswerten, Ereignisse anmelden, Daten laden, zeichnen
-  async init() {
+  init() {
     this.applyTheme();
     if (window.matchMedia) {
       try {
@@ -149,19 +149,23 @@ class FeuerwehrApp {
       this.requestPersistentStorage();
     }
 
-    // App-Sperre und Fragebögen parallel nachladen, danach gültigen Fragebogen auswählen
-    const [appLockValue] = await Promise.all([
-      this.storage.refreshAppLock(),
-      this.storage.syncExternalJsonIfAvailable()
-    ]);
-    this.appLockValue = appLockValue;
-    this.appLockCardValue = appLockValue;
+    // Gültigen Fragebogen auswählen und sofort mit dem gemerkten Sperrwert zeichnen (kein Warten auf das Netz)
     this.selectedCatalogId = this.storage.getPreferredCatalogId();
     if (this.pendingCatalogUnlock && this.storage.isCatalogUnlocked(this.pendingCatalogUnlock.catalogId)) {
       this.rememberCatalog(this.pendingCatalogUnlock.catalogId);
       this.pendingCatalogUnlock = null;
     }
 
+    this.render();
+    this.refreshAppLockInBackground();
+  }
+
+  // Lädt data/sperre.json im Hintergrund; nur bei geändertem Wert wird gesperrt bzw. entsperrt
+  async refreshAppLockInBackground() {
+    const value = await this.storage.refreshAppLock();
+    if (value === this.appLockValue) return;
+    this.appLockValue = value;
+    this.appLockCardValue = value;
     this.render();
   }
 
