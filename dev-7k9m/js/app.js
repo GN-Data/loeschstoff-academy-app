@@ -7,6 +7,12 @@
 // Papierkorb-Symbol für Löschen-Buttons
 const TRASH_ICON_SVG = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>';
 
+// Namen der Profilfarben (PROFILE_PICKER_COLORS in js/storage.js) für Screenreader und Tooltip
+const PROFILE_COLOR_NAMES = {
+  '#DC2626': 'Rot', '#EA580C': 'Orange', '#D97706': 'Bernstein', '#16A34A': 'Grün',
+  '#0284C7': 'Hellblau', '#2563EB': 'Blau', '#7C3AED': 'Violett', '#DB2777': 'Pink'
+};
+
 // Oberfläche der App: zeichnet alle Ansichten als HTML und reagiert auf Eingaben.
 // Die Daten liegen in AppStorage (js/storage.js), erreichbar über this.storage.
 class FeuerwehrApp {
@@ -155,7 +161,13 @@ class FeuerwehrApp {
           this.syncExamTimer();
         }
       });
+      this.setupAccessibilityObservers();
+      document.addEventListener('focusin', (e) => {
+        const mr = document.getElementById('modal-root');
+        if (mr && mr.contains(e.target) && e.target.id) this.modalFocusId = e.target.id;
+      });
       document.addEventListener('keydown', (e) => {
+        if (e.key === 'Tab') this.trapModalFocus(e);
         if (e.key === 'Escape') {
           const mr = document.getElementById('modal-root');
           if (mr && mr.innerHTML.trim() && !mr.querySelector('[data-lock-modal="1"]')) {
@@ -462,7 +474,7 @@ class FeuerwehrApp {
       this.offlineCacheLoaded = false;
       this.refreshOfflineDocs();
     }
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo({ top: 0, behavior: this.scrollBehavior() });
     this.render();
   }
 
@@ -905,15 +917,7 @@ class FeuerwehrApp {
             </div>
 
             <div class="input-group" style="margin-bottom:20px;">
-              <label>Profilfarbe wählen</label>
-              <div class="color-swatches">
-                ${colors.map(c => `
-                  <div class="color-swatch ${c === this.onboardingProfileColor ? 'selected' : ''}"
-                       style="background:${c}"
-                       onclick="document.querySelectorAll('.color-swatch').forEach(el=>el.classList.remove('selected')); this.classList.add('selected'); app.onboardingProfileColor='${c}';">
-                  </div>
-                `).join('')}
-              </div>
+              ${this.renderColorRadios('onboarding-color', colors, this.onboardingProfileColor, 'app.onboardingProfileColor = this.value;')}
             </div>
 
             <button type="submit" class="btn btn-primary btn-block" style="padding:12px; font-size:1rem; font-weight:800;">
@@ -1457,7 +1461,7 @@ class FeuerwehrApp {
     };
     this.persistSession();
     this.lastResult = null;
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo({ top: 0, behavior: this.scrollBehavior() });
     this.render();
   }
 
@@ -1930,7 +1934,7 @@ class FeuerwehrApp {
     this.persistSession();
 
     this.lastResult = null;
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo({ top: 0, behavior: this.scrollBehavior() });
     this.render();
   }
 
@@ -2076,7 +2080,7 @@ class FeuerwehrApp {
       return;
     }
     if (session.mode === 'exam') this.startExamTimer();
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo({ top: 0, behavior: this.scrollBehavior() });
     this.render();
     this.scrollToQuestionCard();
   }
@@ -2290,7 +2294,7 @@ class FeuerwehrApp {
     this.lastResult = resultObj;
     this.resultFilter = 'all';
     this.session = null;
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo({ top: 0, behavior: this.scrollBehavior() });
     this.render();
   }
 
@@ -2364,7 +2368,7 @@ class FeuerwehrApp {
     this.lastResult = resultObj;
     this.resultFilter = 'all';
     this.session = null;
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo({ top: 0, behavior: this.scrollBehavior() });
     this.render();
   }
 
@@ -2518,15 +2522,7 @@ class FeuerwehrApp {
                      onkeydown="if(event.key==='Enter') app.confirmCreateProfile()" />
             </div>
             <div class="input-group" style="margin-bottom:18px;">
-              <label>Profilfarbe wählen</label>
-              <div class="color-swatches">
-                ${AVATAR_COLORS.map(c => `
-                  <div class="color-swatch ${c === selectedColor ? 'selected' : ''}"
-                       style="background:${c}"
-                       onclick="document.querySelectorAll('.color-swatch').forEach(el=>el.classList.remove('selected')); this.classList.add('selected'); this.dataset.picked='1'; window._pickedProfileColor='${c}';">
-                  </div>
-                `).join('')}
-              </div>
+              ${this.renderColorRadios('new-profile-color', AVATAR_COLORS, selectedColor, 'window._pickedProfileColor = this.value;')}
             </div>
             <div style="display:flex; gap:10px;">
               <button class="btn btn-outline" style="flex:1" onclick="app.closeModal()">Abbrechen</button>
@@ -2561,6 +2557,134 @@ class FeuerwehrApp {
   closeModal() {
     const modalRoot = document.getElementById('modal-root');
     if (modalRoot) modalRoot.innerHTML = '';
+  }
+
+  // ==================== BARRIEREFREIHEIT: FENSTER, FORMULARE, BEWEGUNG (#173) ====================
+
+  // Beobachtet Fenster und Ansicht: jedes Fenster wird als Dialog ausgezeichnet und bekommt den Fokus,
+  // Beschriftungen werden mit ihren Feldern verbunden. So brauchen die einzelnen Fenster keinen eigenen Code.
+  setupAccessibilityObservers() {
+    if (typeof MutationObserver === 'undefined') return;
+    const modalRoot = document.getElementById('modal-root');
+    const appRoot = document.getElementById('app-root');
+    if (modalRoot) new MutationObserver(() => this.onModalChanged(modalRoot)).observe(modalRoot, { childList: true });
+    if (appRoot) new MutationObserver(() => this.linkFormLabels(appRoot)).observe(appRoot, { childList: true });
+  }
+
+  // Fenster geöffnet, neu gezeichnet oder geschlossen
+  onModalChanged(modalRoot) {
+    const box = modalRoot.querySelector('.modal-box');
+    if (!box) {
+      this.restoreModalFocus();
+      return;
+    }
+    // Auslöser nur beim ersten Öffnen merken, nicht beim Neuzeichnen desselben Fensters
+    const active = document.activeElement;
+    if (!this.modalReturnFocus && active && active !== document.body && !modalRoot.contains(active)) {
+      this.modalReturnFocus = { el: active, id: active.id, onclick: active.getAttribute('onclick'), text: active.textContent };
+    }
+    box.setAttribute('role', box.getAttribute('role') || 'dialog');
+    box.setAttribute('aria-modal', 'true');
+    if (!box.hasAttribute('aria-label') && !box.hasAttribute('aria-labelledby')) {
+      const heading = box.querySelector('h1, h2, h3');
+      if (heading) {
+        heading.id = heading.id || 'modal-title';
+        box.setAttribute('aria-labelledby', heading.id);
+      }
+    }
+    this.linkFormLabels(box);
+    if (box.contains(document.activeElement)) return;
+    const previousId = this.modalFocusId && document.getElementById(this.modalFocusId);
+    const target = (previousId && box.contains(previousId) && previousId) ||
+      box.querySelector('[autofocus]') ||
+      this.getFocusableElements(box).find(el => !el.matches('button, [role="button"]')) ||
+      this.getFocusableElements(box)[0];
+    if (target) {
+      target.focus({ preventScroll: true });
+    } else {
+      box.setAttribute('tabindex', '-1');
+      box.focus({ preventScroll: true });
+    }
+  }
+
+  // Bringt den Fokus nach dem Schließen zum Auslöser zurück; wurde er neu gezeichnet, zu seinem Nachfolger
+  restoreModalFocus() {
+    const ret = this.modalReturnFocus;
+    this.modalReturnFocus = null;
+    this.modalFocusId = null;
+    if (!ret) return;
+    let el = ret.el && ret.el.isConnected ? ret.el : (ret.id ? document.getElementById(ret.id) : null);
+    if (!el && ret.onclick) {
+      el = [...document.querySelectorAll('[onclick]')]
+        .find(c => c.getAttribute('onclick') === ret.onclick && c.textContent === ret.text) || null;
+    }
+    if (el && typeof el.focus === 'function') el.focus({ preventScroll: true });
+  }
+
+  // Alle per Tastatur erreichbaren, sichtbaren Elemente in einem Bereich
+  getFocusableElements(container) {
+    const selector = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+    return [...container.querySelectorAll(selector)].filter(el => el.offsetParent !== null || el.getClientRects().length > 0);
+  }
+
+  // Hält den Fokus bei Tab und Umschalt+Tab im offenen Fenster
+  trapModalFocus(e) {
+    const box = document.querySelector('#modal-root .modal-box');
+    if (!box) return;
+    const items = this.getFocusableElements(box);
+    if (items.length === 0) {
+      e.preventDefault();
+      return;
+    }
+    const first = items[0];
+    const last = items[items.length - 1];
+    const inside = box.contains(document.activeElement);
+    if (e.shiftKey && (document.activeElement === first || !inside)) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && (document.activeElement === last || !inside)) {
+      e.preventDefault();
+      first.focus();
+    }
+  }
+
+  // Verbindet Beschriftungen in .input-group mit ihrem Feld (for/id), damit Screenreader das Feld benennen
+  linkFormLabels(container) {
+    if (!container || !container.querySelectorAll) return;
+    container.querySelectorAll('.input-group').forEach(group => {
+      const label = group.querySelector(':scope > label');
+      if (!label || label.htmlFor || label.querySelector('input, select, textarea')) return;
+      if (group.querySelector('[role="radiogroup"]')) return;
+      const field = group.querySelector('input:not([type="radio"]):not([type="checkbox"]):not([type="hidden"]), select, textarea');
+      if (!field) return;
+      if (!field.id) {
+        this.formFieldCounter = (this.formFieldCounter || 0) + 1;
+        field.id = 'form-field-' + this.formFieldCounter;
+      }
+      label.htmlFor = field.id;
+    });
+  }
+
+  // Scrollverhalten: ohne Animation, wenn das Gerät „Bewegung reduzieren“ verlangt
+  scrollBehavior() {
+    const reduce = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    return reduce ? 'auto' : 'smooth';
+  }
+
+  // Farbauswahl als Radiogruppe: per Tastatur (Pfeiltasten) bedienbar und für Screenreader benannt
+  renderColorRadios(name, colors, selected, onchangeJs) {
+    const labelId = name + '-label';
+    return `
+      <label id="${labelId}">Profilfarbe wählen</label>
+      <div class="color-swatches" role="radiogroup" aria-labelledby="${labelId}">
+        ${colors.map(c => `
+          <label class="color-swatch" style="background:${c}" title="${PROFILE_COLOR_NAMES[c] || c}">
+            <input type="radio" class="visually-hidden" name="${name}" value="${c}" ${c === selected ? 'checked' : ''}
+                   aria-label="${PROFILE_COLOR_NAMES[c] || c}" onchange="${onchangeJs}" />
+          </label>
+        `).join('')}
+      </div>
+    `;
   }
 
   // ==================== GRUNDGERÜST UND VERTEILUNG AUF DIE ANSICHTEN ====================
@@ -2716,11 +2840,11 @@ class FeuerwehrApp {
     tabs.push({ id: 'install', icon: '📲', label: 'App-Infos' });
 
     return `
-      <nav class="bottom-nav">
+      <nav class="bottom-nav" aria-label="Hauptnavigation">
         ${tabs.map(t => `
-          <button class="nav-btn ${this.currentTab === t.id ? 'active' : ''}"
+          <button class="nav-btn ${this.currentTab === t.id ? 'active' : ''}" ${this.currentTab === t.id ? 'aria-current="page"' : ''}
                   onclick="app.switchTab('${t.id}')">
-            <span class="nav-icon">${t.icon}</span>
+            <span class="nav-icon" aria-hidden="true">${t.icon}</span>
             <span>${t.label}</span>
           </button>
         `).join('')}
@@ -3641,7 +3765,7 @@ class FeuerwehrApp {
     if (found) {
       this.lastResult = this.storage.expandHistoryEntry(found);
       this.resultFilter = 'all';
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      window.scrollTo({ top: 0, behavior: this.scrollBehavior() });
       this.render();
     }
   }
@@ -4617,7 +4741,7 @@ class FeuerwehrApp {
     this.render();
     // Der Dialog steht oberhalb der Fragebogen-Karte; dorthin scrollen und das Code-Feld aktivieren
     setTimeout(() => {
-      document.getElementById('catalog-unlock-card')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      document.getElementById('catalog-unlock-card')?.scrollIntoView({ behavior: this.scrollBehavior(), block: 'center' });
       document.getElementById('catalog-unlock-code-input')?.focus();
     }, 0);
   }
