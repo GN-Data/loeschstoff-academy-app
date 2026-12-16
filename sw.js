@@ -5,26 +5,24 @@
 // damit sich Produktiv-App und Vorschau auf derselben Domain nicht gegenseitig die Caches löschen.
 const CACHE_PREFIX = 'loeschstoff-academy-v';
 // Nach jeder Änderung an Skripten, Styles oder Daten hochzählen, damit installierte Apps die neue Version laden
-const CACHE_NAME = 'loeschstoff-academy-v83';
+const CACHE_NAME = 'loeschstoff-academy-v90';
 // Eigener Cache für PDFs ("Offline speichern" in js/app.js); passt nicht zum Präfix und bleibt bei Updates erhalten
 const PDF_CACHE_NAME = 'loeschstoff-academy-pdfs-v1';
 // Dateien, die beim Installieren vorab gespeichert werden (neue Dateien hier ergänzen).
+// Skripte und Styles mit genau denselben Adressen (inkl. ?v=) wie in index.html; npm test prüft das.
 // Dazu gehören alle Bilder der Anleitung (assets/hilfe, js/app-help.js); npm test prüft, dass keins fehlt.
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
   './manifest.json',
-  './css/styles.css',
-  './data/defaultConfig.js',
-  './data/defaultDocuments.js',
-  './data/defaultCatalogs.js',
-  './data/frageboegen.json',
-  './data/dokumente.json',
-  './data/einstellungen.json',
-  './js/storage.js',
-  './js/app.js',
-  './js/app-exports.js',
-  './js/app-help.js',
+  './css/styles.css?v=18',
+  './data/defaultConfig.js?v=10',
+  './data/defaultDocuments.js?v=9',
+  './data/defaultCatalogs.js?v=16',
+  './js/storage.js?v=43',
+  './js/app.js?v=75',
+  './js/app-exports.js?v=14',
+  './js/app-help.js?v=5',
   './assets/app-logo.jpg',
   './assets/icon-192.png',
   './assets/icon-512.png',
@@ -57,31 +55,35 @@ function shouldDeleteCacheKey(key) {
   return typeof key === 'string' && key.startsWith(CACHE_PREFIX) && key !== CACHE_NAME;
 }
 
-// Installieren: App-Dateien vorab speichern. Eine fehlende Datei bricht die Installation bewusst nicht ab;
-// skipWaiting lässt die neue Version aktiv werden, ohne dass alle Tabs geschlossen werden müssen.
-self.addEventListener('install', (event) => {
-  event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) =>
-      Promise.allSettled(
-        ASSETS_TO_CACHE.map((asset) => cache.add(asset).catch(() => {}))
-      )
-    )
+// Prüft, ob eine Datei zum Start nötig ist (Seite, Skripte, Styles, Standarddaten); Bilder und Icons nicht.
+function isCoreAsset(asset) {
+  return asset === './' || asset === './index.html' || /\.(js|css)(\?|$)/.test(asset);
+}
+
+// Speichert alle Dateien vorab. Scheitert eine Kerndatei, scheitert die ganze Installation:
+// Dann bleibt die bisherige Version mit ihrem Cache aktiv und offline nutzbar. Bilder und Icons dürfen fehlen.
+// cache: 'reload' umgeht den HTTP-Cache des Browsers, damit keine ältere Fassung gespeichert wird.
+async function precacheAssets() {
+  const cache = await caches.open(CACHE_NAME);
+  const load = (asset) => cache.add(new Request(asset, { cache: 'reload' }));
+  await Promise.all(
+    ASSETS_TO_CACHE.map((asset) => (isCoreAsset(asset) ? load(asset) : load(asset).catch(() => {})))
   );
-  self.skipWaiting();
+}
+
+// Installieren: erst nach vollständig gespeicherten Kerndateien übernehmen. skipWaiting lässt die neue
+// Version aktiv werden, ohne dass alle Tabs geschlossen werden müssen.
+self.addEventListener('install', (event) => {
+  event.waitUntil(precacheAssets().then(() => self.skipWaiting()));
 });
 
 // Aktivieren: veraltete App-Caches löschen und bereits offene Seiten übernehmen.
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys().then((keys) => {
-      return Promise.all(
-        keys
-          .filter(shouldDeleteCacheKey)
-          .map((key) => caches.delete(key))
-      );
-    })
+    caches.keys()
+      .then((keys) => Promise.all(keys.filter(shouldDeleteCacheKey).map((key) => caches.delete(key))))
+      .then(() => self.clients.claim())
   );
-  self.clients.claim();
 });
 
 // Prüft, ob eine Anfrage ein PDF unter docs/ der eigenen Seite betrifft.
@@ -233,7 +235,8 @@ async function matchCachedFallback(request) {
 }
 
 // Alle Abrufe: PDFs gesondert, sonst Network-First. Erfolgreiche Antworten aktualisieren den Cache,
-// ohne Netz greift der Cache.
+// ohne Netz greift der Cache. Das Speichern läuft in waitUntil, damit der Browser den Service Worker
+// nicht vorher beendet; scheitert es (z. B. Speicher voll), bleibt die Antwort trotzdem gültig.
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
 
@@ -252,9 +255,11 @@ self.addEventListener('fetch', (event) => {
       .then((networkResponse) => {
         if (shouldCacheNetworkResponse(event.request.url, baseOrigin, networkResponse)) {
           const responseClone = networkResponse.clone();
-          caches.open(CACHE_NAME).then((cache) => {
-            cache.put(event.request, responseClone);
-          });
+          event.waitUntil(
+            caches.open(CACHE_NAME)
+              .then((cache) => cache.put(event.request, responseClone))
+              .catch(() => {})
+          );
         }
         return networkResponse;
       })

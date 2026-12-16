@@ -66,11 +66,13 @@ class FeuerwehrApp {
     this.logoClickBlockedUntil = 0;
     this.logoZoomTimer = null;
 
-    // App-Sperre (data/sperre.json): Wert vom Start gilt bis zum Neuladen, der Wert der Karte folgt dem Speichern.
-    // Bis die Datei geladen ist, gilt der gemerkte Wert, damit ein gesperrtes Gerät auch offline gesperrt bleibt.
+    // App-Sperre (data/sperre.json): Der Start zeichnet mit dem gemerkten Wert, damit ein gesperrtes Gerät auch
+    // offline gesperrt bleibt. Die Datei wird im Hintergrund nachgeladen; ein geänderter Wert sperrt bzw. entsperrt sofort.
     this.appLockValue = this.storage.getStoredAppLock();
     this.appLockCardValue = this.appLockValue;
     this.appLockDismissed = false;
+    // Prüfungsabgabe, die wegen vollem Speicher noch nicht gespeichert ist (Hinweis in der Auswertung)
+    this.pendingExamSave = null;
 
     // Zurückgehaltener Installationsdialog des Browsers (Android / Chrome)
     this.deferredInstallPrompt = null;
@@ -80,7 +82,7 @@ class FeuerwehrApp {
   }
 
   // Startet die App: Farbschema, Link-Parameter auswerten, Ereignisse anmelden, Daten laden, zeichnen
-  async init() {
+  init() {
     this.applyTheme();
     if (window.matchMedia) {
       try {
@@ -149,19 +151,23 @@ class FeuerwehrApp {
       this.requestPersistentStorage();
     }
 
-    // App-Sperre und Fragebögen parallel nachladen, danach gültigen Fragebogen auswählen
-    const [appLockValue] = await Promise.all([
-      this.storage.refreshAppLock(),
-      this.storage.syncExternalJsonIfAvailable()
-    ]);
-    this.appLockValue = appLockValue;
-    this.appLockCardValue = appLockValue;
+    // Gültigen Fragebogen auswählen und sofort mit dem gemerkten Sperrwert zeichnen (kein Warten auf das Netz)
     this.selectedCatalogId = this.storage.getPreferredCatalogId();
     if (this.pendingCatalogUnlock && this.storage.isCatalogUnlocked(this.pendingCatalogUnlock.catalogId)) {
       this.rememberCatalog(this.pendingCatalogUnlock.catalogId);
       this.pendingCatalogUnlock = null;
     }
 
+    this.render();
+    this.refreshAppLockInBackground();
+  }
+
+  // Lädt data/sperre.json im Hintergrund; nur bei geändertem Wert wird gesperrt bzw. entsperrt
+  async refreshAppLockInBackground() {
+    const value = await this.storage.refreshAppLock();
+    if (value === this.appLockValue) return;
+    this.appLockValue = value;
+    this.appLockCardValue = value;
     this.render();
   }
 
@@ -249,7 +255,7 @@ class FeuerwehrApp {
           <form onsubmit="event.preventDefault(); app.submitPrivilegedPin();">
             <div class="input-group" style="text-align:left; margin-bottom:16px;">
               <label for="privileged-pin-input">PIN eingeben</label>
-              <input type="password" id="privileged-pin-input" class="form-input" placeholder="PIN eingeben" autocomplete="off" required />
+              <input type="password" id="privileged-pin-input" class="form-input" placeholder="PIN eingeben" autocomplete="off" maxlength="${PIN_MAX_LENGTH}" required />
             </div>
             <div style="display:flex; gap:10px;">
               <button type="button" class="btn btn-outline" style="flex:1" onclick="app.closeModal()">Abbrechen</button>
@@ -522,7 +528,7 @@ class FeuerwehrApp {
               <label for="lock-pin-input" style="text-align:center; display:block; font-weight:700;">PIN eingeben</label>
               <input type="password" id="lock-pin-input" class="form-input"
                      placeholder="PIN"
-                     autocomplete="off" maxlength="10" style="font-weight:900; font-size:1.3rem; text-align:center; letter-spacing:0.25em; padding:12px;" required ${hasToken ? 'autofocus' : ''} />
+                     autocomplete="off" maxlength="${PIN_MAX_LENGTH}" style="font-weight:900; font-size:1.3rem; text-align:center; letter-spacing:0.25em; padding:12px;" required ${hasToken ? 'autofocus' : ''} />
             </div>
 
             <button type="submit" class="btn btn-primary btn-block" style="padding:13px; font-size:1rem; font-weight:800;">
@@ -1170,12 +1176,22 @@ class FeuerwehrApp {
     `;
   }
 
-  // Sichert das aktive Profil als Datei: wenn möglich über Teilen, sonst als Download
-  async saveProfileBackup() {
+  // Sichert das aktive Profil als Datei: wenn möglich über Teilen, sonst als Download.
+  // Lässt sich die Datei nicht wieder einlesen (zu groß), wird zuerst die kleinere Sicherung angeboten.
+  async saveProfileBackup({ smaller = false } = {}) {
     const profile = this.storage.getActiveProfile();
     if (!profile) return;
-    const result = this.storage.buildProfileBackup(profile.id);
+    const result = this.storage.buildProfileBackup(profile.id, { withoutOlderDetails: smaller });
     if (!result) return;
+    if (!result.ok) {
+      if (smaller) {
+        this.showProfileBackupMessage('Sicherung nicht möglich', 'Die Sicherung ist auch ohne ältere Einzelauswertungen zu groß, um sie später wieder einzulesen.');
+      } else {
+        this.showSmallerProfileBackupOffer();
+      }
+      return;
+    }
+    this.closeModal();
 
     try {
       const file = new File([result.json], result.fileName, { type: 'application/json' });
@@ -1189,6 +1205,27 @@ class FeuerwehrApp {
 
     // Teilen nicht möglich: als Download speichern
     this.downloadTextFile(result.json, result.fileName, 'application/json;charset=utf-8');
+  }
+
+  // Bietet die kleinere Sicherung an, wenn die vollständige zu groß zum Wiedereinlesen wäre.
+  // Der Knopf startet das Sichern neu, damit Teilen als direkte Reaktion auf den Klick erlaubt bleibt.
+  showSmallerProfileBackupOffer() {
+    const modalRoot = document.getElementById('modal-root');
+    if (!modalRoot) return;
+    modalRoot.innerHTML = `
+      <div class="modal-backdrop" onclick="if(event.target===this) app.closeModal()">
+        <div class="modal-box" style="max-width:420px;">
+          <h3 style="margin:0 0 8px 0;">Sicherung zu groß</h3>
+          <p style="font-size:0.88rem; color:var(--text-muted); margin:0 0 16px 0; line-height:1.45;">
+            Diese Sicherung wäre zu groß, um sie später wieder einzulesen. Die kleinere Sicherung enthält Lernstand, Merkliste und alle Ergebnisse im Verlauf. Die Einzelauswertungen enthält sie nur für die letzten ${window.PROFILE_BACKUP_KEEP_DETAILS} Runden.
+          </p>
+          <div style="display:flex; flex-direction:column; gap:10px;">
+            <button class="btn btn-primary btn-block" onclick="app.saveProfileBackup({ smaller: true })">Kleinere Sicherung ohne ältere Einzelauswertungen</button>
+            <button class="btn btn-outline btn-block" onclick="app.closeModal()">Abbrechen</button>
+          </div>
+        </div>
+      </div>
+    `;
   }
 
   // Zeigt eine Meldung zur Profilsicherung
@@ -1270,12 +1307,18 @@ class FeuerwehrApp {
     const res = this.storage.restoreProfileBackup(pending.backup, {
       applyBranding: pending.context === 'onboarding'
     });
-    if (!res.success) {
+    if (!res.profile) {
       this.showProfileBackupMessage('Sicherung nicht geladen', res.error);
       return;
     }
     this.closeModal();
     this.render();
+    // Profil da, aber ein Bestandteil fehlt: genau benennen; erneutes Einlesen legt kein weiteres Profil an
+    if (!res.success) {
+      this.showProfileBackupMessage('Sicherung nur teilweise übernommen',
+        `Das Profil wurde übernommen. Nicht übernommen: ${res.failedParts.join(', ')}. Der Speicher dieses Geräts ist voll. Bitte Speicher freimachen und dieselbe Sicherung noch einmal einlesen. Dabei entsteht kein weiteres Profil.`);
+      return;
+    }
     if (pending.context === 'onboarding') {
       // Neutraler Link ohne Branding in der Datei: Hinweis und Einführung erst nach Schritt 1
       if (this.storage.needsCustomBrandingSetup()) {
@@ -1928,12 +1971,16 @@ class FeuerwehrApp {
     if (!this.session) return;
     this.session.finished = true;
 
-    const total = this.session.items.length;
-    let correctCount = 0;
+    const catalog = this.storage.getCatalogById(this.session.catalogId);
+    const passPercentage = Number(catalog?.examConfig?.passPercentage) || 75;
+    // Klicks lassen sich nicht zurücknehmen: „alle richtigen ohne Fehlversuch“ = genau die richtigen angetippt
+    const score = scoreQuestions(
+      this.session.items.map(item => item.answers.map(a => ({ isCorrect: a.isCorrect, chosen: a.clicked }))),
+      passPercentage
+    );
 
-    const evaluatedItems = this.session.items.map(item => {
-      const isCorrect = item.completed && !item.hadWrongClick;
-      if (isCorrect) correctCount++;
+    const evaluatedItems = this.session.items.map((item, i) => {
+      const isCorrect = score.results[i];
       return {
         questionNumber: item.questionNumber,
         question: item.question,
@@ -1947,22 +1994,17 @@ class FeuerwehrApp {
       };
     });
 
-    const percentage = total > 0 ? Math.round((correctCount / total) * 100) : 0;
-    const catalog = this.storage.getCatalogById(this.session.catalogId);
-    const passPercentage = Number(catalog?.examConfig?.passPercentage) || 75;
-    const passed = percentage >= passPercentage;
-
     const resultObj = {
       mode: 'practice',
       catalogId: this.session.catalogId,
       catalogTitle: this.session.catalogTitle,
       modeLabel: this.session.modeLabel,
-      totalQuestions: total,
-      correctCount,
-      wrongCount: total - correctCount,
-      percentage,
+      totalQuestions: score.total,
+      correctCount: score.correctCount,
+      wrongCount: score.total - score.correctCount,
+      percentage: score.percentage,
       passPercentage,
-      passed,
+      passed: score.passed,
       durationSeconds: Math.round((Date.now() - this.session.startedAt) / 1000),
       items: evaluatedItems
     };
@@ -1993,19 +2035,21 @@ class FeuerwehrApp {
     this.stopTimer();
     this.session.finished = true;
 
-    const total = this.session.items.length;
-    let correctCount = 0;
+    const passPercentage = this.session.passPercentage || 75;
+    const score = scoreQuestions(
+      this.session.items.map(item => item.answers.map(a => ({ isCorrect: a.isCorrect, chosen: a.selected }))),
+      passPercentage
+    );
 
-    const evaluatedItems = this.session.items.map(item => {
-      const isCorrect = item.answers.every(a => a.isCorrect === a.selected);
-      if (isCorrect) correctCount++;
+    // Lernstand je Frage: Unbeantwortete Fragen zählen als Fehler, aber nicht als geübt.
+    const questionResults = this.session.items.map((item, i) => ({
+      questionNumber: item.questionNumber,
+      correct: score.results[i],
+      countAsPracticed: item.answers.some(a => a.selected)
+    }));
 
-      // Unbeantwortete Fragen zählen als Fehler, aber nicht als geübt.
-      this.storage.recordQuestionResult(this.session.catalogId, item.questionNumber, {
-        correct: isCorrect,
-        countAsPracticed: item.answers.some(a => a.selected)
-      });
-
+    const evaluatedItems = this.session.items.map((item, i) => {
+      const isCorrect = score.results[i];
       return {
         questionNumber: item.questionNumber,
         question: item.question,
@@ -2019,30 +2063,40 @@ class FeuerwehrApp {
       };
     });
 
-    const percentage = total > 0 ? Math.round((correctCount / total) * 100) : 0;
-    const passPercentage = this.session.passPercentage || 75;
-    const passed = percentage >= passPercentage;
-
     const resultObj = {
       mode: 'exam',
       catalogId: this.session.catalogId,
       catalogTitle: this.session.catalogTitle,
       modeLabel: this.session.modeLabel,
-      totalQuestions: total,
-      correctCount,
-      wrongCount: total - correctCount,
-      percentage,
+      totalQuestions: score.total,
+      correctCount: score.correctCount,
+      wrongCount: score.total - score.correctCount,
+      percentage: score.percentage,
       passPercentage,
-      passed,
+      passed: score.passed,
       durationSeconds: Math.round((Date.now() - this.session.startedAt) / 1000),
       items: evaluatedItems
     };
 
-    this.storage.recordSessionHistory(resultObj);
+    // Lernstand und Verlauf in einem Schreibvorgang; bei vollem Speicher wird das Ergebnis trotzdem gezeigt
+    const saved = this.storage.recordExamSubmission(this.session.catalogId, questionResults, resultObj);
+    this.pendingExamSave = saved ? null : { catalogId: this.session.catalogId, questionResults, resultObj };
     this.lastResult = resultObj;
     this.resultFilter = 'all';
     this.session = null;
     window.scrollTo({ top: 0, behavior: 'smooth' });
+    this.render();
+  }
+
+  // Speichert eine Prüfungsabgabe erneut, die wegen vollem Speicher nicht gespeichert wurde
+  retryExamSave() {
+    const pending = this.pendingExamSave;
+    if (!pending) return;
+    if (this.storage.recordExamSubmission(pending.catalogId, pending.questionResults, pending.resultObj)) {
+      this.pendingExamSave = null;
+    } else {
+      alert('Der Speicher ist noch immer voll. Bitte nicht benötigte lokale Daten oder alte Profile entfernen und dann erneut speichern.');
+    }
     this.render();
   }
 
@@ -2954,7 +3008,17 @@ class FeuerwehrApp {
       return true;
     });
 
+    const unsaved = this.pendingExamSave && this.pendingExamSave.resultObj === res;
+
     return `
+      ${unsaved ? `
+        <div class="card" role="alert" style="border:2px solid var(--danger-border); background:var(--danger-bg); margin-bottom:16px;">
+          <p style="margin:0 0 12px 0; font-weight:700;">
+            ⚠️ Das Ergebnis wurde nicht gespeichert, weil der Speicher dieses Geräts voll ist. Lernstand und Verlauf sind unverändert.
+          </p>
+          <button class="btn btn-primary btn-block" onclick="app.retryExamSave()">💾 Erneut speichern</button>
+        </div>
+      ` : ''}
       <div class="result-hero ${res.passed ? 'passed' : 'failed'}">
         <div style="font-size:2.4rem;">${res.passed ? '🏆' : '⚠️'}</div>
         <h2 style="margin:6px 0 2px 0; font-size:1.5rem; font-weight:900;">
@@ -3075,6 +3139,7 @@ class FeuerwehrApp {
             ${item.explanation ? `
               <div style="margin-top:8px; font-size:0.8rem; color:var(--success-text); background:var(--success-bg); padding:8px 10px; border-radius:6px;">
                 💡 ${this.escapeHtml(item.explanation)}
+                ${this.renderUnverifiedExplanationNote(res.catalogId)}
               </div>
             ` : ''}
           </div>
@@ -4393,11 +4458,11 @@ class FeuerwehrApp {
           <form onsubmit="event.preventDefault(); app.submitPinChange('${target}');">
             <div class="input-group" style="margin-bottom:12px;">
               <label for="pin-change-new">Neue PIN</label>
-              <input type="password" id="pin-change-new" class="form-input" placeholder="PIN eingeben" autocomplete="off" />
+              <input type="password" id="pin-change-new" class="form-input" placeholder="PIN eingeben" autocomplete="off" maxlength="${PIN_MAX_LENGTH}" />
             </div>
             <div class="input-group" style="margin-bottom:12px;">
               <label for="pin-change-confirm">PIN bestätigen</label>
-              <input type="password" id="pin-change-confirm" class="form-input" placeholder="PIN wiederholen" autocomplete="off" />
+              <input type="password" id="pin-change-confirm" class="form-input" placeholder="PIN wiederholen" autocomplete="off" maxlength="${PIN_MAX_LENGTH}" />
             </div>
             <p id="pin-change-error" role="alert" style="display:none; margin:0 0 12px 0; font-size:0.86rem; font-weight:600; color:var(--danger-label);"></p>
             <div style="display:flex; gap:10px;">
