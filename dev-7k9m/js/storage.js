@@ -27,7 +27,8 @@ const STORAGE_KEYS = {
   PRIVILEGED_DEVICE: 'fw_trainer_privileged_device_v1',
   NEW_CATALOGS: 'fw_trainer_new_catalogs_v1',
   QUESTION_REPORTS: 'fw_trainer_question_reports_v1',
-  APP_LOCK: 'fw_trainer_app_lock_v1'
+  APP_LOCK: 'fw_trainer_app_lock_v1',
+  RUNNING_SESSIONS: 'fw_trainer_running_sessions_v1'
 };
 
 // Erlaubte Werte der App-Sperre in data/sperre.json (gleiche Liste wie APP_LOCK_VALUES in server.js)
@@ -690,6 +691,7 @@ class AppStorage {
   deleteProfile(profileId) {
     if (this.profiles.length <= 1) return false;
     this.profiles = this.profiles.filter(p => p.id !== profileId);
+    this.clearRunningSession(profileId);
     if (this.activeProfileId === profileId) {
       this.activeProfileId = this.profiles.length > 0 ? this.profiles[0].id : null;
       if (this.activeProfileId) {
@@ -838,6 +840,53 @@ class AppStorage {
     const raw = JSON.stringify(this.profiles);
     localStorage.setItem(STORAGE_KEYS.PROFILES, raw);
     this.profilesStoredRaw = raw;
+  }
+
+  // ==================== UNTERBROCHENE RUNDE ====================
+
+  // Liest alle gesicherten laufenden Runden ({ [profileId]: Runde })
+  getRunningSessions() {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(STORAGE_KEYS.RUNNING_SESSIONS) || '{}');
+      return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+    } catch (_) {
+      return {};
+    }
+  }
+
+  // Liefert die gesicherte laufende Runde eines Profils oder null
+  getRunningSession(profileId) {
+    const saved = profileId ? this.getRunningSessions()[profileId] : null;
+    return saved && typeof saved === 'object' && Array.isArray(saved.items) ? saved : null;
+  }
+
+  // Sichert die laufende Runde eines Profils. Ein voller Speicher hält die Runde nicht auf.
+  saveRunningSession(profileId, data) {
+    if (!profileId) return;
+    const all = this.getRunningSessions();
+    all[profileId] = data;
+    try {
+      localStorage.setItem(STORAGE_KEYS.RUNNING_SESSIONS, JSON.stringify(all));
+    } catch (_) {}
+  }
+
+  // Löscht die gesicherte Runde eines Profils (nach Abgabe, Verwerfen oder Löschen des Profils)
+  clearRunningSession(profileId) {
+    const all = this.getRunningSessions();
+    if (!profileId || !(profileId in all)) return;
+    delete all[profileId];
+    try {
+      if (Object.keys(all).length === 0) {
+        localStorage.removeItem(STORAGE_KEYS.RUNNING_SESSIONS);
+      } else {
+        localStorage.setItem(STORAGE_KEYS.RUNNING_SESSIONS, JSON.stringify(all));
+      }
+    } catch (_) {}
+  }
+
+  // Prüfsumme der Fragen eines Fragebogens; eine gesicherte Runde passt nur zum unveränderten Bogen
+  getCatalogQuestionsHash(catalog) {
+    return catalog ? this.computeContentHash(catalog.questions || []) : '';
   }
 
   // ==================== PROFIL SICHERN & WIEDERHERSTELLEN ====================

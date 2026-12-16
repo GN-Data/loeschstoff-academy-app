@@ -176,6 +176,7 @@ class FeuerwehrApp {
     }
 
     this.render();
+    this.finishExpiredRunningExam();
     this.refreshAppLockInBackground();
   }
 
@@ -449,6 +450,7 @@ class FeuerwehrApp {
         : 'Möchtest du die laufende Übung wirklich beenden?';
       if (!confirm(msg)) return;
       this.stopTimer();
+      this.storage.clearRunningSession(this.session.profileId);
       this.session = null;
     }
     this.lastResult = null;
@@ -1415,7 +1417,9 @@ class FeuerwehrApp {
 
     this.session = {
       mode: 'practice',
+      profileId: profile.id,
       catalogId: catalog.id,
+      catalogHash: this.storage.getCatalogQuestionsHash(catalog),
       catalogTitle: catalog.title,
       modeLabel,
       startedAt: Date.now(),
@@ -1423,6 +1427,7 @@ class FeuerwehrApp {
       items,
       finished: false
     };
+    this.persistSession();
     this.lastResult = null;
     window.scrollTo({ top: 0, behavior: 'smooth' });
     this.render();
@@ -1832,7 +1837,9 @@ class FeuerwehrApp {
     const now = Date.now();
     this.session = {
       mode: 'exam',
+      profileId: profile.id,
       catalogId: catalog.id,
+      catalogHash: this.storage.getCatalogQuestionsHash(catalog),
       catalogTitle: catalog.title,
       modeLabel: `Prüfung (${randomQuestions.length} Fragen, mind. ${passPercentage}%)`,
       passPercentage,
@@ -1845,11 +1852,8 @@ class FeuerwehrApp {
       finished: false
     };
 
-    if (this.session.timeLimitSeconds > 0) {
-      this.timerInterval = setInterval(() => {
-        this.syncExamTimer();
-      }, 1000);
-    }
+    this.startExamTimer();
+    this.persistSession();
 
     this.lastResult = null;
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -1876,12 +1880,185 @@ class FeuerwehrApp {
     }
   }
 
+  // Startet den Prüfungs-Timer, wenn die Prüfung ein Zeitlimit hat
+  startExamTimer() {
+    this.stopTimer();
+    if (this.session && this.session.timeLimitSeconds > 0) {
+      this.timerInterval = setInterval(() => {
+        this.syncExamTimer();
+      }, 1000);
+    }
+  }
+
   // Hält den Prüfungs-Timer an
   stopTimer() {
     if (this.timerInterval) {
       clearInterval(this.timerInterval);
       this.timerInterval = null;
     }
+  }
+
+  // ==================== UNTERBROCHENE RUNDE FORTSETZEN ====================
+
+  // Sichert die laufende Runde unter dem Profil: Fragen, Antwort-Reihenfolge, Auswahl, Position, Endzeitpunkt.
+  // Der Lernstand wird dabei nicht geschrieben.
+  persistSession() {
+    const s = this.session;
+    if (!s || s.finished || !s.profileId) return;
+    const chosenKey = s.mode === 'practice' ? 'clicked' : 'selected';
+    this.storage.saveRunningSession(s.profileId, {
+      mode: s.mode,
+      catalogId: s.catalogId,
+      catalogHash: s.catalogHash,
+      catalogTitle: s.catalogTitle,
+      modeLabel: s.modeLabel,
+      passPercentage: s.passPercentage || 0,
+      timeLimitSeconds: s.timeLimitSeconds || 0,
+      endTimestamp: s.endTimestamp || 0,
+      startedAt: s.startedAt,
+      currentIndex: s.currentIndex,
+      items: s.items.map(it => ({
+        n: it.questionNumber,
+        order: it.answers.map(a => Number(String(a.id).replace('ans_', ''))),
+        chosen: it.answers.map((a, i) => (a[chosenKey] ? i : -1)).filter(i => i >= 0),
+        wrong: it.hadWrongClick === true,
+        mistake: it.mistakeRecorded === true,
+        done: it.completed === true,
+        recorded: it.recordedInStorage === true
+      }))
+    });
+  }
+
+  // Liefert die gesicherte Runde des aktiven Profils und ob sie noch zum Fragebogen passt
+  getResumableSession() {
+    const profile = this.storage.getActiveProfile();
+    const saved = profile ? this.storage.getRunningSession(profile.id) : null;
+    if (!saved) return null;
+    const catalog = this.storage.getCatalogById(saved.catalogId);
+    const fits = Boolean(catalog && this.getVisibleCatalogs().some(c => c.id === catalog.id) &&
+      this.storage.getCatalogQuestionsHash(catalog) === saved.catalogHash);
+    return { profileId: profile.id, saved, catalog, fits };
+  }
+
+  // Baut aus einer gesicherten Runde wieder eine Sitzung; null, wenn eine Frage fehlt
+  restoreSessionFrom(saved, catalog, profileId) {
+    const byNumber = new Map(catalog.questions.map(q => [q.number, q]));
+    const items = [];
+    for (const it of saved.items) {
+      const q = byNumber.get(it.n);
+      if (!q || !Array.isArray(it.order) || it.order.some(i => !q.answers[i])) return null;
+      const chosen = new Set(it.chosen || []);
+      const answers = it.order.map((idx, pos) => {
+        const a = { id: 'ans_' + idx, text: q.answers[idx].text, isCorrect: Boolean(q.answers[idx].isCorrect) };
+        a[saved.mode === 'practice' ? 'clicked' : 'selected'] = chosen.has(pos);
+        return a;
+      });
+      const item = { questionNumber: q.number, question: q.question, explanation: q.explanation || '', image: q.image || '', answers };
+      if (saved.mode === 'practice') {
+        Object.assign(item, { hadWrongClick: it.wrong === true, mistakeRecorded: it.mistake === true, completed: it.done === true, recordedInStorage: it.recorded === true });
+      }
+      items.push(item);
+    }
+    if (items.length === 0) return null;
+    const timeLimitSeconds = Number(saved.timeLimitSeconds) || 0;
+    const endTimestamp = Number(saved.endTimestamp) || 0;
+    return {
+      mode: saved.mode === 'exam' ? 'exam' : 'practice',
+      profileId,
+      catalogId: catalog.id,
+      catalogHash: saved.catalogHash,
+      catalogTitle: catalog.title,
+      modeLabel: saved.modeLabel || '',
+      passPercentage: Number(saved.passPercentage) || 0,
+      timeLimitSeconds,
+      remainingSeconds: endTimestamp > 0 ? Math.max(0, Math.ceil((endTimestamp - Date.now()) / 1000)) : timeLimitSeconds,
+      endTimestamp,
+      startedAt: Number(saved.startedAt) || Date.now(),
+      currentIndex: Math.min(Math.max(0, Number(saved.currentIndex) || 0), items.length - 1),
+      items,
+      finished: false
+    };
+  }
+
+  // Setzt die unterbrochene Runde fort. Die Prüfungszeit läuft ab dem ursprünglichen Endzeitpunkt weiter;
+  // ist sie inzwischen abgelaufen, wird direkt ausgewertet.
+  resumeRunningSession() {
+    const info = this.getResumableSession();
+    if (!info) return;
+    const session = info.fits ? this.restoreSessionFrom(info.saved, info.catalog, info.profileId) : null;
+    if (!session) {
+      this.storage.clearRunningSession(info.profileId);
+      alert('Der Fragebogen wurde inzwischen geändert oder gelöscht. Die unterbrochene Runde wurde verworfen.');
+      this.render();
+      return;
+    }
+    this.selectedCatalogId = session.catalogId;
+    this.currentTab = 'home';
+    this.lastResult = null;
+    this.session = session;
+    if (session.mode === 'exam' && session.endTimestamp > 0 && session.endTimestamp <= Date.now()) {
+      alert('Die Prüfungszeit ist während der Unterbrechung abgelaufen. Deine Prüfung wird jetzt ausgewertet.');
+      this.finishExam(true);
+      return;
+    }
+    if (session.mode === 'exam') this.startExamTimer();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    this.render();
+    this.scrollToQuestionCard();
+  }
+
+  // Verwirft die unterbrochene Runde nach Rückfrage; der Lernstand bleibt unverändert
+  discardRunningSession() {
+    const info = this.getResumableSession();
+    if (!info) return;
+    const what = info.saved.mode === 'exam' ? 'Prüfung' : 'Übung';
+    if (info.fits && !confirm(`Unterbrochene ${what} wirklich verwerfen?`)) return;
+    this.storage.clearRunningSession(info.profileId);
+    this.render();
+  }
+
+  // Wertet beim Start eine Prüfung aus, deren Zeit während der Unterbrechung abgelaufen ist
+  finishExpiredRunningExam() {
+    if (this.session || this.isAppLockActive() || !this.storage.isDeviceAuthorized()) return;
+    const info = this.getResumableSession();
+    if (!info || !info.fits || info.saved.mode !== 'exam') return;
+    const end = Number(info.saved.endTimestamp) || 0;
+    if (end > 0 && end <= Date.now()) this.resumeRunningSession();
+  }
+
+  // Karte auf der Startseite: unterbrochene Runde fortsetzen oder verwerfen
+  renderResumeSessionCard() {
+    if (this.session) return '';
+    const info = this.getResumableSession();
+    if (!info) return '';
+    const saved = info.saved;
+    const what = saved.mode === 'exam' ? 'Prüfung' : 'Übung';
+    if (!info.fits) {
+      return `
+        <div class="card" role="status" style="border:2px solid var(--exam-border);">
+          <p style="margin:0 0 12px 0; font-weight:700;">⚠️ Deine unterbrochene ${what} passt nicht mehr zum Fragebogen, weil er geändert oder gelöscht wurde.</p>
+          <button class="btn btn-outline btn-block" onclick="app.discardRunningSession()">OK, verwerfen</button>
+        </div>
+      `;
+    }
+    const total = saved.items.length;
+    const answered = saved.items.filter(it => (it.chosen || []).length > 0).length;
+    const end = Number(saved.endTimestamp) || 0;
+    const timeText = end > 0
+      ? ` · Restzeit ${this.formatSeconds(Math.max(0, Math.ceil((end - Date.now()) / 1000)))}`
+      : '';
+    return `
+      <div class="card" role="status" style="border:2px solid var(--exam-border);">
+        <h3 style="margin:0 0 4px 0; font-size:1.05rem;">⏸ Unterbrochene ${what}</h3>
+        <p style="margin:0 0 12px 0; font-size:0.9rem; color:var(--text-muted);">
+          ${this.escapeHtml(info.catalog.title)} · Frage ${Math.min(total, (Number(saved.currentIndex) || 0) + 1)} von ${total} · ${answered} beantwortet${timeText}
+        </p>
+        <div style="display:flex; gap:10px; flex-wrap:wrap;">
+          <button class="btn btn-outline" style="flex:1; white-space:nowrap;" onclick="app.discardRunningSession()">🗑 Verwerfen</button>
+          <button class="btn btn-success" style="flex:1; white-space:nowrap;" onclick="app.resumeRunningSession()">▶ Fortsetzen</button>
+        </div>
+      </div>
+    `;
   }
 
   // ==================== BEDIENUNG IN ÜBUNG UND PRÜFUNG ====================
@@ -1918,12 +2095,11 @@ class FeuerwehrApp {
       if (allCorrectClicked) {
         currentItem.completed = true;
       }
-
-      this.render();
     } else {
       ans.selected = !ans.selected;
-      this.render();
     }
+    this.persistSession();
+    this.render();
   }
 
   // Weiter zur nächsten Frage; nach der letzten Frage folgt die Auswertung
@@ -1945,6 +2121,7 @@ class FeuerwehrApp {
 
     if (this.session.currentIndex < this.session.items.length - 1) {
       this.session.currentIndex++;
+      this.persistSession();
       this.render();
       this.scrollToQuestionCard();
     } else {
@@ -1961,6 +2138,7 @@ class FeuerwehrApp {
     if (!this.session) return;
     if (this.session.currentIndex > 0) {
       this.session.currentIndex--;
+      this.persistSession();
       this.render();
       this.scrollToQuestionCard();
     }
@@ -1984,6 +2162,7 @@ class FeuerwehrApp {
     if (!this.session || this.session.mode !== 'exam') return;
     if (index >= 0 && index < this.session.items.length) {
       this.session.currentIndex = index;
+      this.persistSession();
       this.render();
     }
   }
@@ -2032,6 +2211,7 @@ class FeuerwehrApp {
     };
 
     this.storage.recordSessionHistory(resultObj);
+    this.storage.clearRunningSession(this.session.profileId);
     this.lastResult = resultObj;
     this.resultFilter = 'all';
     this.session = null;
@@ -2103,6 +2283,8 @@ class FeuerwehrApp {
     // Lernstand und Verlauf in einem Schreibvorgang; bei vollem Speicher wird das Ergebnis trotzdem gezeigt
     const saved = this.storage.recordExamSubmission(this.session.catalogId, questionResults, resultObj);
     this.pendingExamSave = saved ? null : { catalogId: this.session.catalogId, questionResults, resultObj };
+    // Die Abgabe ist erfolgt (das Ergebnis bleibt bei Speicherproblemen in pendingExamSave), die Runde ist vorbei
+    this.storage.clearRunningSession(this.session.profileId);
     this.lastResult = resultObj;
     this.resultFilter = 'all';
     this.session = null;
@@ -2597,6 +2779,7 @@ class FeuerwehrApp {
     const fwName = appConfig.feuerwehrName || 'Freiwillige Feuerwehr';
 
     return `
+      ${this.renderResumeSessionCard()}
       <!-- STARTSEITEN-BANNER MIT EIGENEM FEUERWEHR-LOGO / WAPPEN -->
       <div class="card" style="background:linear-gradient(135deg, #1E293B 0%, #0F172A 100%); color:#FFF; border:none; padding:18px 20px;">
         <div style="display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap;">
