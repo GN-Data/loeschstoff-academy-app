@@ -606,7 +606,7 @@ class FeuerwehrApp {
 
     const parsed = this.parseInviteText(linkInput.value);
     let message = '';
-    let color = '#16A34A';
+    let color = 'var(--success-label)';
     if (parsed.inviteToken && parsed.pin) {
       pinInput.value = parsed.pin;
       message = '✅ Einladungslink und PIN erkannt';
@@ -2554,7 +2554,8 @@ class FeuerwehrApp {
     const activeProfile = this.storage.getActiveProfile();
     const appConfig = this.storage.getAppConfig();
     const themeMode = this.storage.getTheme();
-    const themeIcon = themeMode === 'light' ? '☀️ Hell' : (themeMode === 'dark' ? '🌙 Dunkel' : '🌓 Auto');
+    const themeIcon = themeMode === 'light' ? '☀️' : (themeMode === 'dark' ? '🌙' : '🌓');
+    const themeLabel = themeMode === 'light' ? 'Hell' : (themeMode === 'dark' ? 'Dunkel' : 'Auto');
     const initials = activeProfile
       ? activeProfile.name.split(/\s+/).map(p => p[0]).join('').toUpperCase().slice(0, 2)
       : '?';
@@ -2563,24 +2564,24 @@ class FeuerwehrApp {
       <div class="app-shell">
         <header class="app-header">
           <div class="brand-wrap" onclick="app.switchTab('home')">
-            <img src="assets/app-logo.jpg" alt="LÖSCHSTOFF ACADEMY Logo" class="brand-icon" style="object-fit:cover; cursor:pointer; border-radius:10px;"
+            <img src="assets/app-logo.jpg" alt="LÖSCHSTOFF ACADEMY Logo" class="brand-icon" draggable="false"
                  onclick="app.handleLogoSecretClick(event)" title="LÖSCHSTOFF ACADEMY – Wissen. Trainieren. Einsatzbereit." />
-            <div>
-              <div class="brand-title" style="letter-spacing:0.04em;">LÖSCHSTOFF <span style="font-weight:600; font-size:0.82em; opacity:0.92;">ACADEMY</span></div>
-              <div style="font-size:0.65rem; font-weight:700; letter-spacing:0.08em; opacity:0.85; text-transform:uppercase; margin-top:1px;">
-                Wissen. Trainieren. Einsatzbereit.
-              </div>
+            <div class="brand-text">
+              <div class="brand-title">LÖSCHSTOFF <span class="brand-title-sub">ACADEMY</span></div>
+              <div class="brand-slogan">Wissen. Trainieren. Einsatzbereit.</div>
             </div>
           </div>
           <div class="header-actions">
-            <button class="theme-pill-btn" onclick="app.cycleTheme()" title="Design umschalten (Hell / Dunkel / Automatisch)">
-              <span>${themeIcon}</span>
+            <button class="theme-pill-btn" onclick="app.cycleTheme()" title="Design umschalten (Hell / Dunkel / Automatisch)"
+                    aria-label="Design: ${themeLabel}. Umschalten">
+              <span aria-hidden="true">${themeIcon}</span><span class="theme-label" aria-hidden="true">${themeLabel}</span>
             </button>
-            <button class="profile-pill" onclick="app.switchTab('profiles')" title="Profil wechseln oder verwalten">
-              <span class="profile-avatar" style="background:${activeProfile ? activeProfile.color : '#64748B'}">
+            <button class="profile-pill" onclick="app.switchTab('profiles')" title="Profil wechseln oder verwalten"
+                    aria-label="Profil: ${activeProfile ? this.escapeHtml(activeProfile.name) : 'kein Profil'}. Wechseln oder verwalten">
+              <span class="profile-avatar" style="background:${activeProfile ? activeProfile.color : '#64748B'}" aria-hidden="true">
                 ${this.escapeHtml(initials)}
               </span>
-              <span>${activeProfile ? this.escapeHtml(activeProfile.name) : 'Profil'} ▾</span>
+              <span class="profile-name" aria-hidden="true">${activeProfile ? this.escapeHtml(activeProfile.name) : 'Profil'}</span><span class="profile-caret" aria-hidden="true">▾</span>
             </button>
           </div>
         </header>
@@ -2588,7 +2589,7 @@ class FeuerwehrApp {
         <main class="main-content">
           <div id="profile-conflict-box">${this.renderProfileConflictNotice()}</div>
           ${this.renderMainView()}
-          <footer style="text-align:center; padding:18px 12px 8px 12px; font-size:0.76rem; color:var(--text-muted); opacity:0.85;">
+          <footer style="text-align:center; padding:18px 12px 8px 12px; font-size:0.76rem; color:var(--text-muted);">
             <strong>LÖSCHSTOFF ACADEMY</strong> · Wissen. Trainieren. Einsatzbereit.<br/>
             Entwickelt von <strong>Nico Galicki</strong>
           </footer>
@@ -2901,7 +2902,7 @@ class FeuerwehrApp {
           ${activeCatalog && stats ? `
             <div style="margin-top:14px; padding-top:14px; border-top:1px solid var(--border-color);">
               <div style="display:flex; justify-content:space-between; font-size:0.8rem; font-weight:700; margin-bottom:6px;">
-                <span style="color:#16A34A;">✓ ${stats.masteredCount} Sicher gewusst</span>
+                <span style="color:var(--success-label);">✓ ${stats.masteredCount} Sicher gewusst</span>
                 <span style="color:var(--danger-label);">✗ ${stats.wrongCount} Fehlerfragen</span>
                 <span style="color:var(--text-muted);">○ ${stats.unseenCount} Offen</span>
               </div>
@@ -3036,7 +3037,7 @@ class FeuerwehrApp {
 
               ${stats?.lastExam ? `
                 <div style="font-size:0.8rem; color:var(--text-muted); margin-bottom:8px;">
-                  Letzte Prüfung: <strong style="color:${stats.lastExam.passed ? '#16A34A' : 'var(--danger-label)'}">
+                  Letzte Prüfung: <strong style="color:${stats.lastExam.passed ? 'var(--success-label)' : 'var(--danger-label)'}">
                     ${stats.lastExam.percentage}% (${stats.lastExam.passed ? 'Bestanden' : 'Nicht bestanden'})
                   </strong>
                 </div>
@@ -3272,7 +3273,7 @@ class FeuerwehrApp {
 
       <div class="stats-kpi-grid">
         <div class="kpi-box">
-          <div class="kpi-val" style="color:#16A34A;">${res.correctCount}</div>
+          <div class="kpi-val" style="color:var(--success-label);">${res.correctCount}</div>
           <div class="kpi-lbl">✓ Richtige Fragen</div>
         </div>
         <div class="kpi-box">
@@ -3435,7 +3436,7 @@ class FeuerwehrApp {
             <h2 class="card-title">📊 Statistik für ${this.escapeHtml(profile.name)}</h2>
             <p class="card-subtitle">Persönlicher Lernfortschritt & Prüfungsergebnisse</p>
           </div>
-          <select class="form-select" style="width:auto; font-weight:700; font-size:0.85rem;"
+          <select class="form-select" aria-label="Fragebogen für die Statistik wählen" style="width:auto; font-weight:700; font-size:0.85rem;"
                   onchange="app.selectCatalog(this.value)">
             ${catalogs.map(c => `
               <option value="${this.escapeHtml(c.id)}" ${c.id === catalog?.id ? 'selected' : ''}>
@@ -3447,7 +3448,7 @@ class FeuerwehrApp {
 
         <div class="stats-kpi-grid">
           <div class="kpi-box">
-            <div class="kpi-val" style="color:#16A34A;">${stats.masteredPercent}%</div>
+            <div class="kpi-val" style="color:var(--success-label);">${stats.masteredPercent}%</div>
             <div class="kpi-lbl">Katalog gemeistert (${stats.masteredCount}/${stats.totalQuestions})</div>
           </div>
           <div class="kpi-box">
@@ -3462,7 +3463,7 @@ class FeuerwehrApp {
 
         <div style="margin-bottom:12px;">
           <div style="display:flex; justify-content:space-between; font-size:0.82rem; font-weight:700; margin-bottom:6px;">
-            <span style="color:#16A34A;">✓ Sicher gewusst: ${stats.masteredCount}</span>
+            <span style="color:var(--success-label);">✓ Sicher gewusst: ${stats.masteredCount}</span>
             <span style="color:var(--danger-label);">✗ Fehlerfragen: ${stats.wrongCount}</span>
             <span style="color:var(--text-muted);">○ Noch offen: ${stats.unseenCount}</span>
           </div>
@@ -3477,7 +3478,7 @@ class FeuerwehrApp {
             <button class="btn btn-primary btn-sm" data-cat-id="${this.escapeHtml(catalog.id)}" onclick="app.startWrongQuestionsPractice(this.dataset.catId)">
               🎯 ${stats.wrongCount} Problemfrage(n) jetzt üben
             </button>
-          ` : `<span style="font-size:0.82rem; color:#16A34A; font-weight:700;">Keine offenen Fehlerfragen!</span>`}
+          ` : `<span style="font-size:0.82rem; color:var(--success-label); font-weight:700;">Keine offenen Fehlerfragen!</span>`}
 
           <button class="btn btn-danger-outline btn-sm"
                   data-cat-id="${this.escapeHtml(catalog.id)}"
@@ -3496,15 +3497,15 @@ class FeuerwehrApp {
             Noch keine abgeschlossenen Durchgänge für diesen Fragebogen vorhanden.
           </p>
         ` : `
-          <div class="filter-tabs">
+          <div class="filter-tabs filter-tabs-compact">
             <button class="tab-btn ${this.historyFilter === 'all' ? 'active' : ''}" onclick="app.setHistoryFilter('all')">
               Alle (${stats.history.length})
             </button>
             <button class="tab-btn ${this.historyFilter === 'exam' ? 'active' : ''}" onclick="app.setHistoryFilter('exam')">
-              🎓 Prüfungen (${stats.history.filter(h => h.mode === 'exam').length})
+              Prüfungen (${stats.history.filter(h => h.mode === 'exam').length})
             </button>
             <button class="tab-btn ${this.historyFilter === 'practice' ? 'active' : ''}" onclick="app.setHistoryFilter('practice')">
-              📚 Übungen (${stats.history.filter(h => h.mode !== 'exam').length})
+              Übungen (${stats.history.filter(h => h.mode !== 'exam').length})
             </button>
           </div>
           <div style="display:flex; flex-direction:column; gap:10px;">
