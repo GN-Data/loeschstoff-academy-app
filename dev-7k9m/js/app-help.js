@@ -273,14 +273,14 @@ if (typeof FeuerwehrApp !== 'undefined') {
         title: '📤 Gemeldete Fehler senden',
         html: `
           ${helpImg('admin-gemeldete-fehler.jpg', 'Karte Gemeldete Fehler mit einer Meldung')}
-          <p>Die Karte <strong>„⚠️ Gemeldete Fehler“</strong> listet alle Meldungen dieses Geräts mit dem Status <strong>„noch nicht gesendet“</strong> oder <strong>„gesendet am …“</strong>.</p>
+          <p>Die Karte <strong>„⚠️ Gemeldete Fehler“</strong> listet alle Meldungen dieses Geräts mit dem Status <strong>„noch nicht gesendet“</strong>, <strong>„kopiert, nicht bestätigt“</strong> oder <strong>„gesendet am …“</strong>.</p>
           <ul>
             <li>${helpBtn('📤 Neue Meldungen senden', 'navy')} sendet nur die noch nicht gesendeten Meldungen als Text an den Entwickler.</li>
             <li>${helpBtn('Alle erneut senden')} sendet alle Meldungen noch einmal.</li>
             <li>${helpBtn('Bearbeiten')} ändert eine Meldung. Danach gilt sie wieder als „noch nicht gesendet“.</li>
             <li>${helpBtn('Löschen')} entfernt eine Meldung nach einer Rückfrage.</li>
           </ul>
-          <p>Beim Senden öffnet sich auf dem Handy das Teilen-Menü, z. B. für WhatsApp oder E-Mail. Geht das nicht, kopiert die App den Text in die Zwischenablage. Geht auch das nicht, zeigt ein Fenster den Text zum Kopieren. Dort setzt <strong>„Als gesendet markieren“</strong> den Status.</p>
+          <p>Beim Senden öffnet sich ein Fenster mit dem Text. Ohne Haken bei <strong>„Profilnamen mitsenden“</strong> steht kein Name im Text. ${helpBtn('📤 Teilen', 'navy')} öffnet auf dem Handy das Teilen-Menü, z. B. für WhatsApp oder E-Mail. ${helpBtn('📋 Kopieren')} legt den Text in die Zwischenablage. Ist die Nachricht verschickt, tippe auf ${helpBtn('Als gesendet markieren', 'primary')}. Erst dann gilt die Meldung als gesendet.</p>
         `
       },
       {

@@ -1683,8 +1683,8 @@ class FeuerwehrApp {
               <div class="report-item">
                 <div style="display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap; align-items:center;">
                   <strong style="font-size:0.88rem;">${this.escapeHtml(r.catalogTitle)} · Frage ${Number(r.questionNumber)}</strong>
-                  <span class="badge ${r.sentAt ? 'badge-green' : 'badge-slate'}">
-                    ${r.sentAt ? `gesendet am ${this.escapeHtml(this.formatDate(r.sentAt))}` : 'noch nicht gesendet'}
+                  <span class="badge ${r.sentAt ? 'badge-green' : r.sharedAt ? 'badge-blue' : 'badge-slate'}">
+                    ${r.sentAt ? `gesendet am ${this.escapeHtml(this.formatDate(r.sentAt))}` : r.sharedAt ? 'kopiert, nicht bestätigt' : 'noch nicht gesendet'}
                   </span>
                 </div>
                 <div style="font-size:0.8rem; color:var(--text-muted); margin:4px 0;">
@@ -1713,55 +1713,52 @@ class FeuerwehrApp {
     `;
   }
 
-  // Sendet Meldungen als Text: Teilen-Menü, sonst Zwischenablage, sonst Fenster zum Kopieren
-  async sendQuestionReports(onlyNew) {
+  // Öffnet das Sende-Fenster für neue bzw. alle Meldungen
+  sendQuestionReports(onlyNew) {
     const reports = this.storage.getQuestionReports().filter(r => !onlyNew || !r.sentAt);
     if (reports.length === 0) return;
-    const ids = reports.map(r => r.id);
-    const text = this.storage.buildQuestionReportMessage(reports);
-
-    // Teilen-Menü (Handy); ein Abbruch zeigt nichts und markiert nichts als gesendet
-    if (navigator.share) {
-      try {
-        await navigator.share({ title: 'LÖSCHSTOFF ACADEMY – Fehlermeldungen', text });
-        this.storage.markQuestionReportsSent(ids);
-        this.render();
-        return;
-      } catch (err) {
-        if (err && err.name === 'AbortError') return;
-      }
-    }
-
-    // Zwischenablage
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      try {
-        await navigator.clipboard.writeText(text);
-        this.storage.markQuestionReportsSent(ids);
-        this.render();
-        this.showProfileBackupMessage('📋 Text kopiert', 'Text kopiert – jetzt in WhatsApp oder E-Mail einfügen.');
-        return;
-      } catch (_) {}
-    }
-
-    // Weder Teilen noch Zwischenablage (z. B. file:///): Text zum Markieren anzeigen
-    this.showQuestionReportTextModal(text, ids);
+    this.pendingReportIds = reports.map(r => r.id);
+    this.reportIncludeNames = true;
+    this.reportSendStatus = '';
+    this.showQuestionReportSendModal();
   }
 
-  // Fenster mit dem Nachrichtentext zum manuellen Kopieren; als gesendet gilt er erst nach Bestätigung
-  showQuestionReportTextModal(text, ids) {
+  // Sende-Fenster: Vorschau mit wählbarer Namensangabe, Teilen bzw. Kopieren und Bestätigung.
+  // Als gesendet gilt eine Meldung erst nach „Als gesendet markieren“, nicht schon nach Teilen oder Kopieren (#178).
+  showQuestionReportSendModal() {
     const modalRoot = document.getElementById('modal-root');
-    if (!modalRoot) return;
-    this.pendingReportIds = ids;
+    if (!modalRoot || !Array.isArray(this.pendingReportIds)) return;
+    const ids = new Set(this.pendingReportIds);
+    const reports = this.storage.getQuestionReports().filter(r => ids.has(r.id));
+    const text = this.storage.buildQuestionReportMessage(reports, new Date(), { includeNames: this.reportIncludeNames });
+    const canShare = Boolean(navigator.share);
+    const canCopy = Boolean(navigator.clipboard && navigator.clipboard.writeText);
     modalRoot.innerHTML = `
-      <div class="modal-backdrop" onclick="if(event.target===this) app.closeModal()">
+      <div class="modal-backdrop" onclick="if(event.target===this) app.closeQuestionReportSendModal()">
         <div class="modal-box" style="max-width:480px;">
           <h3 style="margin:0 0 6px 0;">📤 Meldungen senden</h3>
           <p style="margin:0 0 10px 0; font-size:0.86rem; color:var(--text-muted);">
-            Markiere den Text, kopiere ihn und füge ihn in WhatsApp oder eine E-Mail ein.
+            ${canShare || canCopy
+              ? 'Teile oder kopiere den Text und füge ihn in WhatsApp oder eine E-Mail ein. Ist die Nachricht verschickt, tippe auf „Als gesendet markieren“.'
+              : 'Markiere den Text, kopiere ihn und füge ihn in WhatsApp oder eine E-Mail ein. Ist die Nachricht verschickt, tippe auf „Als gesendet markieren“.'}
           </p>
-          <textarea class="form-textarea" rows="10" readonly onfocus="this.select()">${this.escapeHtml(text)}</textarea>
-          <div style="display:flex; gap:10px; margin-top:12px;">
-            <button class="btn btn-outline" style="flex:1" onclick="app.closeModal()">Schließen</button>
+          <label style="display:flex; align-items:center; gap:8px; font-size:0.86rem; margin-bottom:8px; cursor:pointer;">
+            <input type="checkbox" id="report-include-names" ${this.reportIncludeNames ? 'checked' : ''}
+                   onchange="app.reportIncludeNames = this.checked; app.showQuestionReportSendModal();" />
+            Profilnamen mitsenden
+          </label>
+          <textarea class="form-textarea" rows="10" readonly onfocus="this.select()" aria-label="Text der Meldungen">${this.escapeHtml(text)}</textarea>
+          ${this.reportSendStatus ? `
+            <p role="status" style="margin:8px 0 0 0; font-size:0.84rem; font-weight:700; color:var(--accent-text);">${this.escapeHtml(this.reportSendStatus)}</p>
+          ` : ''}
+          ${canShare || canCopy ? `
+            <div style="display:flex; gap:10px; margin-top:12px;">
+              ${canShare ? '<button class="btn btn-navy" style="flex:1" onclick="app.shareQuestionReports()">📤 Teilen</button>' : ''}
+              ${canCopy ? '<button class="btn btn-outline" style="flex:1" onclick="app.copyQuestionReports()">📋 Kopieren</button>' : ''}
+            </div>
+          ` : ''}
+          <div style="display:flex; gap:10px; margin-top:10px;">
+            <button class="btn btn-outline" style="flex:1" onclick="app.closeQuestionReportSendModal()">Schließen</button>
             <button class="btn btn-primary" style="flex:2" onclick="app.confirmQuestionReportsSent()">Als gesendet markieren</button>
           </div>
         </div>
@@ -1769,7 +1766,50 @@ class FeuerwehrApp {
     `;
   }
 
-  // Markiert die im Kopier-Fenster gezeigten Meldungen als gesendet
+  // Schließt das Sende-Fenster und zeichnet die Liste neu, damit der Status „kopiert, nicht bestätigt“ sichtbar wird
+  closeQuestionReportSendModal() {
+    this.pendingReportIds = null;
+    this.closeModal();
+    this.render();
+  }
+
+  // Liefert den Text des Sende-Fensters (mit oder ohne Profilnamen)
+  getPendingQuestionReportText() {
+    const ids = new Set(this.pendingReportIds || []);
+    const reports = this.storage.getQuestionReports().filter(r => ids.has(r.id));
+    return this.storage.buildQuestionReportMessage(reports, new Date(), { includeNames: this.reportIncludeNames });
+  }
+
+  // Teilen-Menü (Handy); ein Abbruch ändert nichts, Erfolg setzt nur den Zwischenstand „geteilt“
+  async shareQuestionReports() {
+    try {
+      await navigator.share({ title: 'LÖSCHSTOFF ACADEMY – Fehlermeldungen', text: this.getPendingQuestionReportText() });
+    } catch (err) {
+      if (err && err.name === 'AbortError') return;
+      this.reportSendStatus = 'Teilen ist nicht möglich. Kopiere den Text stattdessen.';
+      this.showQuestionReportSendModal();
+      return;
+    }
+    this.storage.markQuestionReportsShared(this.pendingReportIds);
+    this.reportSendStatus = 'Geteilt. Ist die Nachricht verschickt, tippe auf „Als gesendet markieren“.';
+    this.showQuestionReportSendModal();
+  }
+
+  // Zwischenablage; Erfolg setzt nur den Zwischenstand „kopiert“
+  async copyQuestionReports() {
+    try {
+      await navigator.clipboard.writeText(this.getPendingQuestionReportText());
+    } catch (_) {
+      this.reportSendStatus = 'Kopieren ist nicht möglich. Markiere den Text und kopiere ihn selbst.';
+      this.showQuestionReportSendModal();
+      return;
+    }
+    this.storage.markQuestionReportsShared(this.pendingReportIds);
+    this.reportSendStatus = 'Text kopiert. Füge ihn in WhatsApp oder eine E-Mail ein und tippe danach auf „Als gesendet markieren“.';
+    this.showQuestionReportSendModal();
+  }
+
+  // Markiert die im Sende-Fenster gezeigten Meldungen als gesendet
   confirmQuestionReportsSent() {
     if (Array.isArray(this.pendingReportIds)) {
       this.storage.markQuestionReportsSent(this.pendingReportIds);
