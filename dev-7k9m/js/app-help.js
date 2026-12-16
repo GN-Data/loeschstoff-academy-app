@@ -387,7 +387,7 @@ if (typeof FeuerwehrApp !== 'undefined') {
             <li><strong>„🖼 Bild zur Frage hinterlegen (optional für Symbole, Skizzen, Tafeln)“</strong>: Das Bild wird auf höchstens 1000 px verkleinert und komprimiert. ${helpBtn('Bild entfernen', 'danger-outline')} löscht es.</li>
             <li>${helpBtn('Frage speichern', 'success')} prüft, ob Fragetext, mindestens 2 Antworten und eine richtige Antwort vorhanden sind.</li>
           </ul>
-          <p>Steht im Fragebogen das Feld <code>explanationsUnverified: true</code>, zeigt der Erklärungskasten beim Üben den Hinweis, dass die Erklärung noch nicht fachlich geprüft ist. Einen Schalter dafür gibt es nicht. Das Feld wird in <code>data/defaultCatalogs.js</code> und <code>data/frageboegen.json</code> gesetzt oder entfernt.</p>
+          <p>Steht im Fragebogen das Feld <code>explanationsUnverified: true</code>, zeigt der Erklärungskasten beim Üben, in der Auswertung und im Verlauf den Hinweis, dass die Erklärung noch nicht fachlich geprüft ist. Einen Schalter dafür gibt es nicht. Das Feld wird in <code>data/defaultCatalogs.js</code> und <code>data/frageboegen.json</code> gesetzt oder entfernt.</p>
         `
       },
       {

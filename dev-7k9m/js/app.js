@@ -3072,6 +3072,7 @@ class FeuerwehrApp {
             ${item.explanation ? `
               <div style="margin-top:8px; font-size:0.8rem; color:var(--success-text); background:var(--success-bg); padding:8px 10px; border-radius:6px;">
                 💡 ${this.escapeHtml(item.explanation)}
+                ${this.renderUnverifiedExplanationNote(res.catalogId)}
               </div>
             ` : ''}
           </div>
