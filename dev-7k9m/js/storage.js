@@ -119,7 +119,14 @@ class AppStorage {
     this.appConfig = this.getDefaultAppConfig();
     this.documents = [];
     this.invites = [];
+    // Zuletzt gelesene bzw. geschriebene Fassung der Profile; zeigt, ob ein anderes Fenster inzwischen gespeichert hat
+    this.profilesStoredRaw = null;
+    // true, wenn dasselbe Profil hier und in einem anderen Fenster geändert wurde und hier nicht gespeichert ist
+    this.profileConflict = false;
+    this.onProfilesChanged = null;
+    this.onProfileConflict = null;
     this.init();
+    this.listenForExternalProfileChanges();
   }
 
   // Berechnet einen Inhalts-Hash (keine Verschlüsselung), um Datenstände zu vergleichen
@@ -246,6 +253,7 @@ class AppStorage {
     try {
       const savedProfiles = localStorage.getItem(STORAGE_KEYS.PROFILES);
       this.profiles = savedProfiles ? JSON.parse(savedProfiles) : [];
+      this.profilesStoredRaw = savedProfiles;
     } catch (e) {
       this.profiles = [];
     }
@@ -694,11 +702,111 @@ class AppStorage {
     return true;
   }
 
-  // Speichert alle Profile; bei vollem Speicher werden alte Einzelauswertungen gekürzt und erneut gespeichert.
-  // alertWhenFull: false, wenn der Aufrufer den vollen Speicher selbst sichtbar meldet.
-  saveProfiles({ alertWhenFull = true } = {}) {
+  // ==================== MEHRERE FENSTER ====================
+
+  // Übernimmt Profiländerungen aus einem anderen Fenster derselben App (gleicher Ursprung), solange hier nichts offen ist
+  listenForExternalProfileChanges() {
+    if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') return;
+    window.addEventListener('storage', (event) => {
+      if (event.key !== STORAGE_KEYS.PROFILES && event.key !== null) return;
+      // Bei einem Konflikt bleibt der eigene Stand im Arbeitsspeicher, bis die Übernahme bestätigt ist
+      if (this.profileConflict) return;
+      this.adoptStoredProfiles();
+      if (typeof this.onProfilesChanged === 'function') this.onProfilesChanged();
+    });
+  }
+
+  // Lädt die Profile neu aus dem Gerätespeicher; ungespeicherte Änderungen dieses Fensters werden verworfen
+  adoptStoredProfiles() {
+    let raw = null;
+    let parsed = [];
     try {
-      localStorage.setItem(STORAGE_KEYS.PROFILES, JSON.stringify(this.profiles));
+      raw = localStorage.getItem(STORAGE_KEYS.PROFILES);
+      parsed = raw ? JSON.parse(raw) : [];
+    } catch (_) {
+      parsed = [];
+    }
+    this.profiles = Array.isArray(parsed) ? parsed : [];
+    this.profilesStoredRaw = raw;
+    this.profileConflict = false;
+    if (!this.profiles.some(p => p.id === this.activeProfileId)) {
+      const savedActive = localStorage.getItem(STORAGE_KEYS.ACTIVE_PROFILE);
+      const fallback = this.profiles.find(p => p.id === savedActive) || this.profiles[0];
+      this.activeProfileId = fallback ? fallback.id : null;
+    }
+  }
+
+  // Führt den eigenen Stand mit dem eines anderen Fensters profilweise zusammen.
+  // Je Profil gewinnt die Seite, die es seit dem letzten Lesen geändert hat; haben beide dasselbe Profil
+  // geändert, wird nichts zusammengeführt (keine gemischten Fehlerfolgen), sondern ein Konflikt gemeldet.
+  mergeProfilesWithStored(baseRaw, storedRaw) {
+    const parseList = (raw) => {
+      try {
+        const list = raw ? JSON.parse(raw) : [];
+        return Array.isArray(list) ? list : [];
+      } catch (_) {
+        return [];
+      }
+    };
+    const toMap = (list) => new Map(list.filter(p => p && p.id).map(p => [p.id, JSON.stringify(p)]));
+    const base = toMap(parseList(baseRaw));
+    const theirsList = parseList(storedRaw);
+    const theirs = toMap(theirsList);
+    const mine = toMap(this.profiles);
+
+    const conflicts = [];
+    const merged = [];
+    const ids = new Set([...theirsList.map(p => p && p.id), ...this.profiles.map(p => p && p.id)].filter(Boolean));
+    for (const id of ids) {
+      const b = base.has(id) ? base.get(id) : null;
+      const t = theirs.has(id) ? theirs.get(id) : null;
+      const m = mine.has(id) ? mine.get(id) : null;
+      const mineChanged = m !== b;
+      const theirsChanged = t !== b;
+      let result = t;
+      if (mineChanged && theirsChanged && m !== t) {
+        conflicts.push(id);
+      } else if (mineChanged) {
+        result = m;
+      }
+      if (result !== null) merged.push(JSON.parse(result));
+    }
+    return { profiles: merged, conflicts };
+  }
+
+  // Speichert alle Profile; bei vollem Speicher werden alte Einzelauswertungen gekürzt und erneut gespeichert.
+  // Hat ein anderes Fenster seit dem letzten Lesen gespeichert, werden beide Stände profilweise zusammengeführt.
+  // Wurde dasselbe Profil in beiden Fenstern geändert, wird nicht geschrieben: Konflikt-Hinweis, Rückgabe false
+  // (mit throwOnConflict ein Fehler mit code 'PROFILE_CONFLICT').
+  // alertWhenFull: false, wenn der Aufrufer den vollen Speicher selbst sichtbar meldet.
+  saveProfiles({ alertWhenFull = true, throwOnConflict = false } = {}) {
+    // Web Locks gehen hier nicht: Sie arbeiten nur asynchron, der Aufrufer braucht das Ergebnis sofort.
+    // localStorage schreibt je Fenster am Stück, deshalb genügt der Abgleich direkt vor dem Schreiben.
+    let storedRaw = null;
+    try {
+      storedRaw = localStorage.getItem(STORAGE_KEYS.PROFILES);
+    } catch (_) {}
+    if (storedRaw !== this.profilesStoredRaw) {
+      const { profiles, conflicts } = this.mergeProfilesWithStored(this.profilesStoredRaw, storedRaw);
+      if (conflicts.length > 0) {
+        this.profileConflict = true;
+        if (typeof this.onProfileConflict === 'function') this.onProfileConflict();
+        if (throwOnConflict) {
+          const conflictErr = new Error('Profil wurde in einem anderen Fenster geändert.');
+          conflictErr.code = 'PROFILE_CONFLICT';
+          throw conflictErr;
+        }
+        return false;
+      }
+      this.profiles = profiles;
+      if (!this.profiles.some(p => p.id === this.activeProfileId)) {
+        this.activeProfileId = this.profiles.length > 0 ? this.profiles[0].id : null;
+      }
+    }
+    this.profileConflict = false;
+    try {
+      this.writeProfiles();
+      return true;
     } catch (err) {
       // Bei vollem Speicher ältere Einzelauswertungen (items) ab dem 16. Eintrag kürzen
       let trimmed = false;
@@ -714,8 +822,8 @@ class AppStorage {
       }
       if (trimmed) {
         try {
-          localStorage.setItem(STORAGE_KEYS.PROFILES, JSON.stringify(this.profiles));
-          return;
+          this.writeProfiles();
+          return true;
         } catch (_) {}
       }
       if (alertWhenFull && typeof alert === 'function') {
@@ -723,6 +831,13 @@ class AppStorage {
       }
       throw err;
     }
+  }
+
+  // Schreibt die Profile und merkt sich die geschriebene Fassung für den Abgleich mit anderen Fenstern
+  writeProfiles() {
+    const raw = JSON.stringify(this.profiles);
+    localStorage.setItem(STORAGE_KEYS.PROFILES, raw);
+    this.profilesStoredRaw = raw;
   }
 
   // ==================== PROFIL SICHERN & WIEDERHERSTELLEN ====================
@@ -892,13 +1007,15 @@ class AppStorage {
       };
       this.profiles.push(profile);
       try {
-        this.saveProfiles({ alertWhenFull: false });
-      } catch (_) {
-        // Speicher voll: Profile auf den Stand vor dem Einspielen zurücksetzen
+        this.saveProfiles({ alertWhenFull: false, throwOnConflict: true });
+      } catch (err) {
+        // Speicher voll oder Konflikt mit einem anderen Fenster: Profile auf den Stand vor dem Einspielen zurücksetzen
         this.profiles = JSON.parse(snapshot);
         return {
           success: false,
-          error: 'Der Speicherplatz auf diesem Gerät reicht für die Sicherung nicht aus. Deine vorhandenen Profile sind unverändert.'
+          error: err && err.code === 'PROFILE_CONFLICT'
+            ? 'Profile wurden in einem anderen Fenster geändert. Bitte den Stand aus dem anderen Fenster übernehmen und die Sicherung erneut einlesen.'
+            : 'Der Speicherplatz auf diesem Gerät reicht für die Sicherung nicht aus. Deine vorhandenen Profile sind unverändert.'
         };
       }
     }
@@ -1016,8 +1133,8 @@ class AppStorage {
   }
 
   // Speichert eine abgegebene Prüfung: Lernstand aller Fragen und Verlaufseintrag in einem Schreibvorgang.
-  // Bei vollem Speicher bleibt der alte Stand erhalten (auch im Arbeitsspeicher), damit ein erneuter Versuch
-  // genau einmal zählt. Liefert true bei Erfolg.
+  // Bei vollem Speicher oder einem Konflikt mit einem anderen Fenster bleibt der alte Stand erhalten
+  // (auch im Arbeitsspeicher), damit ein erneuter Versuch genau einmal zählt. Liefert true bei Erfolg.
   recordExamSubmission(catalogId, questionResults, sessionSummary) {
     const profile = this.getActiveProfile();
     if (!profile) return true;
@@ -1026,7 +1143,7 @@ class AppStorage {
     questionResults.forEach(r => this.applyQuestionResult(profile, catalogId, r.questionNumber, r));
     this.applySessionHistory(profile, sessionSummary);
     try {
-      this.saveProfiles({ alertWhenFull: false });
+      this.saveProfiles({ alertWhenFull: false, throwOnConflict: true });
       return true;
     } catch (_) {
       this.profiles = JSON.parse(snapshot);

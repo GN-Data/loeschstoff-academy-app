@@ -18,6 +18,16 @@ class FeuerwehrApp {
       const box = document.getElementById('dev-catalog-save-status');
       if (box) box.innerHTML = this.renderCatalogSaveStatus();
     };
+    // Profile aus einem anderen Fenster übernommen: neu zeichnen, außer während einer laufenden Runde
+    this.storage.onProfilesChanged = () => {
+      if (this.session && !this.session.finished) return;
+      this.render();
+    };
+    // Dasselbe Profil wurde auch in einem anderen Fenster geändert: Hinweis oben zeigen, ohne Eingaben zu verlieren
+    this.storage.onProfileConflict = () => {
+      const box = document.getElementById('profile-conflict-box');
+      if (box) box.innerHTML = this.renderProfileConflictNotice();
+    };
     this.currentTab = 'home'; // 'home' | 'docs' | 'stats' | 'profiles' | 'admin' | 'dev' | 'install'
     this.selectedCatalogId = this.storage.getPreferredCatalogId();
     this.catalogProfileId = null; // Profil, zu dem die aktuelle Fragebogen-Auswahl gehört
@@ -2107,7 +2117,9 @@ class FeuerwehrApp {
     if (this.storage.recordExamSubmission(pending.catalogId, pending.questionResults, pending.resultObj)) {
       this.pendingExamSave = null;
     } else {
-      alert('Der Speicher ist noch immer voll. Bitte nicht benötigte lokale Daten oder alte Profile entfernen und dann erneut speichern.');
+      if (!this.storage.profileConflict) {
+        alert('Der Speicher ist noch immer voll. Bitte nicht benötigte lokale Daten oder alte Profile entfernen und dann erneut speichern.');
+      }
     }
     this.render();
   }
@@ -2388,6 +2400,7 @@ class FeuerwehrApp {
         </header>
 
         <main class="main-content">
+          <div id="profile-conflict-box">${this.renderProfileConflictNotice()}</div>
           ${this.renderMainView()}
           <footer style="text-align:center; padding:18px 12px 8px 12px; font-size:0.76rem; color:var(--text-muted); opacity:0.85;">
             <strong>LÖSCHSTOFF ACADEMY</strong> · Wissen. Trainieren. Einsatzbereit.<br/>
@@ -2400,6 +2413,28 @@ class FeuerwehrApp {
     `;
     this.showCatalogUpdatePopupIfNeeded();
     this.scheduleInviteExpiryRefresh();
+  }
+
+  // Hinweis, wenn dasselbe Profil in einem anderen Fenster geändert wurde; die Änderung hier ist noch nicht gespeichert
+  renderProfileConflictNotice() {
+    if (!this.storage.profileConflict) return '';
+    return `
+      <div class="card" role="alert" style="border:2px solid var(--danger-border); background:var(--danger-bg); margin-bottom:16px;">
+        <p style="margin:0 0 12px 0; font-weight:700;">
+          ⚠️ Dieses Profil wurde gleichzeitig in einem anderen Fenster geändert. Die letzte Änderung hier ist nicht gespeichert.
+        </p>
+        <p style="margin:0 0 12px 0; font-size:0.9rem;">
+          Übernimm den Stand aus dem anderen Fenster und arbeite nur in einem Fenster weiter.${this.pendingExamSave ? ' Das Prüfungsergebnis bleibt erhalten und lässt sich danach erneut speichern.' : ''}
+        </p>
+        <button class="btn btn-primary btn-block" onclick="app.adoptProfilesFromOtherWindow()">🔄 Stand aus dem anderen Fenster übernehmen</button>
+      </div>
+    `;
+  }
+
+  // Übernimmt nach einem Konflikt den gespeicherten Stand des anderen Fensters
+  adoptProfilesFromOtherWindow() {
+    this.storage.adoptStoredProfiles();
+    this.render();
   }
 
   // Navigation unten; Admin und Entwickler nur, wenn freigeschaltet
@@ -3026,7 +3061,9 @@ class FeuerwehrApp {
       ${unsaved ? `
         <div class="card" role="alert" style="border:2px solid var(--danger-border); background:var(--danger-bg); margin-bottom:16px;">
           <p style="margin:0 0 12px 0; font-weight:700;">
-            ⚠️ Das Ergebnis wurde nicht gespeichert, weil der Speicher dieses Geräts voll ist. Lernstand und Verlauf sind unverändert.
+            ${this.storage.profileConflict
+              ? '⚠️ Das Ergebnis wurde nicht gespeichert, weil dieses Profil gleichzeitig in einem anderen Fenster geändert wurde. Lernstand und Verlauf sind unverändert.'
+              : '⚠️ Das Ergebnis wurde nicht gespeichert, weil der Speicher dieses Geräts voll ist. Lernstand und Verlauf sind unverändert.'}
           </p>
           <button class="btn btn-primary btn-block" onclick="app.retryExamSave()">💾 Erneut speichern</button>
         </div>
