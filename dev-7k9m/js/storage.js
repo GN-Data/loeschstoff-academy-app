@@ -92,8 +92,20 @@ const PROFILE_BACKUP_APP_ID = 'loeschstoff-academy-profil';
 const PROFILE_BACKUP_VERSION = 1;
 const PROFILE_BACKUP_CHECKSUM_PREFIX = 'loeschstoff-profil-v1|';
 const PROFILE_BACKUP_MAX_BYTES = 5 * 1024 * 1024;
+// Kleinere Sicherung: Einzelauswertungen nur für die neuesten Runden im Verlauf
+const PROFILE_BACKUP_KEEP_DETAILS = 5;
 const PROFILE_BACKUP_INVALID_MSG = 'Diese Datei ist keine gültige Profil-Sicherung der LÖSCHSTOFF ACADEMY.';
 const PROFILE_BACKUP_MODIFIED_MSG = 'Diese Sicherungsdatei wurde verändert und kann nicht geladen werden.';
+
+// Zählt die Bytes eines Textes in UTF-8 (so groß wird die Sicherungsdatei); Umlaute zählen doppelt
+function utf8ByteLength(text) {
+  let bytes = 0;
+  for (const ch of text) {
+    const code = ch.codePointAt(0);
+    bytes += code < 0x80 ? 1 : code < 0x800 ? 2 : code < 0x10000 ? 3 : 4;
+  }
+  return bytes;
+}
 
 // Datenschicht der App: liest und speichert alle Daten im localStorage des Geräts
 class AppStorage {
@@ -702,9 +714,20 @@ class AppStorage {
 
   // Erstellt die Sicherungsdatei eines Profils: Lernstand, Verlauf, freigeschaltete Bögen, ggf. Branding.
   // Bewusst ohne Freischaltung, PINs, Einladungen und Geräte-Vermerk (AGENTS.md §7).
-  buildProfileBackup(profileId) {
+  // withoutOlderDetails: kleinere Sicherung, Einzelauswertungen nur für die neuesten Runden.
+  // ok sagt, ob sich die Datei mit denselben Prüfungen wie beim Einlesen wieder einlesen lässt.
+  buildProfileBackup(profileId, { withoutOlderDetails = false } = {}) {
     const prof = this.profiles.find(p => p.id === profileId);
     if (!prof) return null;
+
+    let history = Array.isArray(prof.history) ? prof.history : [];
+    if (withoutOlderDetails) {
+      history = history.map((entry, i) => {
+        if (i < PROFILE_BACKUP_KEEP_DETAILS || !entry || !entry.items) return entry;
+        const { items, ...summary } = entry;
+        return summary;
+      });
+    }
 
     const backup = {
       app: PROFILE_BACKUP_APP_ID,
@@ -715,7 +738,7 @@ class AppStorage {
         color: prof.color,
         createdAt: prof.createdAt,
         progress: prof.progress || {},
-        history: Array.isArray(prof.history) ? prof.history : []
+        history
       },
       unlockedCatalogIds: this.getUnlockedCatalogIds()
     };
@@ -735,9 +758,12 @@ class AppStorage {
     const now = new Date();
     const date = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 
+    // Kompakt ohne Einrückung, damit die Datei unter der Grenze fürs Einlesen bleibt
+    const json = JSON.stringify(backup);
     return {
       fileName: `loeschstoff-profil-${safeName}-${date}.json`,
-      json: JSON.stringify(backup, null, 2)
+      json,
+      ok: this.parseProfileBackup(json).success === true
     };
   }
 
@@ -748,7 +774,7 @@ class AppStorage {
     const invalid = { success: false, error: PROFILE_BACKUP_INVALID_MSG };
 
     // Aufbau prüfen
-    if (typeof text !== 'string' || text.length > PROFILE_BACKUP_MAX_BYTES) return invalid;
+    if (typeof text !== 'string' || utf8ByteLength(text) > PROFILE_BACKUP_MAX_BYTES) return invalid;
     let raw;
     try {
       raw = JSON.parse(text);
@@ -799,6 +825,7 @@ class AppStorage {
     return {
       success: true,
       backup: {
+        checksum,
         exportedAt: typeof raw.exportedAt === 'string' ? raw.exportedAt : '',
         profile: {
           name: p.name.trim().slice(0, 60),
@@ -825,35 +852,49 @@ class AppStorage {
     return candidate;
   }
 
-  // Legt die Sicherung immer als zusätzliches Profil an; vorhandene Profile werden nie überschrieben.
+  // Legt die Sicherung als zusätzliches Profil an; vorhandene Profile werden nie überschrieben.
+  // Liefert das Ergebnis je Bestandteil: success nur, wenn Profil, Lehrgangsfreigaben und ggf. Branding
+  // übernommen sind; failedParts nennt fehlende Teile. Dieselbe Sicherung erneut einlesen legt kein
+  // weiteres Profil an, sondern holt nur die fehlenden Teile nach.
   restoreProfileBackup(backup, { applyBranding = false } = {}) {
-    const snapshot = JSON.stringify(this.profiles);
-    const newProfile = {
-      id: 'prof_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
-      name: this.getUniqueBackupProfileName(backup.profile.name),
-      color: backup.profile.color,
-      createdAt: backup.profile.createdAt,
-      progress: backup.profile.progress,
-      history: backup.profile.history
-    };
-
-    this.profiles.push(newProfile);
-    try {
-      this.saveProfiles();
-    } catch (_) {
-      // Speicher voll: Profile auf den Stand vor dem Einspielen zurücksetzen
-      this.profiles = JSON.parse(snapshot);
-      return {
-        success: false,
-        error: 'Der Speicherplatz auf diesem Gerät reicht für die Sicherung nicht aus. Deine vorhandenen Profile sind unverändert.'
+    // Profil
+    let profile = backup.checksum ? this.profiles.find(p => p.restoredFrom === backup.checksum) : null;
+    if (!profile) {
+      const snapshot = JSON.stringify(this.profiles);
+      profile = {
+        id: 'prof_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
+        name: this.getUniqueBackupProfileName(backup.profile.name),
+        color: backup.profile.color,
+        createdAt: backup.profile.createdAt,
+        progress: backup.profile.progress,
+        history: backup.profile.history,
+        restoredFrom: backup.checksum || ''
       };
+      this.profiles.push(profile);
+      try {
+        this.saveProfiles({ alertWhenFull: false });
+      } catch (_) {
+        // Speicher voll: Profile auf den Stand vor dem Einspielen zurücksetzen
+        this.profiles = JSON.parse(snapshot);
+        return {
+          success: false,
+          error: 'Der Speicherplatz auf diesem Gerät reicht für die Sicherung nicht aus. Deine vorhandenen Profile sind unverändert.'
+        };
+      }
     }
-    this.setActiveProfile(newProfile.id);
+    try {
+      this.setActiveProfile(profile.id);
+    } catch (_) {
+      // Aktives Profil gilt bis zum Neuladen auch ohne gespeicherte Auswahl
+    }
 
+    // Lehrgangsfreigaben und Branding
+    const failedParts = [];
     try {
       backup.unlockedCatalogIds.forEach(id => this.unlockCatalogLocally(id));
-    } catch (_) {}
-
+    } catch (_) {
+      failedParts.push('Freigeschaltete Lehrgänge');
+    }
     if (applyBranding && backup.branding && this.isCustomBrandingMode()) {
       try {
         this.setUserBranding({
@@ -861,10 +902,12 @@ class AppStorage {
           logo: backup.branding.logo,
           setupComplete: true
         });
-      } catch (_) {}
+      } catch (_) {
+        failedParts.push('Feuerwehr-Name und Wappen');
+      }
     }
 
-    return { success: true, profile: newProfile };
+    return { success: failedParts.length === 0, profile, failedParts };
   }
 
   // ==================== LERNSTAND & STATISTIK ====================
@@ -2352,5 +2395,6 @@ window.PIN_MAX_LENGTH = PIN_MAX_LENGTH;
 window.AVATAR_COLORS = AVATAR_COLORS;
 window.PROFILE_PICKER_COLORS = PROFILE_PICKER_COLORS;
 window.PROFILE_BACKUP_MAX_BYTES = PROFILE_BACKUP_MAX_BYTES;
+window.PROFILE_BACKUP_KEEP_DETAILS = PROFILE_BACKUP_KEEP_DETAILS;
 window.PROFILE_BACKUP_INVALID_MSG = PROFILE_BACKUP_INVALID_MSG;
 window.appStorage = new AppStorage();

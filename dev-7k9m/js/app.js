@@ -1176,12 +1176,22 @@ class FeuerwehrApp {
     `;
   }
 
-  // Sichert das aktive Profil als Datei: wenn möglich über Teilen, sonst als Download
-  async saveProfileBackup() {
+  // Sichert das aktive Profil als Datei: wenn möglich über Teilen, sonst als Download.
+  // Lässt sich die Datei nicht wieder einlesen (zu groß), wird zuerst die kleinere Sicherung angeboten.
+  async saveProfileBackup({ smaller = false } = {}) {
     const profile = this.storage.getActiveProfile();
     if (!profile) return;
-    const result = this.storage.buildProfileBackup(profile.id);
+    const result = this.storage.buildProfileBackup(profile.id, { withoutOlderDetails: smaller });
     if (!result) return;
+    if (!result.ok) {
+      if (smaller) {
+        this.showProfileBackupMessage('Sicherung nicht möglich', 'Die Sicherung ist auch ohne ältere Einzelauswertungen zu groß, um sie später wieder einzulesen.');
+      } else {
+        this.showSmallerProfileBackupOffer();
+      }
+      return;
+    }
+    this.closeModal();
 
     try {
       const file = new File([result.json], result.fileName, { type: 'application/json' });
@@ -1195,6 +1205,27 @@ class FeuerwehrApp {
 
     // Teilen nicht möglich: als Download speichern
     this.downloadTextFile(result.json, result.fileName, 'application/json;charset=utf-8');
+  }
+
+  // Bietet die kleinere Sicherung an, wenn die vollständige zu groß zum Wiedereinlesen wäre.
+  // Der Knopf startet das Sichern neu, damit Teilen als direkte Reaktion auf den Klick erlaubt bleibt.
+  showSmallerProfileBackupOffer() {
+    const modalRoot = document.getElementById('modal-root');
+    if (!modalRoot) return;
+    modalRoot.innerHTML = `
+      <div class="modal-backdrop" onclick="if(event.target===this) app.closeModal()">
+        <div class="modal-box" style="max-width:420px;">
+          <h3 style="margin:0 0 8px 0;">Sicherung zu groß</h3>
+          <p style="font-size:0.88rem; color:var(--text-muted); margin:0 0 16px 0; line-height:1.45;">
+            Diese Sicherung wäre zu groß, um sie später wieder einzulesen. Die kleinere Sicherung enthält Lernstand, Merkliste und alle Ergebnisse im Verlauf. Die Einzelauswertungen enthält sie nur für die letzten ${window.PROFILE_BACKUP_KEEP_DETAILS} Runden.
+          </p>
+          <div style="display:flex; flex-direction:column; gap:10px;">
+            <button class="btn btn-primary btn-block" onclick="app.saveProfileBackup({ smaller: true })">Kleinere Sicherung ohne ältere Einzelauswertungen</button>
+            <button class="btn btn-outline btn-block" onclick="app.closeModal()">Abbrechen</button>
+          </div>
+        </div>
+      </div>
+    `;
   }
 
   // Zeigt eine Meldung zur Profilsicherung
@@ -1276,12 +1307,18 @@ class FeuerwehrApp {
     const res = this.storage.restoreProfileBackup(pending.backup, {
       applyBranding: pending.context === 'onboarding'
     });
-    if (!res.success) {
+    if (!res.profile) {
       this.showProfileBackupMessage('Sicherung nicht geladen', res.error);
       return;
     }
     this.closeModal();
     this.render();
+    // Profil da, aber ein Bestandteil fehlt: genau benennen; erneutes Einlesen legt kein weiteres Profil an
+    if (!res.success) {
+      this.showProfileBackupMessage('Sicherung nur teilweise übernommen',
+        `Das Profil wurde übernommen. Nicht übernommen: ${res.failedParts.join(', ')}. Der Speicher dieses Geräts ist voll. Bitte Speicher freimachen und dieselbe Sicherung noch einmal einlesen. Dabei entsteht kein weiteres Profil.`);
+      return;
+    }
     if (pending.context === 'onboarding') {
       // Neutraler Link ohne Branding in der Datei: Hinweis und Einführung erst nach Schritt 1
       if (this.storage.needsCustomBrandingSetup()) {
