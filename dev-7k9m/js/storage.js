@@ -2316,7 +2316,23 @@ class AppStorage {
   }
 }
 
+// Bewertet Übung oder Prüfung ohne Oberfläche und Speicher.
+// questions: je Frage die Antworten als { isCorrect, chosen }; chosen = angetippt (Übung) bzw. gewählt (Prüfung).
+// Richtig ist eine Frage nur, wenn genau die richtigen Antworten gewählt sind.
+// Unbeantwortet zählt nie als richtig, auch nicht bei einer Frage ohne markierte Lösung.
+function scoreQuestions(questions, passPercentage) {
+  const results = questions.map(answers =>
+    answers.some(a => a.chosen) &&
+    answers.every(a => Boolean(a.isCorrect) === Boolean(a.chosen))
+  );
+  const total = questions.length;
+  const correctCount = results.filter(Boolean).length;
+  const percentage = total > 0 ? Math.round((correctCount / total) * 100) : 0;
+  return { results, total, correctCount, percentage, passed: percentage >= passPercentage };
+}
+
 // Für js/app.js global bereitstellen und die Datenschicht einmal anlegen
+window.scoreQuestions = scoreQuestions;
 window.AVATAR_COLORS = AVATAR_COLORS;
 window.PROFILE_PICKER_COLORS = PROFILE_PICKER_COLORS;
 window.PROFILE_BACKUP_MAX_BYTES = PROFILE_BACKUP_MAX_BYTES;

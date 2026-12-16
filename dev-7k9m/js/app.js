@@ -1928,12 +1928,16 @@ class FeuerwehrApp {
     if (!this.session) return;
     this.session.finished = true;
 
-    const total = this.session.items.length;
-    let correctCount = 0;
+    const catalog = this.storage.getCatalogById(this.session.catalogId);
+    const passPercentage = Number(catalog?.examConfig?.passPercentage) || 75;
+    // Klicks lassen sich nicht zurücknehmen: „alle richtigen ohne Fehlversuch“ = genau die richtigen angetippt
+    const score = scoreQuestions(
+      this.session.items.map(item => item.answers.map(a => ({ isCorrect: a.isCorrect, chosen: a.clicked }))),
+      passPercentage
+    );
 
-    const evaluatedItems = this.session.items.map(item => {
-      const isCorrect = item.completed && !item.hadWrongClick;
-      if (isCorrect) correctCount++;
+    const evaluatedItems = this.session.items.map((item, i) => {
+      const isCorrect = score.results[i];
       return {
         questionNumber: item.questionNumber,
         question: item.question,
@@ -1947,22 +1951,17 @@ class FeuerwehrApp {
       };
     });
 
-    const percentage = total > 0 ? Math.round((correctCount / total) * 100) : 0;
-    const catalog = this.storage.getCatalogById(this.session.catalogId);
-    const passPercentage = Number(catalog?.examConfig?.passPercentage) || 75;
-    const passed = percentage >= passPercentage;
-
     const resultObj = {
       mode: 'practice',
       catalogId: this.session.catalogId,
       catalogTitle: this.session.catalogTitle,
       modeLabel: this.session.modeLabel,
-      totalQuestions: total,
-      correctCount,
-      wrongCount: total - correctCount,
-      percentage,
+      totalQuestions: score.total,
+      correctCount: score.correctCount,
+      wrongCount: score.total - score.correctCount,
+      percentage: score.percentage,
       passPercentage,
-      passed,
+      passed: score.passed,
       durationSeconds: Math.round((Date.now() - this.session.startedAt) / 1000),
       items: evaluatedItems
     };
@@ -1993,12 +1992,14 @@ class FeuerwehrApp {
     this.stopTimer();
     this.session.finished = true;
 
-    const total = this.session.items.length;
-    let correctCount = 0;
+    const passPercentage = this.session.passPercentage || 75;
+    const score = scoreQuestions(
+      this.session.items.map(item => item.answers.map(a => ({ isCorrect: a.isCorrect, chosen: a.selected }))),
+      passPercentage
+    );
 
-    const evaluatedItems = this.session.items.map(item => {
-      const isCorrect = item.answers.every(a => a.isCorrect === a.selected);
-      if (isCorrect) correctCount++;
+    const evaluatedItems = this.session.items.map((item, i) => {
+      const isCorrect = score.results[i];
 
       // Unbeantwortete Fragen zählen als Fehler, aber nicht als geübt.
       this.storage.recordQuestionResult(this.session.catalogId, item.questionNumber, {
@@ -2019,21 +2020,17 @@ class FeuerwehrApp {
       };
     });
 
-    const percentage = total > 0 ? Math.round((correctCount / total) * 100) : 0;
-    const passPercentage = this.session.passPercentage || 75;
-    const passed = percentage >= passPercentage;
-
     const resultObj = {
       mode: 'exam',
       catalogId: this.session.catalogId,
       catalogTitle: this.session.catalogTitle,
       modeLabel: this.session.modeLabel,
-      totalQuestions: total,
-      correctCount,
-      wrongCount: total - correctCount,
-      percentage,
+      totalQuestions: score.total,
+      correctCount: score.correctCount,
+      wrongCount: score.total - score.correctCount,
+      percentage: score.percentage,
       passPercentage,
-      passed,
+      passed: score.passed,
       durationSeconds: Math.round((Date.now() - this.session.startedAt) / 1000),
       items: evaluatedItems
     };
