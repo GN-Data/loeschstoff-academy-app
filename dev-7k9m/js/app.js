@@ -2816,7 +2816,6 @@ class FeuerwehrApp {
 
     // Grundgerüst mit Kopfzeile, Ansicht und Navigation
     const activeProfile = this.storage.getActiveProfile();
-    const appConfig = this.storage.getAppConfig();
     const themeMode = this.storage.getTheme();
     const themeIcon = themeMode === 'light' ? '☀️' : (themeMode === 'dark' ? '🌙' : '🌓');
     const themeLabel = themeMode === 'light' ? 'Hell' : (themeMode === 'dark' ? 'Dunkel' : 'Auto');
@@ -4784,7 +4783,7 @@ class FeuerwehrApp {
   getBaseAppUrl() {
     // Wenn lokal von der Festplatte getestet wird (file:/// oder localhost),
     // erzeugen wir direkt die echte GitHub-Pages-URL für die Kameraden:
-    if (window.location.protocol === 'file:' || window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') {
+    if (window.location.protocol === 'file:' || ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname)) {
       return 'https://gn-data.github.io/loeschstoff-academy-app/';
     }
     return window.location.href.split('?')[0].split('#')[0];
@@ -5825,7 +5824,7 @@ class FeuerwehrApp {
     return (
       typeof window !== 'undefined' &&
       'caches' in window &&
-      (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')
+      (location.protocol === 'https:' || ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname))
     );
   }
 

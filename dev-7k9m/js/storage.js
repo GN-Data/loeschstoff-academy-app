@@ -362,7 +362,8 @@ class AppStorage {
     try {
       if (!location || !location.protocol || !location.protocol.startsWith('http')) return false;
       const host = String(location.hostname || '').toLowerCase();
-      return host === 'localhost' || host === '127.0.0.1' || host === '::1';
+      // Browser liefern IPv6-Adressen in eckigen Klammern (location.hostname = '[::1]')
+      return ['localhost', '127.0.0.1', '[::1]', '::1'].includes(host);
     } catch (_) {
       return false;
     }
@@ -2190,11 +2191,6 @@ class AppStorage {
     }
 
     return { success: false, error: 'Falsche PIN! Bitte prüfe deine Eingabe oder wende dich an deinen Administrator.' };
-  }
-
-  // Hebt die Freischaltung des Geräts auf
-  revokeDeviceAuthorization() {
-    localStorage.removeItem(STORAGE_KEYS.AUTH_TOKEN);
   }
 
   // ==================== IMPORT & EXPORT ====================
