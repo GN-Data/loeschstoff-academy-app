@@ -86,6 +86,11 @@ if (typeof FeuerwehrApp !== 'undefined') {
             <li><strong>„Bestimmten Bereich üben“</strong>: Trage <strong>„Von Frage“</strong> und <strong>„Bis Frage“</strong> ein oder tippe auf einen der vorgegebenen Bereiche.</li>
             <li><strong>„Gezielt Fehler & offene Fragen“</strong>: siehe <strong>„🔁 Gezielt üben und ⭐ Merkliste“</strong>.</li>
           </ul>
+          <p>Darunter legst du fest, wie die Runde läuft:</p>
+          <ul>
+            <li><strong>„Anzahl:“</strong> <strong>„Alle“</strong> oder 10, 20 bzw. 30 Fragen. Fehlerfragen und offene Fragen kommen dabei zuerst dran. Gibt es weniger Fragen, kommen alle dran, keine doppelt.</li>
+            <li><strong>„In Reihenfolge üben (1, 2, 3 …)“</strong>: Die Fragen kommen nach ihrer Nummer statt gemischt. Die Antworten werden weiter gemischt.</li>
+          </ul>
           <p>${helpBtn('▶ Übung jetzt starten', 'success')} startet die Übung.</p>
           ${helpImg('ueben-frage.jpg', 'Beantwortete Übungsfrage mit Erklärung')}
           <p>Tippe eine Antwort an. Sie wird grün (<strong>„✓ Richtig“</strong>) oder rot (<strong>„✗ Falsch“</strong>). Hat eine Frage mehrere richtige Antworten, steht oben, wie viele es sind. Erst wenn du alle richtigen Antworten gefunden hast, erscheint der Weiter-Knopf. Gibt es zur Frage eine Erklärung, steht sie im Kasten <strong>„💡 Erklärung / Merksatz“</strong>.</p>
@@ -177,6 +182,7 @@ if (typeof FeuerwehrApp !== 'undefined') {
           <ul>
             <li>Ein Tipp auf ein Profil macht es zum aktiven Profil (<strong>„Aktiv“</strong>).</li>
             <li>${helpBtn('+ Neues Profil', 'primary')} legt ein weiteres Profil an: Namen eingeben, Farbe wählen, <strong>„Profil erstellen“</strong>.</li>
+            <li>${helpBtn('✏️')} ändert Name und Farbe eines Profils. Lernstand und Verlauf bleiben erhalten.</li>
             <li>Das Papierkorb-Symbol löscht ein Profil nach einer Rückfrage. Es erscheint erst ab zwei Profilen, das letzte Profil bleibt immer.</li>
             <li>In der Karte <strong>„🎨 Darstellung & Design-Modus“</strong> wählst du <strong>„☀️ Hell“</strong>, <strong>„🌙 Dunkel“</strong> oder <strong>„🌓 Automatisch“</strong>. Automatisch folgt der Einstellung des Geräts.</li>
           </ul>
@@ -235,6 +241,7 @@ if (typeof FeuerwehrApp !== 'undefined') {
           <ul>
             <li>${helpBtn('Link erstellen', 'primary')} erzeugt den Link mit einer 6-stelligen PIN und kopiert beides.</li>
             <li>${helpBtn('📋 Link + PIN kopieren', 'primary')} kopiert Link und PIN mit einem kurzen Text. Den fügst du z. B. in WhatsApp oder eine E-Mail ein.</li>
+            <li>${helpBtn('📤 Teilen', 'navy')} öffnet das Teilen-Menü des Handys mit demselben Text. Der Knopf erscheint nur, wenn der Browser Teilen kann.</li>
             <li>${helpBtn('🔗 Nur Link kopieren')} kopiert nur den Link. Die PIN gibst du dann getrennt weiter.</li>
             <li>Das Papierkorb-Symbol löscht den Link.</li>
           </ul>
