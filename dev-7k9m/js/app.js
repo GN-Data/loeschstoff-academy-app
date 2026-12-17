@@ -561,6 +561,8 @@ class FeuerwehrApp {
             Wissen. Trainieren. Einsatzbereit.
           </div>
 
+          ${this.isIosDevice() && !this.isRunningAsInstalledApp() ? this.renderIosInstallFirstNote() : ''}
+
           <div style="background:var(--bg-subtle); border-radius:12px; padding:14px; text-align:left; font-size:0.86rem; line-height:1.45; color:var(--text-main); margin-bottom:20px; border:1px solid var(--border-color);">
             ${hasToken
               ? (isNeutralLock
@@ -991,9 +993,22 @@ class FeuerwehrApp {
     return '🕶️ Nicht im privaten Modus (Inkognito) öffnen: Dort lässt sich die App nicht installieren, und beim Schließen wird alles gelöscht.';
   }
 
-  // Warnung für iPhone: Daten werden nach 7 Tagen ohne Nutzung gelöscht, solange die App nicht installiert ist
+  // Warnung für iPhone: Safari kann Daten nicht installierter Seiten löschen. Bewusst ohne feste Frist,
+  // weil Apple die Regeln ändern kann und die App sie nicht prüfen kann (#175, ersetzt den 7-Tage-Satz aus #103)
   renderIosStorageWarning() {
-    return '⚠️ Auf dem iPhone werden dein Profil und dein Lernstand automatisch gelöscht, wenn du die App 7 Tage nicht nutzt, solange sie nicht installiert ist.';
+    return '⚠️ Auf dem iPhone kann Safari dein Profil und deinen Lernstand löschen, solange die App nicht installiert ist, z. B. wenn du sie länger nicht nutzt. Installiere die App und sichere dein Profil regelmäßig über „Profile“ → „💾 Profil sichern“.';
+  }
+
+  // Sperrbildschirm in Safari auf iPhone/iPad: zuerst installieren, weil die installierte App einen eigenen Speicher hat (#175)
+  renderIosInstallFirstNote() {
+    return `
+      <div class="ios-install-first" role="note" style="background:var(--exam-bg); color:var(--exam-text); border-radius:12px; padding:14px; text-align:left; font-size:0.86rem; line-height:1.45; margin-bottom:14px; border:1px solid var(--exam-border);">
+        <strong style="display:block; font-size:0.95rem; margin-bottom:4px;">📲 Erst installieren, dann hier einrichten</strong>
+        Auf dem iPhone hat die installierte App einen eigenen Speicher. Was du hier in Safari einrichtest, fehlt dort.
+        Kopiere zuerst die Nachricht deines Admins. Tippe dann auf das Teilen-Symbol → „Zum Home-Bildschirm“.
+        Öffne die App über das neue Symbol und füge die Nachricht dort ein.
+      </div>
+    `;
   }
 
   // Hinweis für iPhone: Die installierte App sieht das Safari-Profil nicht, deshalb dort neu einrichten und Safari schließen
