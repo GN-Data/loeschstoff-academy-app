@@ -411,6 +411,8 @@ html, body {
 /* Längere Hinweise neben Antworttexten (Einzelauswertung) dürfen umbrechen */
 .badge-wrap {
   white-space: normal;
+  overflow-wrap: anywhere;
+  min-width: 0;
 }
 
 .badge-red { background: var(--fw-red-light); color: var(--danger-label); }

@@ -10,6 +10,11 @@ const TRASH_ICON_SVG = '<svg width="17" height="17" viewBox="0 0 24 24" fill="no
 // Offline gespeicherte PDFs werden je Datei höchstens alle 30 Minuten auf neuere Fassungen geprüft (#177)
 const OFFLINE_DOC_REFRESH_INTERVAL_MS = 30 * 60 * 1000;
 
+// Lange Listen (Einzelauswertung, Fragen-Editor) zeigen zunächst so viele Einträge, Rest über „Mehr anzeigen“ (#169)
+const LIST_PAGE_SIZE = 40;
+// Verzögerung der Suche im Fragen-Editor, damit nicht bei jedem Tastendruck neu gezeichnet wird (#169)
+const DEV_SEARCH_DELAY_MS = 200;
+
 // Namen der Profilfarben (PROFILE_PICKER_COLORS in js/storage.js) für Screenreader und Tooltip
 const PROFILE_COLOR_NAMES = {
   '#DC2626': 'Rot', '#EA580C': 'Orange', '#D97706': 'Bernstein', '#16A34A': 'Grün',
@@ -70,6 +75,11 @@ class FeuerwehrApp {
     this.introTouchStartPos = null;
     this.devEditingCatalogId = this.selectedCatalogId;
     this.devSearchQuery = '';
+    this.devVisibleCount = LIST_PAGE_SIZE;
+    this.devSearchTimer = null;
+    this.evalVisibleCount = LIST_PAGE_SIZE;
+    this.evalPageKey = null;
+    this.catalogImageMaps = new WeakMap();
     this.devImportMode = 'replace'; // 'replace' | 'append'
     this.urlInviteToken = '';
     this.urlBrandingMode = 'standard'; // 'standard' | 'custom'
@@ -3196,17 +3206,17 @@ class FeuerwehrApp {
               </p>
 
               <div style="display:flex; flex-direction:column; gap:8px; margin-bottom:12px;">
-                <label class="catalog-item ${this.practiceModeType === 'all' ? 'selected' : ''}" style="padding:10px 12px;"
-                       onclick="app.practiceModeType='all'; app.render();">
-                  <input type="radio" name="pmode" ${this.practiceModeType === 'all' ? 'checked' : ''} />
+                <label class="catalog-item ${this.practiceModeType === 'all' ? 'selected' : ''}" style="padding:10px 12px;">
+                  <input type="radio" name="pmode" ${this.practiceModeType === 'all' ? 'checked' : ''}
+                         onchange="app.practiceModeType='all'; app.render();" />
                   <div style="font-size:0.88rem; font-weight:700;">
                     Alle Fragen üben (Frage ${minNum} bis ${maxNum})
                   </div>
                 </label>
 
-                <label class="catalog-item ${this.practiceModeType === 'range' ? 'selected' : ''}" style="padding:10px 12px;"
-                       onclick="app.practiceModeType='range'; app.render();">
-                  <input type="radio" name="pmode" ${this.practiceModeType === 'range' ? 'checked' : ''} />
+                <label class="catalog-item ${this.practiceModeType === 'range' ? 'selected' : ''}" style="padding:10px 12px;">
+                  <input type="radio" name="pmode" ${this.practiceModeType === 'range' ? 'checked' : ''}
+                         onchange="app.practiceModeType='range'; app.render();" />
                   <div style="font-size:0.88rem; font-weight:700;">
                     Bestimmten Bereich üben (z. B. Frage ${rangeExample[0]} bis ${rangeExample[1]})
                   </div>
@@ -3237,9 +3247,11 @@ class FeuerwehrApp {
                   </div>
                 ` : ''}
 
-                <label class="catalog-item ${this.practiceModeType === 'mistakes' ? 'selected' : ''}" style="padding:10px 12px;"
-                       onclick="app.practiceModeType='mistakes'; app.render(); app.openTargetedPracticeModal({ resetSelection: true });">
-                  <input type="radio" name="pmode" ${this.practiceModeType === 'mistakes' ? 'checked' : ''} />
+                <!-- Klick am Input statt am Label: Ein Label-Klick löst sonst zwei Klicks aus (doppeltes Zeichnen, #169).
+                     onclick statt onchange, damit erneutes Tippen die Auswahl wieder öffnet. -->
+                <label class="catalog-item ${this.practiceModeType === 'mistakes' ? 'selected' : ''}" style="padding:10px 12px;">
+                  <input type="radio" name="pmode" ${this.practiceModeType === 'mistakes' ? 'checked' : ''}
+                         onclick="app.practiceModeType='mistakes'; app.render(); app.openTargetedPracticeModal({ resetSelection: true });" />
                   <div style="font-size:0.88rem; font-weight:700;">
                     Gezielt Fehler & offene Fragen
                     <div style="font-size:0.76rem; font-weight:600; color:var(--text-muted);">
@@ -3507,6 +3519,15 @@ class FeuerwehrApp {
       if (this.resultFilter === 'correct') return item.isCorrect;
       return true;
     });
+    // Abschnittsweise zeigen; neue Auswertung oder anderer Filter beginnt wieder oben (#169)
+    if (this.evalPageKey !== res || this.evalPageFilter !== this.resultFilter) {
+      this.evalPageKey = res;
+      this.evalPageFilter = this.resultFilter;
+      this.evalVisibleCount = LIST_PAGE_SIZE;
+    }
+    const visibleItems = filteredItems.slice(0, this.evalVisibleCount);
+    const hiddenCount = filteredItems.length - visibleItems.length;
+    const imageMap = this.getCatalogImageMap(evalCatalog);
 
     const unsaved = this.pendingExamSave && this.pendingExamSave.resultObj === res;
 
@@ -3606,7 +3627,7 @@ class FeuerwehrApp {
           <p style="text-align:center; color:var(--text-muted); padding:16px 0;">
             Keine Fragen in dieser Filter-Ansicht.
           </p>
-        ` : filteredItems.map(item => {
+        ` : visibleItems.map(item => {
           if (item.missing) {
             return `
           <div class="review-item ${item.isCorrect ? 'review-correct' : 'review-wrong'}">
@@ -3622,7 +3643,7 @@ class FeuerwehrApp {
           </div>
         `;
           }
-          const itemImg = item.image || (evalCatalog?.questions?.find(q => q.number === item.questionNumber)?.image) || '';
+          const itemImg = item.image || imageMap.get(item.questionNumber) || '';
           return `
           <div class="review-item ${item.isCorrect ? 'review-correct' : 'review-wrong'}">
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
@@ -3667,7 +3688,7 @@ class FeuerwehrApp {
 
                 return `
                   <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; padding:8px 10px; border-radius:8px; background:${bg}; border:1.5px solid ${border}; font-size:0.85rem;">
-                    <span><strong>${letters[idx] || ''}:</strong> ${this.escapeHtml(a.text)}</span>
+                    <span style="min-width:0; overflow-wrap:anywhere;"><strong>${letters[idx] || ''}:</strong> ${this.escapeHtml(a.text)}</span>
                     ${badge}
                   </div>
                 `;
@@ -3682,8 +3703,40 @@ class FeuerwehrApp {
           </div>
         `;
         }).join('')}
+        ${this.renderShowMoreButton(hiddenCount, filteredItems.length, 'app.showMoreEvaluation()')}
       </div>
     `;
+  }
+
+  // Knopf „Mehr anzeigen“ unter einer abschnittsweise gezeigten Liste; die Gesamtzahl bezieht sich auf alle Treffer
+  renderShowMoreButton(hiddenCount, totalCount, onclickJs) {
+    if (hiddenCount <= 0) return '';
+    const next = Math.min(LIST_PAGE_SIZE, hiddenCount);
+    return `
+      <div class="show-more" style="text-align:center; margin-top:12px;">
+        <div style="font-size:0.8rem; color:var(--text-muted); margin-bottom:6px;">${totalCount - hiddenCount} von ${totalCount} angezeigt</div>
+        <button class="btn btn-outline btn-sm" onclick="${onclickJs}">Mehr anzeigen (${next} weitere)</button>
+      </div>
+    `;
+  }
+
+  // Einzelauswertung: nächsten Abschnitt zeigen, Position bleibt
+  showMoreEvaluation() {
+    this.evalVisibleCount += LIST_PAGE_SIZE;
+    this.render();
+  }
+
+  // Bildzuordnung Fragenummer → Bild, einmal je Fragebogen-Objekt statt einer Suche je Frage (#169)
+  getCatalogImageMap(catalog) {
+    if (!catalog || !Array.isArray(catalog.questions)) return new Map();
+    let map = this.catalogImageMaps.get(catalog);
+    if (!map || map.questionCount !== catalog.questions.length) {
+      map = new Map();
+      catalog.questions.forEach(q => { if (q.image && !map.has(q.number)) map.set(q.number, q.image); });
+      map.questionCount = catalog.questions.length;
+      this.catalogImageMaps.set(catalog, map);
+    }
+    return map;
   }
 
   // ==================== ANSICHT 4: STATISTIK & FORTSCHRITT ====================
@@ -4237,7 +4290,7 @@ class FeuerwehrApp {
         </div>
 
         <select class="form-select" style="width:100%; font-weight:700; margin-bottom:${editCat && editCat.requiresUnlock !== false ? '6px' : '14px'};"
-                onchange="app.devEditingCatalogId=this.value; app.render();">
+                onchange="app.devEditingCatalogId=this.value; app.devVisibleCount=LIST_PAGE_SIZE; app.render();">
           ${catalogs.map(c => `
             <option value="${this.escapeHtml(c.id)}" ${c.id === editCat?.id ? 'selected' : ''}>
               ${c.requiresUnlock !== false ? '🔒 ' : ''}${c.icon || '🚒'} ${this.escapeHtml(c.title)} (${c.questions.length} Fragen)
@@ -4382,7 +4435,7 @@ class FeuerwehrApp {
           <div style="margin-bottom:12px;">
             <input type="text" id="dev-question-search" class="form-input" placeholder="🔍 Frage oder Fragenummer suchen..."
                    value="${this.escapeHtml(this.devSearchQuery)}"
-                   oninput="app.updateDevSearch(this.value)" />
+                   oninput="app.scheduleDevSearch(this.value)" />
           </div>
 
           <div id="dev-question-list" style="max-height:480px; overflow-y:auto; border:1px solid var(--border-color); border-radius:var(--radius-md);">
@@ -5626,7 +5679,9 @@ class FeuerwehrApp {
       `;
     }
 
-    return filteredQuestions.map(q => {
+    // Abschnittsweise zeigen; Suche und Anzahl beziehen sich auf alle Fragen (#169)
+    const visibleQuestions = filteredQuestions.slice(0, this.devVisibleCount);
+    return visibleQuestions.map(q => {
       const realIdx = editCat.questions.indexOf(q);
       const correctCount = q.answers.filter(a => a.isCorrect).length;
       return `
@@ -5649,12 +5704,30 @@ class FeuerwehrApp {
           </div>
         </div>
       `;
-    }).join('');
+    }).join('') + this.renderShowMoreButton(filteredQuestions.length - visibleQuestions.length, filteredQuestions.length, 'app.showMoreDevQuestions()');
+  }
+
+  // Entwickler: Suche mit kurzer Verzögerung, damit schnelles Tippen nicht jedes Mal die Liste neu zeichnet
+  scheduleDevSearch(query) {
+    clearTimeout(this.devSearchTimer);
+    this.devSearchTimer = setTimeout(() => this.updateDevSearch(query), DEV_SEARCH_DELAY_MS);
+  }
+
+  // Entwickler: nächsten Abschnitt der Fragenliste zeigen
+  showMoreDevQuestions() {
+    this.devVisibleCount += LIST_PAGE_SIZE;
+    this.refreshDevQuestionList();
   }
 
   // Entwickler: aktualisiert nur die Fragenliste bei der Suche (Eingabefeld behält den Fokus)
   updateDevSearch(query) {
     this.devSearchQuery = String(query ?? '');
+    this.devVisibleCount = LIST_PAGE_SIZE;
+    this.refreshDevQuestionList();
+  }
+
+  // Entwickler: zeichnet nur die Fragenliste neu
+  refreshDevQuestionList() {
     const listEl = document.getElementById('dev-question-list');
     if (!listEl) return;
     const catalogs = this.storage.getCatalogs();

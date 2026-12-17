@@ -137,7 +137,7 @@ if (typeof FeuerwehrApp !== 'undefined') {
           <ul>
             <li>${helpBtn('← Zurück zur Übersicht')} führt zur Startseite.</li>
             <li>Der Knopf <strong>„🔁 … falsche Frage(n) jetzt gezielt üben“</strong> übt nur die falschen Fragen dieses Durchgangs.</li>
-            <li>Unter <strong>„Einzelauswertung der Fragen“</strong> filterst du mit <strong>„Alle“</strong>, <strong>„✗ Falsch“</strong> und <strong>„✓ Richtig“</strong>.</li>
+            <li>Unter <strong>„Einzelauswertung der Fragen“</strong> filterst du mit <strong>„Alle“</strong>, <strong>„✗ Falsch“</strong> und <strong>„✓ Richtig“</strong>. Bei vielen Fragen stehen zuerst 40 da; mit ${helpBtn('Mehr anzeigen')} kommen weitere dazu.</li>
             <li>Zu jeder Frage siehst du deine Wahl und die Lösung: <strong>„✓ Deine Wahl (Richtig)“</strong>, <strong>„✗ Deine Wahl (Falsch)“</strong> und <strong>„✓ Richtige Antwort (nicht gewählt)“</strong>.</li>
           </ul>
         `

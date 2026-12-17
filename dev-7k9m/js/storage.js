@@ -370,6 +370,7 @@ class AppStorage {
 
   // Speichert die Fragebögen lokal; am lokalen Server zusätzlich in die Dateien unter data/
   saveCatalogs() {
+    this.catalogSignatureCache = new WeakMap();
     const defaults = Array.isArray(window.DEFAULT_CATALOGS) ? window.DEFAULT_CATALOGS : [];
     const payload = {
       baseHash: this.computeContentHash(defaults),
@@ -1925,15 +1926,20 @@ class AppStorage {
   }
 
   // Berechnet den Inhalts-Hash eines Fragebogens für den Update-Hinweis
+  // Gemerkt je Fragebogen-Objekt; saveCatalogs() leert den Speicher, weil der Editor Bögen direkt ändert (#169)
   getCatalogVersionSignature(catalog) {
     if (!catalog) return '';
-    return this.computeContentHash({
+    if (!this.catalogSignatureCache) this.catalogSignatureCache = new WeakMap();
+    if (this.catalogSignatureCache.has(catalog)) return this.catalogSignatureCache.get(catalog);
+    const signature = this.computeContentHash({
       title: catalog.title || '',
       subtitle: catalog.subtitle || '',
       updatedAt: catalog.updatedAt || '',
       examConfig: catalog.examConfig || null,
       questions: Array.isArray(catalog.questions) ? catalog.questions : []
     });
+    this.catalogSignatureCache.set(catalog, signature);
+    return signature;
   }
 
   // Liefert den zuletzt gesehenen Stand je Fragebogen
