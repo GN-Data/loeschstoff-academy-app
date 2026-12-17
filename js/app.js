@@ -7,6 +7,20 @@
 // Papierkorb-Symbol für Löschen-Buttons
 const TRASH_ICON_SVG = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>';
 
+// Offline gespeicherte PDFs werden je Datei höchstens alle 30 Minuten auf neuere Fassungen geprüft (#177)
+const OFFLINE_DOC_REFRESH_INTERVAL_MS = 30 * 60 * 1000;
+
+// Lange Listen (Einzelauswertung, Fragen-Editor) zeigen zunächst so viele Einträge, Rest über „Mehr anzeigen“ (#169)
+const LIST_PAGE_SIZE = 40;
+// Verzögerung der Suche im Fragen-Editor, damit nicht bei jedem Tastendruck neu gezeichnet wird (#169)
+const DEV_SEARCH_DELAY_MS = 200;
+
+// Namen der Profilfarben (PROFILE_PICKER_COLORS in js/storage.js) für Screenreader und Tooltip
+const PROFILE_COLOR_NAMES = {
+  '#DC2626': 'Rot', '#EA580C': 'Orange', '#D97706': 'Bernstein', '#16A34A': 'Grün',
+  '#0284C7': 'Hellblau', '#2563EB': 'Blau', '#7C3AED': 'Violett', '#DB2777': 'Pink'
+};
+
 // Oberfläche der App: zeichnet alle Ansichten als HTML und reagiert auf Eingaben.
 // Die Daten liegen in AppStorage (js/storage.js), erreichbar über this.storage.
 class FeuerwehrApp {
@@ -34,8 +48,9 @@ class FeuerwehrApp {
 
     // Einstellungen für die Übung
     this.practiceModeType = 'all'; // 'all' | 'range' | 'mistakes'
-    this.rangeFrom = 11;
-    this.rangeTo = 23;
+    // Fragenbereich; null = erster Vorschlag des gewählten Fragebogens (#180)
+    this.rangeFrom = null;
+    this.rangeTo = null;
     this.targetedLists = { wrong: false, unseen: false, practicedOnce: false, bookmarked: false };
 
     // Laufende Übung oder Prüfung
@@ -60,12 +75,17 @@ class FeuerwehrApp {
     this.introTouchStartPos = null;
     this.devEditingCatalogId = this.selectedCatalogId;
     this.devSearchQuery = '';
+    this.devVisibleCount = LIST_PAGE_SIZE;
+    this.devSearchTimer = null;
+    this.evalVisibleCount = LIST_PAGE_SIZE;
+    this.evalPageKey = null;
+    this.catalogImageMaps = new WeakMap();
     this.devImportMode = 'replace'; // 'replace' | 'append'
     this.urlInviteToken = '';
     this.urlBrandingMode = 'standard'; // 'standard' | 'custom'
     this.onboardingFwName = '';
     this.onboardingPendingLogo = '';
-    this.onboardingProfileColor = '#DC2626';
+    this.onboardingProfileColor = window.PROFILE_PICKER_COLORS[0];
 
     // Offline-PDF-Cache (manuell pro Dokument gesteuert; eigener Präfix auf /dev-7k9m/)
     const isDevPreview = typeof window !== 'undefined' &&
@@ -75,6 +95,9 @@ class FeuerwehrApp {
       ? 'loeschstoff-academy-dev-pdfs-v1'
       : 'loeschstoff-academy-pdfs-v1';
     this.offlineDocUrls = new Set();
+    this.offlineDocSizes = new Map();
+    this.offlineDocCheckedAt = new Map();
+    this.pdfBlobUrl = null;
     this.offlineBusyUrls = new Set();
     this.offlineCacheLoaded = false;
     this.pendingCatalogUnlock = null;
@@ -140,6 +163,8 @@ class FeuerwehrApp {
       }
     } catch (_) {}
 
+    // Blob-Adresse eines offline geöffneten PDFs erst beim Verlassen der Seite freigeben (#177)
+    window.addEventListener('pagehide', () => this.revokePdfBlobUrl());
     // Installationsdialog des Browsers zurückhalten, damit er später per Button geöffnet werden kann
     window.addEventListener('beforeinstallprompt', (e) => {
       e.preventDefault();
@@ -154,7 +179,13 @@ class FeuerwehrApp {
           this.syncExamTimer();
         }
       });
+      this.setupAccessibilityObservers();
+      document.addEventListener('focusin', (e) => {
+        const mr = document.getElementById('modal-root');
+        if (mr && mr.contains(e.target) && e.target.id) this.modalFocusId = e.target.id;
+      });
       document.addEventListener('keydown', (e) => {
+        if (e.key === 'Tab') this.trapModalFocus(e);
         if (e.key === 'Escape') {
           const mr = document.getElementById('modal-root');
           if (mr && mr.innerHTML.trim() && !mr.querySelector('[data-lock-modal="1"]')) {
@@ -461,7 +492,7 @@ class FeuerwehrApp {
       this.offlineCacheLoaded = false;
       this.refreshOfflineDocs();
     }
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo({ top: 0, behavior: this.scrollBehavior() });
     this.render();
   }
 
@@ -489,11 +520,33 @@ class FeuerwehrApp {
     this.rememberCatalog(catalogId);
     const cat = this.getSelectedCatalog();
     if (cat && cat.questions.length > 0) {
-      const maxNum = Math.max(...cat.questions.map(q => q.number));
-      if (this.rangeFrom > maxNum) this.rangeFrom = 1;
-      if (this.rangeTo > maxNum) this.rangeTo = Math.min(23, maxNum);
+      const nums = cat.questions.map(q => q.number);
+      this.ensureRangeWithin(Math.min(...nums), Math.max(...nums));
     }
     this.render();
+  }
+
+  // Bereichsvorschläge aus den Fragenummern: bis zu vier gleich große Blöcke, Blockgröße auf 5 gerundet.
+  // Ein kleiner Rest kommt zum letzten Block. Unter 10 Fragen gibt es keine Vorschläge (#180).
+  getRangeSuggestions(minNum, maxNum) {
+    const count = maxNum - minNum + 1;
+    if (!(count >= 10)) return [];
+    const size = Math.max(5, Math.ceil(count / 4 / 5) * 5);
+    const blocks = [];
+    for (let from = minNum; from <= maxNum; from += size) blocks.push([from, Math.min(maxNum, from + size - 1)]);
+    const last = blocks[blocks.length - 1];
+    if (blocks.length > 1 && last[1] - last[0] + 1 < size / 2) {
+      blocks.pop();
+      blocks[blocks.length - 1][1] = last[1];
+    }
+    return blocks;
+  }
+
+  // Setzt den Bereich auf den ersten Vorschlag, wenn er fehlt oder außerhalb des Fragebogens liegt
+  ensureRangeWithin(minNum, maxNum) {
+    const inside = n => Number.isFinite(n) && n >= minNum && n <= maxNum;
+    if (inside(this.rangeFrom) && inside(this.rangeTo)) return;
+    [this.rangeFrom, this.rangeTo] = this.getRangeSuggestions(minNum, maxNum)[0] || [minNum, maxNum];
   }
 
   // ==================== ZUGANGSSCHUTZ / LOCK SCREEN ====================
@@ -525,6 +578,8 @@ class FeuerwehrApp {
           <div style="font-size:0.72rem; font-weight:700; text-transform:uppercase; letter-spacing:0.08em; color:var(--text-muted); margin-bottom:18px;">
             Wissen. Trainieren. Einsatzbereit.
           </div>
+
+          ${this.isIosDevice() && !this.isRunningAsInstalledApp() ? this.renderIosInstallFirstNote() : ''}
 
           <div style="background:var(--bg-subtle); border-radius:12px; padding:14px; text-align:left; font-size:0.86rem; line-height:1.45; color:var(--text-main); margin-bottom:20px; border:1px solid var(--border-color);">
             ${hasToken
@@ -848,8 +903,9 @@ class FeuerwehrApp {
     const appConfig = this.storage.getAppConfig();
     const isCustom = this.storage.isCustomBrandingMode();
     const fwName = appConfig.feuerwehrName || 'Freiwillige Feuerwehr';
-    const colors = window.AVATAR_COLORS || ['#D32F2F', '#1976D2', '#388E3C', '#F57C00', '#7B1FA2', '#00796B', '#C2185B', '#455A64'];
-    if (!this.onboardingProfileColor) {
+    // Dieselbe Farbliste wie „+ Neues Profil“; die Vorauswahl muss darin vorkommen, sonst ist kein Feld markiert (#179)
+    const colors = window.PROFILE_PICKER_COLORS;
+    if (!colors.includes(this.onboardingProfileColor)) {
       this.onboardingProfileColor = colors[0];
     }
 
@@ -881,15 +937,7 @@ class FeuerwehrApp {
             </div>
 
             <div class="input-group" style="margin-bottom:20px;">
-              <label>Profilfarbe wählen</label>
-              <div class="color-swatches">
-                ${colors.map(c => `
-                  <div class="color-swatch ${c === this.onboardingProfileColor ? 'selected' : ''}"
-                       style="background:${c}"
-                       onclick="document.querySelectorAll('.color-swatch').forEach(el=>el.classList.remove('selected')); this.classList.add('selected'); app.onboardingProfileColor='${c}';">
-                  </div>
-                `).join('')}
-              </div>
+              ${this.renderColorRadios('onboarding-color', colors, this.onboardingProfileColor, 'app.onboardingProfileColor = this.value;')}
             </div>
 
             <button type="submit" class="btn btn-primary btn-block" style="padding:12px; font-size:1rem; font-weight:800;">
@@ -910,7 +958,7 @@ class FeuerwehrApp {
       nameInput?.focus();
       return;
     }
-    const color = this.onboardingProfileColor || '#D32F2F';
+    const color = this.onboardingProfileColor || window.PROFILE_PICKER_COLORS[0];
     this.storage.createProfile(name, color);
     this.render();
     this.startFirstRunGuide();
@@ -963,9 +1011,22 @@ class FeuerwehrApp {
     return '🕶️ Nicht im privaten Modus (Inkognito) öffnen: Dort lässt sich die App nicht installieren, und beim Schließen wird alles gelöscht.';
   }
 
-  // Warnung für iPhone: Daten werden nach 7 Tagen ohne Nutzung gelöscht, solange die App nicht installiert ist
+  // Warnung für iPhone: Safari kann Daten nicht installierter Seiten löschen. Bewusst ohne feste Frist,
+  // weil Apple die Regeln ändern kann und die App sie nicht prüfen kann (#175, ersetzt den 7-Tage-Satz aus #103)
   renderIosStorageWarning() {
-    return '⚠️ Auf dem iPhone werden dein Profil und dein Lernstand automatisch gelöscht, wenn du die App 7 Tage nicht nutzt, solange sie nicht installiert ist.';
+    return '⚠️ Auf dem iPhone kann Safari dein Profil und deinen Lernstand löschen, solange die App nicht installiert ist, z. B. wenn du sie länger nicht nutzt. Installiere die App und sichere dein Profil regelmäßig über „Profile“ → „💾 Profil sichern“.';
+  }
+
+  // Sperrbildschirm in Safari auf iPhone/iPad: zuerst installieren, weil die installierte App einen eigenen Speicher hat (#175)
+  renderIosInstallFirstNote() {
+    return `
+      <div class="ios-install-first" role="note" style="background:var(--exam-bg); color:var(--exam-text); border-radius:12px; padding:14px; text-align:left; font-size:0.86rem; line-height:1.45; margin-bottom:14px; border:1px solid var(--exam-border);">
+        <strong style="display:block; font-size:0.95rem; margin-bottom:4px;">📲 Erst installieren, dann hier einrichten</strong>
+        Auf dem iPhone hat die installierte App einen eigenen Speicher. Was du hier in Safari einrichtest, fehlt dort.
+        Kopiere zuerst die Nachricht deines Admins. Tippe dann auf das Teilen-Symbol → „Zum Home-Bildschirm“.
+        Öffne die App über das neue Symbol und füge die Nachricht dort ein.
+      </div>
+    `;
   }
 
   // Hinweis für iPhone: Die installierte App sieht das Safari-Profil nicht, deshalb dort neu einrichten und Safari schließen
@@ -1375,6 +1436,8 @@ class FeuerwehrApp {
     if (Array.isArray(customQuestions) && customQuestions.length > 0) {
       pool = [...customQuestions];
     } else if (this.practiceModeType === 'range') {
+      const nums = catalog.questions.map(q => q.number);
+      this.ensureRangeWithin(Math.min(...nums), Math.max(...nums));
       const from = Math.min(this.rangeFrom, this.rangeTo);
       const to = Math.max(this.rangeFrom, this.rangeTo);
       pool = catalog.questions.filter(q => q.number >= from && q.number <= to);
@@ -1431,7 +1494,7 @@ class FeuerwehrApp {
     };
     this.persistSession();
     this.lastResult = null;
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo({ top: 0, behavior: this.scrollBehavior() });
     this.render();
   }
 
@@ -1682,8 +1745,8 @@ class FeuerwehrApp {
               <div class="report-item">
                 <div style="display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap; align-items:center;">
                   <strong style="font-size:0.88rem;">${this.escapeHtml(r.catalogTitle)} · Frage ${Number(r.questionNumber)}</strong>
-                  <span class="badge ${r.sentAt ? 'badge-green' : 'badge-slate'}">
-                    ${r.sentAt ? `gesendet am ${this.escapeHtml(this.formatDate(r.sentAt))}` : 'noch nicht gesendet'}
+                  <span class="badge ${r.sentAt ? 'badge-green' : r.sharedAt ? 'badge-blue' : 'badge-slate'}">
+                    ${r.sentAt ? `gesendet am ${this.escapeHtml(this.formatDate(r.sentAt))}` : r.sharedAt ? 'kopiert, nicht bestätigt' : 'noch nicht gesendet'}
                   </span>
                 </div>
                 <div style="font-size:0.8rem; color:var(--text-muted); margin:4px 0;">
@@ -1712,55 +1775,52 @@ class FeuerwehrApp {
     `;
   }
 
-  // Sendet Meldungen als Text: Teilen-Menü, sonst Zwischenablage, sonst Fenster zum Kopieren
-  async sendQuestionReports(onlyNew) {
+  // Öffnet das Sende-Fenster für neue bzw. alle Meldungen
+  sendQuestionReports(onlyNew) {
     const reports = this.storage.getQuestionReports().filter(r => !onlyNew || !r.sentAt);
     if (reports.length === 0) return;
-    const ids = reports.map(r => r.id);
-    const text = this.storage.buildQuestionReportMessage(reports);
-
-    // Teilen-Menü (Handy); ein Abbruch zeigt nichts und markiert nichts als gesendet
-    if (navigator.share) {
-      try {
-        await navigator.share({ title: 'LÖSCHSTOFF ACADEMY – Fehlermeldungen', text });
-        this.storage.markQuestionReportsSent(ids);
-        this.render();
-        return;
-      } catch (err) {
-        if (err && err.name === 'AbortError') return;
-      }
-    }
-
-    // Zwischenablage
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      try {
-        await navigator.clipboard.writeText(text);
-        this.storage.markQuestionReportsSent(ids);
-        this.render();
-        this.showProfileBackupMessage('📋 Text kopiert', 'Text kopiert – jetzt in WhatsApp oder E-Mail einfügen.');
-        return;
-      } catch (_) {}
-    }
-
-    // Weder Teilen noch Zwischenablage (z. B. file:///): Text zum Markieren anzeigen
-    this.showQuestionReportTextModal(text, ids);
+    this.pendingReportIds = reports.map(r => r.id);
+    this.reportIncludeNames = true;
+    this.reportSendStatus = '';
+    this.showQuestionReportSendModal();
   }
 
-  // Fenster mit dem Nachrichtentext zum manuellen Kopieren; als gesendet gilt er erst nach Bestätigung
-  showQuestionReportTextModal(text, ids) {
+  // Sende-Fenster: Vorschau mit wählbarer Namensangabe, Teilen bzw. Kopieren und Bestätigung.
+  // Als gesendet gilt eine Meldung erst nach „Als gesendet markieren“, nicht schon nach Teilen oder Kopieren (#178).
+  showQuestionReportSendModal() {
     const modalRoot = document.getElementById('modal-root');
-    if (!modalRoot) return;
-    this.pendingReportIds = ids;
+    if (!modalRoot || !Array.isArray(this.pendingReportIds)) return;
+    const ids = new Set(this.pendingReportIds);
+    const reports = this.storage.getQuestionReports().filter(r => ids.has(r.id));
+    const text = this.storage.buildQuestionReportMessage(reports, new Date(), { includeNames: this.reportIncludeNames });
+    const canShare = Boolean(navigator.share);
+    const canCopy = Boolean(navigator.clipboard && navigator.clipboard.writeText);
     modalRoot.innerHTML = `
-      <div class="modal-backdrop" onclick="if(event.target===this) app.closeModal()">
+      <div class="modal-backdrop" onclick="if(event.target===this) app.closeQuestionReportSendModal()">
         <div class="modal-box" style="max-width:480px;">
           <h3 style="margin:0 0 6px 0;">📤 Meldungen senden</h3>
           <p style="margin:0 0 10px 0; font-size:0.86rem; color:var(--text-muted);">
-            Markiere den Text, kopiere ihn und füge ihn in WhatsApp oder eine E-Mail ein.
+            ${canShare || canCopy
+              ? 'Teile oder kopiere den Text und füge ihn in WhatsApp oder eine E-Mail ein. Ist die Nachricht verschickt, tippe auf „Als gesendet markieren“.'
+              : 'Markiere den Text, kopiere ihn und füge ihn in WhatsApp oder eine E-Mail ein. Ist die Nachricht verschickt, tippe auf „Als gesendet markieren“.'}
           </p>
-          <textarea class="form-textarea" rows="10" readonly onfocus="this.select()">${this.escapeHtml(text)}</textarea>
-          <div style="display:flex; gap:10px; margin-top:12px;">
-            <button class="btn btn-outline" style="flex:1" onclick="app.closeModal()">Schließen</button>
+          <label style="display:flex; align-items:center; gap:8px; font-size:0.86rem; margin-bottom:8px; cursor:pointer;">
+            <input type="checkbox" id="report-include-names" ${this.reportIncludeNames ? 'checked' : ''}
+                   onchange="app.reportIncludeNames = this.checked; app.showQuestionReportSendModal();" />
+            Profilnamen mitsenden
+          </label>
+          <textarea class="form-textarea" rows="10" readonly onfocus="this.select()" aria-label="Text der Meldungen">${this.escapeHtml(text)}</textarea>
+          ${this.reportSendStatus ? `
+            <p role="status" style="margin:8px 0 0 0; font-size:0.84rem; font-weight:700; color:var(--accent-text);">${this.escapeHtml(this.reportSendStatus)}</p>
+          ` : ''}
+          ${canShare || canCopy ? `
+            <div style="display:flex; gap:10px; margin-top:12px;">
+              ${canShare ? '<button class="btn btn-navy" style="flex:1" onclick="app.shareQuestionReports()">📤 Teilen</button>' : ''}
+              ${canCopy ? '<button class="btn btn-outline" style="flex:1" onclick="app.copyQuestionReports()">📋 Kopieren</button>' : ''}
+            </div>
+          ` : ''}
+          <div style="display:flex; gap:10px; margin-top:10px;">
+            <button class="btn btn-outline" style="flex:1" onclick="app.closeQuestionReportSendModal()">Schließen</button>
             <button class="btn btn-primary" style="flex:2" onclick="app.confirmQuestionReportsSent()">Als gesendet markieren</button>
           </div>
         </div>
@@ -1768,7 +1828,50 @@ class FeuerwehrApp {
     `;
   }
 
-  // Markiert die im Kopier-Fenster gezeigten Meldungen als gesendet
+  // Schließt das Sende-Fenster und zeichnet die Liste neu, damit der Status „kopiert, nicht bestätigt“ sichtbar wird
+  closeQuestionReportSendModal() {
+    this.pendingReportIds = null;
+    this.closeModal();
+    this.render();
+  }
+
+  // Liefert den Text des Sende-Fensters (mit oder ohne Profilnamen)
+  getPendingQuestionReportText() {
+    const ids = new Set(this.pendingReportIds || []);
+    const reports = this.storage.getQuestionReports().filter(r => ids.has(r.id));
+    return this.storage.buildQuestionReportMessage(reports, new Date(), { includeNames: this.reportIncludeNames });
+  }
+
+  // Teilen-Menü (Handy); ein Abbruch ändert nichts, Erfolg setzt nur den Zwischenstand „geteilt“
+  async shareQuestionReports() {
+    try {
+      await navigator.share({ title: 'LÖSCHSTOFF ACADEMY – Fehlermeldungen', text: this.getPendingQuestionReportText() });
+    } catch (err) {
+      if (err && err.name === 'AbortError') return;
+      this.reportSendStatus = 'Teilen ist nicht möglich. Kopiere den Text stattdessen.';
+      this.showQuestionReportSendModal();
+      return;
+    }
+    this.storage.markQuestionReportsShared(this.pendingReportIds);
+    this.reportSendStatus = 'Geteilt. Ist die Nachricht verschickt, tippe auf „Als gesendet markieren“.';
+    this.showQuestionReportSendModal();
+  }
+
+  // Zwischenablage; Erfolg setzt nur den Zwischenstand „kopiert“
+  async copyQuestionReports() {
+    try {
+      await navigator.clipboard.writeText(this.getPendingQuestionReportText());
+    } catch (_) {
+      this.reportSendStatus = 'Kopieren ist nicht möglich. Markiere den Text und kopiere ihn selbst.';
+      this.showQuestionReportSendModal();
+      return;
+    }
+    this.storage.markQuestionReportsShared(this.pendingReportIds);
+    this.reportSendStatus = 'Text kopiert. Füge ihn in WhatsApp oder eine E-Mail ein und tippe danach auf „Als gesendet markieren“.';
+    this.showQuestionReportSendModal();
+  }
+
+  // Markiert die im Sende-Fenster gezeigten Meldungen als gesendet
   confirmQuestionReportsSent() {
     if (Array.isArray(this.pendingReportIds)) {
       this.storage.markQuestionReportsSent(this.pendingReportIds);
@@ -1778,20 +1881,26 @@ class FeuerwehrApp {
     this.render();
   }
 
-  // Zieht zufällig bis zu count Fragen; inhaltlich gleiche Fragen (gleicher Text und gleiche Antworten) nur einmal,
-  // auch wenn der Fragebogen sie doppelt enthält (z. B. wie im Papierbogen)
+  // Zieht zufällig count Fragen; inhaltlich gleiche Fragen (gleicher Text, gleiche Antworten, gleiches Bild) nur einmal,
+  // auch wenn der Fragebogen sie doppelt enthält (z. B. wie im Papierbogen).
+  // Reichen die verschiedenen Fragen nicht, wird mit Dubletten aufgefüllt, damit die angekündigte Zahl stimmt (#170).
   pickUniqueQuestions(questions, count) {
     const norm = s => String(s || '').toLowerCase().replace(/\s+/g, ' ').trim();
     const seen = new Set();
     const picked = [];
+    const duplicates = [];
     for (const q of this.shuffleArray(questions)) {
       if (picked.length >= count) break;
-      const key = norm(q.question) + '|' + (q.answers || []).map(a => norm(a.text)).sort().join('#');
-      if (seen.has(key)) continue;
+      const key = norm(q.question) + '|' + (q.answers || []).map(a => norm(a.text)).sort().join('#') + '|' + String(q.image || '');
+      if (seen.has(key)) {
+        duplicates.push(q);
+        continue;
+      }
       seen.add(key);
       picked.push(q);
     }
-    return picked;
+    while (picked.length < count && duplicates.length) picked.push(duplicates.shift());
+    return this.shuffleArray(picked);
   }
 
   // Startet eine Prüfung mit zufälligen Fragen nach den Prüfungsbedingungen des Fragebogens
@@ -1858,7 +1967,7 @@ class FeuerwehrApp {
     this.persistSession();
 
     this.lastResult = null;
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo({ top: 0, behavior: this.scrollBehavior() });
     this.render();
   }
 
@@ -2004,7 +2113,7 @@ class FeuerwehrApp {
       return;
     }
     if (session.mode === 'exam') this.startExamTimer();
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo({ top: 0, behavior: this.scrollBehavior() });
     this.render();
     this.scrollToQuestionCard();
   }
@@ -2101,7 +2210,25 @@ class FeuerwehrApp {
       ans.selected = !ans.selected;
     }
     this.persistSession();
+    this.renderQuizKeepingPosition(`.answer-slot[data-answer-index="${answerIndex}"]`);
+  }
+
+  // Zeichnet die laufende Runde neu, ohne dass Ansicht, Nummernleiste oder Fokus springen (#172)
+  renderQuizKeepingPosition(focusSelector) {
+    const scrollY = window.scrollY;
     this.render();
+    window.scrollTo({ top: scrollY, behavior: 'instant' });
+    this.keepCurrentPillVisible();
+    const target = focusSelector && document.querySelector(focusSelector);
+    if (target) target.focus({ preventScroll: true });
+  }
+
+  // Schiebt die Nummernleiste der Prüfung so, dass die aktuelle Nummer mittig sichtbar ist (ohne Animation)
+  keepCurrentPillVisible() {
+    const strip = document.querySelector('.exam-nav-strip');
+    const pill = strip && strip.querySelector('.exam-q-pill.current');
+    if (!pill) return;
+    strip.scrollLeft = Math.max(0, pill.offsetLeft - strip.offsetLeft - (strip.clientWidth - pill.offsetWidth) / 2);
   }
 
   // Weiter zur nächsten Frage; nach der letzten Frage folgt die Auswertung
@@ -2146,7 +2273,8 @@ class FeuerwehrApp {
     }
   }
 
-  // Springt direkt an den Anfang der Fragen-Karte (unterhalb des festen roten Kopfes)
+  // Springt direkt an den Anfang der Fragen-Karte (unterhalb des festen roten Kopfes).
+  // Der Fokus geht auf den Fragetext, damit Tastatur und Screenreader bei der neuen Frage weitermachen (#172).
   scrollToQuestionCard() {
     const card = document.querySelector('.question-card');
     if (!card) {
@@ -2157,6 +2285,8 @@ class FeuerwehrApp {
     const headerHeight = header ? header.getBoundingClientRect().height : 0;
     const targetTop = Math.max(0, window.scrollY + card.getBoundingClientRect().top - headerHeight - 12);
     window.scrollTo({ top: targetTop, behavior: 'instant' });
+    this.keepCurrentPillVisible();
+    card.querySelector('.question-text')?.focus({ preventScroll: true });
   }
 
   // Springt in der Prüfung direkt zu einer Frage
@@ -2165,7 +2295,8 @@ class FeuerwehrApp {
     if (index >= 0 && index < this.session.items.length) {
       this.session.currentIndex = index;
       this.persistSession();
-      this.render();
+      // Position halten, damit die Leiste im Blick bleibt; Fokus auf die gewählte Nummer
+      this.renderQuizKeepingPosition('.exam-q-pill.current');
     }
   }
 
@@ -2218,7 +2349,7 @@ class FeuerwehrApp {
     this.lastResult = resultObj;
     this.resultFilter = 'all';
     this.session = null;
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo({ top: 0, behavior: this.scrollBehavior() });
     this.render();
   }
 
@@ -2292,7 +2423,7 @@ class FeuerwehrApp {
     this.lastResult = resultObj;
     this.resultFilter = 'all';
     this.session = null;
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo({ top: 0, behavior: this.scrollBehavior() });
     this.render();
   }
 
@@ -2446,15 +2577,7 @@ class FeuerwehrApp {
                      onkeydown="if(event.key==='Enter') app.confirmCreateProfile()" />
             </div>
             <div class="input-group" style="margin-bottom:18px;">
-              <label>Profilfarbe wählen</label>
-              <div class="color-swatches">
-                ${AVATAR_COLORS.map(c => `
-                  <div class="color-swatch ${c === selectedColor ? 'selected' : ''}"
-                       style="background:${c}"
-                       onclick="document.querySelectorAll('.color-swatch').forEach(el=>el.classList.remove('selected')); this.classList.add('selected'); this.dataset.picked='1'; window._pickedProfileColor='${c}';">
-                  </div>
-                `).join('')}
-              </div>
+              ${this.renderColorRadios('new-profile-color', AVATAR_COLORS, selectedColor, 'window._pickedProfileColor = this.value;')}
             </div>
             <div style="display:flex; gap:10px;">
               <button class="btn btn-outline" style="flex:1" onclick="app.closeModal()">Abbrechen</button>
@@ -2489,6 +2612,147 @@ class FeuerwehrApp {
   closeModal() {
     const modalRoot = document.getElementById('modal-root');
     if (modalRoot) modalRoot.innerHTML = '';
+  }
+
+  // ==================== BARRIEREFREIHEIT: FENSTER, FORMULARE, BEWEGUNG (#173) ====================
+
+  // Beobachtet Fenster und Ansicht: jedes Fenster wird als Dialog ausgezeichnet und bekommt den Fokus,
+  // Beschriftungen werden mit ihren Feldern verbunden. So brauchen die einzelnen Fenster keinen eigenen Code.
+  setupAccessibilityObservers() {
+    if (typeof MutationObserver === 'undefined') return;
+    const modalRoot = document.getElementById('modal-root');
+    const appRoot = document.getElementById('app-root');
+    if (modalRoot) new MutationObserver(() => this.onModalChanged(modalRoot)).observe(modalRoot, { childList: true });
+    if (appRoot) {
+      new MutationObserver(() => {
+        this.linkFormLabels(appRoot);
+        this.keepActiveNavVisible();
+      }).observe(appRoot, { childList: true });
+    }
+  }
+
+  // Fenster geöffnet, neu gezeichnet oder geschlossen
+  onModalChanged(modalRoot) {
+    const box = modalRoot.querySelector('.modal-box');
+    if (!box) {
+      this.restoreModalFocus();
+      return;
+    }
+    // Auslöser nur beim ersten Öffnen merken, nicht beim Neuzeichnen desselben Fensters
+    const active = document.activeElement;
+    if (!this.modalReturnFocus && active && active !== document.body && !modalRoot.contains(active)) {
+      this.modalReturnFocus = { el: active, id: active.id, onclick: active.getAttribute('onclick'), text: active.textContent };
+    }
+    box.setAttribute('role', box.getAttribute('role') || 'dialog');
+    box.setAttribute('aria-modal', 'true');
+    if (!box.hasAttribute('aria-label') && !box.hasAttribute('aria-labelledby')) {
+      const heading = box.querySelector('h1, h2, h3');
+      if (heading) {
+        heading.id = heading.id || 'modal-title';
+        box.setAttribute('aria-labelledby', heading.id);
+      }
+    }
+    this.linkFormLabels(box);
+    if (box.contains(document.activeElement)) return;
+    const previousId = this.modalFocusId && document.getElementById(this.modalFocusId);
+    const target = (previousId && box.contains(previousId) && previousId) ||
+      box.querySelector('[autofocus]') ||
+      this.getFocusableElements(box).find(el => !el.matches('button, [role="button"]')) ||
+      this.getFocusableElements(box)[0];
+    if (target) {
+      target.focus({ preventScroll: true });
+    } else {
+      box.setAttribute('tabindex', '-1');
+      box.focus({ preventScroll: true });
+    }
+  }
+
+  // Bringt den Fokus nach dem Schließen zum Auslöser zurück; wurde er neu gezeichnet, zu seinem Nachfolger
+  restoreModalFocus() {
+    const ret = this.modalReturnFocus;
+    this.modalReturnFocus = null;
+    this.modalFocusId = null;
+    if (!ret) return;
+    let el = ret.el && ret.el.isConnected ? ret.el : (ret.id ? document.getElementById(ret.id) : null);
+    if (!el && ret.onclick) {
+      el = [...document.querySelectorAll('[onclick]')]
+        .find(c => c.getAttribute('onclick') === ret.onclick && c.textContent === ret.text) || null;
+    }
+    if (el && typeof el.focus === 'function') el.focus({ preventScroll: true });
+  }
+
+  // Alle per Tastatur erreichbaren, sichtbaren Elemente in einem Bereich
+  getFocusableElements(container) {
+    const selector = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+    return [...container.querySelectorAll(selector)].filter(el => el.offsetParent !== null || el.getClientRects().length > 0);
+  }
+
+  // Hält den Fokus bei Tab und Umschalt+Tab im offenen Fenster
+  trapModalFocus(e) {
+    const box = document.querySelector('#modal-root .modal-box');
+    if (!box) return;
+    const items = this.getFocusableElements(box);
+    if (items.length === 0) {
+      e.preventDefault();
+      return;
+    }
+    const first = items[0];
+    const last = items[items.length - 1];
+    const inside = box.contains(document.activeElement);
+    if (e.shiftKey && (document.activeElement === first || !inside)) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && (document.activeElement === last || !inside)) {
+      e.preventDefault();
+      first.focus();
+    }
+  }
+
+  // Verbindet Beschriftungen in .input-group mit ihrem Feld (for/id), damit Screenreader das Feld benennen
+  linkFormLabels(container) {
+    if (!container || !container.querySelectorAll) return;
+    container.querySelectorAll('.input-group').forEach(group => {
+      const label = group.querySelector(':scope > label');
+      if (!label || label.htmlFor || label.querySelector('input, select, textarea')) return;
+      if (group.querySelector('[role="radiogroup"]')) return;
+      const field = group.querySelector('input:not([type="radio"]):not([type="checkbox"]):not([type="hidden"]), select, textarea');
+      if (!field) return;
+      if (!field.id) {
+        this.formFieldCounter = (this.formFieldCounter || 0) + 1;
+        field.id = 'form-field-' + this.formFieldCounter;
+      }
+      label.htmlFor = field.id;
+    });
+  }
+
+  // Scrollbare Navigation (schmale Handys mit Admin- und Entwicklerbereich): aktiven Reiter ins Bild holen (#174)
+  keepActiveNavVisible() {
+    const nav = document.querySelector('.bottom-nav');
+    const active = nav && nav.querySelector('.nav-btn.active');
+    if (!active || nav.scrollWidth <= nav.clientWidth) return;
+    nav.scrollLeft = Math.max(0, active.offsetLeft - (nav.clientWidth - active.offsetWidth) / 2);
+  }
+
+  // Scrollverhalten: ohne Animation, wenn das Gerät „Bewegung reduzieren“ verlangt
+  scrollBehavior() {
+    const reduce = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    return reduce ? 'auto' : 'smooth';
+  }
+
+  // Farbauswahl als Radiogruppe: per Tastatur (Pfeiltasten) bedienbar und für Screenreader benannt
+  renderColorRadios(name, colors, selected, onchangeJs) {
+    const labelId = name + '-label';
+    return `
+      <label id="${labelId}">Profilfarbe wählen</label>
+      <div class="color-swatches" role="radiogroup" aria-labelledby="${labelId}">
+        ${colors.map(c => `
+          <label class="color-swatch" style="background:${c}" title="${PROFILE_COLOR_NAMES[c] || c}">
+            <input type="radio" class="visually-hidden" name="${name}" value="${c}" ${c === selected ? 'checked' : ''}
+                   aria-label="${PROFILE_COLOR_NAMES[c] || c}" onchange="${onchangeJs}" />
+          </label>
+        `).join('')}
+      </div>
+    `;
   }
 
   // ==================== GRUNDGERÜST UND VERTEILUNG AUF DIE ANSICHTEN ====================
@@ -2552,7 +2816,6 @@ class FeuerwehrApp {
 
     // Grundgerüst mit Kopfzeile, Ansicht und Navigation
     const activeProfile = this.storage.getActiveProfile();
-    const appConfig = this.storage.getAppConfig();
     const themeMode = this.storage.getTheme();
     const themeIcon = themeMode === 'light' ? '☀️' : (themeMode === 'dark' ? '🌙' : '🌓');
     const themeLabel = themeMode === 'light' ? 'Hell' : (themeMode === 'dark' ? 'Dunkel' : 'Auto');
@@ -2644,11 +2907,11 @@ class FeuerwehrApp {
     tabs.push({ id: 'install', icon: '📲', label: 'App-Infos' });
 
     return `
-      <nav class="bottom-nav">
+      <nav class="bottom-nav" aria-label="Hauptnavigation">
         ${tabs.map(t => `
-          <button class="nav-btn ${this.currentTab === t.id ? 'active' : ''}"
+          <button class="nav-btn ${this.currentTab === t.id ? 'active' : ''}" ${this.currentTab === t.id ? 'aria-current="page"' : ''}
                   onclick="app.switchTab('${t.id}')">
-            <span class="nav-icon">${t.icon}</span>
+            <span class="nav-icon" aria-hidden="true">${t.icon}</span>
             <span>${t.label}</span>
           </button>
         `).join('')}
@@ -2768,6 +3031,9 @@ class FeuerwehrApp {
     const maxNum = activeCatalog && activeCatalog.questions.length
       ? Math.max(...activeCatalog.questions.map(q => q.number))
       : 1;
+    this.ensureRangeWithin(minNum, maxNum);
+    const rangeSuggestions = this.getRangeSuggestions(minNum, maxNum);
+    const rangeExample = rangeSuggestions[0] || [minNum, maxNum];
 
     const correctPct = stats && stats.totalQuestions > 0
       ? Math.round((stats.masteredCount / stats.totalQuestions) * 100)
@@ -2910,6 +3176,7 @@ class FeuerwehrApp {
                 <div class="progress-seg-correct" style="width:${correctPct}%"></div>
                 <div class="progress-seg-wrong" style="width:${wrongPct}%"></div>
               </div>
+              ${this.renderLearningOverlapNote(stats)}
             </div>
           ` : ''}
         `}
@@ -2938,19 +3205,19 @@ class FeuerwehrApp {
               </p>
 
               <div style="display:flex; flex-direction:column; gap:8px; margin-bottom:12px;">
-                <label class="catalog-item ${this.practiceModeType === 'all' ? 'selected' : ''}" style="padding:10px 12px;"
-                       onclick="app.practiceModeType='all'; app.render();">
-                  <input type="radio" name="pmode" ${this.practiceModeType === 'all' ? 'checked' : ''} />
+                <label class="catalog-item ${this.practiceModeType === 'all' ? 'selected' : ''}" style="padding:10px 12px;">
+                  <input type="radio" name="pmode" ${this.practiceModeType === 'all' ? 'checked' : ''}
+                         onchange="app.practiceModeType='all'; app.render();" />
                   <div style="font-size:0.88rem; font-weight:700;">
                     Alle Fragen üben (Frage ${minNum} bis ${maxNum})
                   </div>
                 </label>
 
-                <label class="catalog-item ${this.practiceModeType === 'range' ? 'selected' : ''}" style="padding:10px 12px;"
-                       onclick="app.practiceModeType='range'; app.render();">
-                  <input type="radio" name="pmode" ${this.practiceModeType === 'range' ? 'checked' : ''} />
+                <label class="catalog-item ${this.practiceModeType === 'range' ? 'selected' : ''}" style="padding:10px 12px;">
+                  <input type="radio" name="pmode" ${this.practiceModeType === 'range' ? 'checked' : ''}
+                         onchange="app.practiceModeType='range'; app.render();" />
                   <div style="font-size:0.88rem; font-weight:700;">
-                    Bestimmten Bereich üben (z. B. Frage 11 bis 23)
+                    Bestimmten Bereich üben (z. B. Frage ${rangeExample[0]} bis ${rangeExample[1]})
                   </div>
                 </label>
 
@@ -2970,14 +3237,7 @@ class FeuerwehrApp {
                       </div>
                     </div>
                     <div class="quick-ranges">
-                      ${[
-                        [1, 15],
-                        [11, 23],
-                        [16, 30],
-                        [31, maxNum]
-                      ]
-                        .map(([from, to]) => [Math.max(minNum, from), Math.min(maxNum, to)])
-                        .filter(([from, to]) => from <= maxNum && to > from)
+                      ${rangeSuggestions
                         .map(([from, to]) => `
                           <button class="chip-btn ${this.rangeFrom === from && this.rangeTo === to ? 'active' : ''}"
                                   onclick="app.rangeFrom=${from}; app.rangeTo=${to}; app.render();">${from} – ${to}</button>
@@ -2986,9 +3246,11 @@ class FeuerwehrApp {
                   </div>
                 ` : ''}
 
-                <label class="catalog-item ${this.practiceModeType === 'mistakes' ? 'selected' : ''}" style="padding:10px 12px;"
-                       onclick="app.practiceModeType='mistakes'; app.render(); app.openTargetedPracticeModal({ resetSelection: true });">
-                  <input type="radio" name="pmode" ${this.practiceModeType === 'mistakes' ? 'checked' : ''} />
+                <!-- Klick am Input statt am Label: Ein Label-Klick löst sonst zwei Klicks aus (doppeltes Zeichnen, #169).
+                     onclick statt onchange, damit erneutes Tippen die Auswahl wieder öffnet. -->
+                <label class="catalog-item ${this.practiceModeType === 'mistakes' ? 'selected' : ''}" style="padding:10px 12px;">
+                  <input type="radio" name="pmode" ${this.practiceModeType === 'mistakes' ? 'checked' : ''}
+                         onclick="app.practiceModeType='mistakes'; app.render(); app.openTargetedPracticeModal({ resetSelection: true });" />
                   <div style="font-size:0.88rem; font-weight:700;">
                     Gezielt Fehler & offene Fragen
                     <div style="font-size:0.76rem; font-weight:600; color:var(--text-muted);">
@@ -3099,13 +3361,14 @@ class FeuerwehrApp {
       </div>
 
       ${!isPractice ? `
-        <div class="exam-nav-strip">
+        <div class="exam-nav-strip" role="group" aria-label="Fragenübersicht">
           ${s.items.map((it, idx) => {
             const isAns = it.answers.some(a => a.selected);
             const isCurr = idx === s.currentIndex;
             return `
-              <button class="exam-q-pill ${isAns ? 'answered' : ''} ${isCurr ? 'current' : ''}"
-                      onclick="app.jumpToQuestion(${idx})"
+              <button type="button" class="exam-q-pill ${isAns ? 'answered' : ''} ${isCurr ? 'current' : ''}"
+                      onclick="app.jumpToQuestion(${idx})" ${isCurr ? 'aria-current="step"' : ''}
+                      aria-label="Frage ${idx + 1}${isAns ? ', beantwortet' : ''}"
                       title="Frage Nr. ${it.questionNumber}">
                 ${idx + 1}
               </button>
@@ -3126,7 +3389,7 @@ class FeuerwehrApp {
           </span>
         </div>
 
-        <h2 class="question-text">${this.escapeHtml(item.question)}</h2>
+        <h2 class="question-text" tabindex="-1">${this.escapeHtml(item.question)}</h2>
 
         ${item.image ? `
           <div class="question-image-wrap" style="margin:12px 0 16px 0; text-align:center;">
@@ -3160,7 +3423,7 @@ class FeuerwehrApp {
 
               return `
                 <button type="button"
-                        class="answer-slot ${stateClass}"
+                        class="answer-slot ${stateClass}" data-answer-index="${idx}" aria-pressed="${ans.clicked ? 'true' : 'false'}"
                         onclick="app.handleAnswerClick(${idx})">
                   <span class="slot-letter">${letter}</span>
                   <span class="slot-text">${this.escapeHtml(ans.text)}</span>
@@ -3171,7 +3434,7 @@ class FeuerwehrApp {
               const selClass = ans.selected ? 'exam-selected' : '';
               return `
                 <button type="button"
-                        class="answer-slot ${selClass}"
+                        class="answer-slot ${selClass}" data-answer-index="${idx}" aria-pressed="${ans.selected ? 'true' : 'false'}"
                         onclick="app.handleAnswerClick(${idx})">
                   <span class="slot-letter">${letter}</span>
                   <span class="slot-text">${this.escapeHtml(ans.text)}</span>
@@ -3233,6 +3496,19 @@ class FeuerwehrApp {
 
   // ==================== ANSICHT 3: AUSWERTUNG ====================
 
+  // Hinweis unter der Lernstandsleiste, wenn Fehlerfragen zugleich offen sind (z. B. in der Prüfung nicht beantwortet).
+  // Die Zählregeln bleiben; der Hinweis erklärt nur, warum die Zahlen zusammen mehr als die Fragenzahl ergeben (#171).
+  renderLearningOverlapNote(stats) {
+    const unseen = new Set(stats.unseenQuestionNumbers || []);
+    const overlap = (stats.wrongQuestionNumbers || []).filter(n => unseen.has(n)).length;
+    if (overlap === 0) return '';
+    return `
+      <div class="learning-overlap-note" style="margin-top:8px; font-size:0.78rem; color:var(--text-muted); line-height:1.4;">
+        ℹ️ ${overlap === 1 ? '1 Frage zählt' : `${overlap} Fragen zählen`} zugleich als Fehlerfrage und als offen: In der Prüfung nicht beantwortet zählt als Fehler, aber nicht als geübt.
+      </div>
+    `;
+  }
+
   // Auswertung einer Übung oder Prüfung mit Filter (alle, falsche, richtige) und Antwortvergleich
   renderEvaluationView(res) {
     const letters = ['A', 'B', 'C', 'D', 'E', 'F'];
@@ -3242,6 +3518,15 @@ class FeuerwehrApp {
       if (this.resultFilter === 'correct') return item.isCorrect;
       return true;
     });
+    // Abschnittsweise zeigen; neue Auswertung oder anderer Filter beginnt wieder oben (#169)
+    if (this.evalPageKey !== res || this.evalPageFilter !== this.resultFilter) {
+      this.evalPageKey = res;
+      this.evalPageFilter = this.resultFilter;
+      this.evalVisibleCount = LIST_PAGE_SIZE;
+    }
+    const visibleItems = filteredItems.slice(0, this.evalVisibleCount);
+    const hiddenCount = filteredItems.length - visibleItems.length;
+    const imageMap = this.getCatalogImageMap(evalCatalog);
 
     const unsaved = this.pendingExamSave && this.pendingExamSave.resultObj === res;
 
@@ -3256,20 +3541,40 @@ class FeuerwehrApp {
           <button class="btn btn-primary btn-block" onclick="app.retryExamSave()">💾 Erneut speichern</button>
         </div>
       ` : ''}
-      <div class="result-hero ${res.passed ? 'passed' : 'failed'}">
-        <div style="font-size:2.4rem;">${res.passed ? '🏆' : '⚠️'}</div>
-        <h2 style="margin:6px 0 2px 0; font-size:1.5rem; font-weight:900;">
-          ${res.passed ? 'BESTANDEN!' : 'NICHT BESTANDEN'}
-        </h2>
-        <div style="font-size:0.9rem; opacity:0.92;">
-          ${this.escapeHtml(res.catalogTitle)} (${this.escapeHtml(res.modeLabel)})
+      ${res.mode === 'exam' ? `
+        <div class="result-hero ${res.passed ? 'passed' : 'failed'}">
+          <div style="font-size:2.4rem;">${res.passed ? '🏆' : '⚠️'}</div>
+          <h2 style="margin:6px 0 2px 0; font-size:1.5rem; font-weight:900;">
+            ${res.passed ? 'BESTANDEN!' : 'NICHT BESTANDEN'}
+          </h2>
+          <div style="font-size:0.9rem; opacity:0.92;">
+            ${this.escapeHtml(res.catalogTitle)} (${this.escapeHtml(res.modeLabel)})
+          </div>
+          <div class="result-percent">${res.percentage}%</div>
+          <div style="font-size:0.9rem; font-weight:700;">
+            ${res.correctCount} von ${res.totalQuestions} Fragen richtig
+            (mind. ${res.passPercentage}% erforderlich)
+          </div>
         </div>
-        <div class="result-percent">${res.percentage}%</div>
-        <div style="font-size:0.9rem; font-weight:700;">
-          ${res.correctCount} von ${res.totalQuestions} Fragen richtig
-          (mind. ${res.passPercentage}% erforderlich)
+      ` : `
+        <!-- Übung ist keine Prüfung: Trefferquote und nächster Schritt statt Bestehensurteil (#171) -->
+        <div class="result-hero practice">
+          <div style="font-size:2.4rem;">📚</div>
+          <h2 style="margin:6px 0 2px 0; font-size:1.5rem; font-weight:900;">Übung abgeschlossen</h2>
+          <div style="font-size:0.9rem; opacity:0.92;">
+            ${this.escapeHtml(res.catalogTitle)} (${this.escapeHtml(res.modeLabel)})
+          </div>
+          <div class="result-percent">${res.percentage}%</div>
+          <div style="font-size:0.9rem; font-weight:700;">
+            Trefferquote: ${res.correctCount} von ${res.totalQuestions} Fragen ohne Fehlversuch
+          </div>
+          <div style="font-size:0.86rem; margin-top:8px; opacity:0.95;">
+            ${res.wrongCount > 0
+              ? `Nächster Schritt: Übe die ${res.wrongCount === 1 ? 'falsche Frage' : `${res.wrongCount} falschen Fragen`} gleich noch einmal gezielt.`
+              : 'Nächster Schritt: Übe offene Fragen oder teste dich mit einer Prüfung.'}
+          </div>
         </div>
-      </div>
+      `}
 
       <div class="stats-kpi-grid">
         <div class="kpi-box">
@@ -3321,7 +3626,7 @@ class FeuerwehrApp {
           <p style="text-align:center; color:var(--text-muted); padding:16px 0;">
             Keine Fragen in dieser Filter-Ansicht.
           </p>
-        ` : filteredItems.map(item => {
+        ` : visibleItems.map(item => {
           if (item.missing) {
             return `
           <div class="review-item ${item.isCorrect ? 'review-correct' : 'review-wrong'}">
@@ -3337,7 +3642,7 @@ class FeuerwehrApp {
           </div>
         `;
           }
-          const itemImg = item.image || (evalCatalog?.questions?.find(q => q.number === item.questionNumber)?.image) || '';
+          const itemImg = item.image || imageMap.get(item.questionNumber) || '';
           return `
           <div class="review-item ${item.isCorrect ? 'review-correct' : 'review-wrong'}">
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
@@ -3371,18 +3676,18 @@ class FeuerwehrApp {
 
                 if (a.isCorrect && a.userSelected) {
                   bg = 'var(--success-bg)'; border = 'var(--success-border)';
-                  badge = '<span class="badge badge-green">✓ Deine Wahl (Richtig)</span>';
+                  badge = '<span class="badge badge-wrap badge-green">✓ Deine Wahl (Richtig)</span>';
                 } else if (a.isCorrect && !a.userSelected) {
                   bg = 'rgba(234, 179, 8, 0.18)'; border = '#CA8A04';
-                  badge = '<span class="badge" style="background:#FEF08A;color:#854D0E;">✓ Richtige Antwort (nicht gewählt)</span>';
+                  badge = '<span class="badge badge-wrap" style="background:#FEF08A;color:#854D0E;">✓ Richtige Antwort (nicht gewählt)</span>';
                 } else if (!a.isCorrect && a.userSelected) {
                   bg = 'var(--danger-bg)'; border = 'var(--danger-border)';
-                  badge = '<span class="badge badge-red">✗ Deine Wahl (Falsch)</span>';
+                  badge = '<span class="badge badge-wrap badge-red">✗ Deine Wahl (Falsch)</span>';
                 }
 
                 return `
                   <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; padding:8px 10px; border-radius:8px; background:${bg}; border:1.5px solid ${border}; font-size:0.85rem;">
-                    <span><strong>${letters[idx] || ''}:</strong> ${this.escapeHtml(a.text)}</span>
+                    <span style="min-width:0; overflow-wrap:anywhere;"><strong>${letters[idx] || ''}:</strong> ${this.escapeHtml(a.text)}</span>
                     ${badge}
                   </div>
                 `;
@@ -3397,8 +3702,40 @@ class FeuerwehrApp {
           </div>
         `;
         }).join('')}
+        ${this.renderShowMoreButton(hiddenCount, filteredItems.length, 'app.showMoreEvaluation()')}
       </div>
     `;
+  }
+
+  // Knopf „Mehr anzeigen“ unter einer abschnittsweise gezeigten Liste; die Gesamtzahl bezieht sich auf alle Treffer
+  renderShowMoreButton(hiddenCount, totalCount, onclickJs) {
+    if (hiddenCount <= 0) return '';
+    const next = Math.min(LIST_PAGE_SIZE, hiddenCount);
+    return `
+      <div class="show-more" style="text-align:center; margin-top:12px;">
+        <div style="font-size:0.8rem; color:var(--text-muted); margin-bottom:6px;">${totalCount - hiddenCount} von ${totalCount} angezeigt</div>
+        <button class="btn btn-outline btn-sm" onclick="${onclickJs}">Mehr anzeigen (${next} weitere)</button>
+      </div>
+    `;
+  }
+
+  // Einzelauswertung: nächsten Abschnitt zeigen, Position bleibt
+  showMoreEvaluation() {
+    this.evalVisibleCount += LIST_PAGE_SIZE;
+    this.render();
+  }
+
+  // Bildzuordnung Fragenummer → Bild, einmal je Fragebogen-Objekt statt einer Suche je Frage (#169)
+  getCatalogImageMap(catalog) {
+    if (!catalog || !Array.isArray(catalog.questions)) return new Map();
+    let map = this.catalogImageMaps.get(catalog);
+    if (!map || map.questionCount !== catalog.questions.length) {
+      map = new Map();
+      catalog.questions.forEach(q => { if (q.image && !map.has(q.number)) map.set(q.number, q.image); });
+      map.questionCount = catalog.questions.length;
+      this.catalogImageMaps.set(catalog, map);
+    }
+    return map;
   }
 
   // ==================== ANSICHT 4: STATISTIK & FORTSCHRITT ====================
@@ -3471,6 +3808,7 @@ class FeuerwehrApp {
             <div class="progress-seg-correct" style="width:${correctPct}%"></div>
             <div class="progress-seg-wrong" style="width:${wrongPct}%"></div>
           </div>
+          ${this.renderLearningOverlapNote(stats)}
         </div>
 
         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; padding-top:10px; border-top:1px solid var(--border-color);">
@@ -3528,9 +3866,11 @@ class FeuerwehrApp {
                   </div>
                 </div>
                 <div style="display:flex; align-items:center; gap:8px;">
-                  <span class="badge ${h.passed ? 'badge-green' : 'badge-red'}">
-                    ${h.passed ? 'Bestanden' : 'Nicht best.'}
-                  </span>
+                  ${h.mode === 'exam' ? `
+                    <span class="badge ${h.passed ? 'badge-green' : 'badge-red'}">
+                      ${h.passed ? 'Bestanden' : 'Nicht best.'}
+                    </span>
+                  ` : ''}
                   ${this.storage.historyEntryHasDetails(h) ? `
                     <button class="btn btn-outline btn-sm"
                             data-session-id="${this.escapeHtml(h.id)}"
@@ -3573,7 +3913,7 @@ class FeuerwehrApp {
     if (found) {
       this.lastResult = this.storage.expandHistoryEntry(found);
       this.resultFilter = 'all';
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      window.scrollTo({ top: 0, behavior: this.scrollBehavior() });
       this.render();
     }
   }
@@ -3732,7 +4072,7 @@ class FeuerwehrApp {
             <h2 style="margin:0; font-size:1.15rem;">Zugangslinks & PIN-Verwaltung</h2>
           </div>
           <div style="display:flex; gap:8px;">
-            <button class="btn btn-sm" style="background:#EF4444; color:#FFFFFF; border:none; font-weight:700; padding:6px 14px; border-radius:6px; cursor:pointer; box-shadow:0 2px 6px rgba(239,68,68,0.3);"
+            <button class="btn btn-sm" style="background:#EF4444; color:#FFFFFF; border:none; font-weight:700; padding:6px 14px; border-radius:6px; cursor:pointer; box-shadow:0 2px 6px rgba(239,68,68,0.3); white-space:nowrap; flex-shrink:0;"
                     onclick="app.lockAdminArea();" title="Admin-Bereich sperren">
               🔒 Sperren
             </button>
@@ -3855,7 +4195,7 @@ class FeuerwehrApp {
             </div>
             <h2 style="margin:0; font-size:1.18rem; color:var(--text-main);">Fragebögen, Dokumente & App-Einstellungen</h2>
           </div>
-          <button class="btn btn-sm" style="background:#EF4444; color:#FFFFFF; border:none; font-weight:700; display:flex; align-items:center; gap:6px; cursor:pointer; padding:6px 14px; border-radius:6px; box-shadow:0 2px 6px rgba(239,68,68,0.3);"
+          <button class="btn btn-sm" style="background:#EF4444; color:#FFFFFF; border:none; font-weight:700; display:flex; align-items:center; gap:6px; cursor:pointer; padding:6px 14px; border-radius:6px; box-shadow:0 2px 6px rgba(239,68,68,0.3); white-space:nowrap; flex-shrink:0;"
                   onclick="app.lockAdminArea();" title="Entwickler- und Admin-Modus jetzt wieder sperren">
             🔒 Sperren
           </button>
@@ -3949,7 +4289,7 @@ class FeuerwehrApp {
         </div>
 
         <select class="form-select" style="width:100%; font-weight:700; margin-bottom:${editCat && editCat.requiresUnlock !== false ? '6px' : '14px'};"
-                onchange="app.devEditingCatalogId=this.value; app.render();">
+                onchange="app.devEditingCatalogId=this.value; app.devVisibleCount=LIST_PAGE_SIZE; app.render();">
           ${catalogs.map(c => `
             <option value="${this.escapeHtml(c.id)}" ${c.id === editCat?.id ? 'selected' : ''}>
               ${c.requiresUnlock !== false ? '🔒 ' : ''}${c.icon || '🚒'} ${this.escapeHtml(c.title)} (${c.questions.length} Fragen)
@@ -4094,7 +4434,7 @@ class FeuerwehrApp {
           <div style="margin-bottom:12px;">
             <input type="text" id="dev-question-search" class="form-input" placeholder="🔍 Frage oder Fragenummer suchen..."
                    value="${this.escapeHtml(this.devSearchQuery)}"
-                   oninput="app.updateDevSearch(this.value)" />
+                   oninput="app.scheduleDevSearch(this.value)" />
           </div>
 
           <div id="dev-question-list" style="max-height:480px; overflow-y:auto; border:1px solid var(--border-color); border-radius:var(--radius-md);">
@@ -4443,7 +4783,7 @@ class FeuerwehrApp {
   getBaseAppUrl() {
     // Wenn lokal von der Festplatte getestet wird (file:/// oder localhost),
     // erzeugen wir direkt die echte GitHub-Pages-URL für die Kameraden:
-    if (window.location.protocol === 'file:' || window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') {
+    if (window.location.protocol === 'file:' || ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname)) {
       return 'https://gn-data.github.io/loeschstoff-academy-app/';
     }
     return window.location.href.split('?')[0].split('#')[0];
@@ -4549,7 +4889,7 @@ class FeuerwehrApp {
     this.render();
     // Der Dialog steht oberhalb der Fragebogen-Karte; dorthin scrollen und das Code-Feld aktivieren
     setTimeout(() => {
-      document.getElementById('catalog-unlock-card')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      document.getElementById('catalog-unlock-card')?.scrollIntoView({ behavior: this.scrollBehavior(), block: 'center' });
       document.getElementById('catalog-unlock-code-input')?.focus();
     }, 0);
   }
@@ -5091,11 +5431,11 @@ class FeuerwehrApp {
                      oninput="window._editingQuestionData.number = Number(this.value); app.checkQuestionNumberInput()" />
               <div id="qmodal-num-hint" role="alert" style="display:none; margin-top:4px; font-size:0.78rem; font-weight:700; color:var(--danger-label);"></div>
             </div>
-            <div class="input-group">
+            <div class="input-group" style="grid-column:1 / -1;">
               <label>Fragetext</label>
-              <input type="text" id="qmodal-text" class="form-input" value="${this.escapeHtml(qData.question)}"
-                     placeholder="Wie lautet die Prüfungsfrage?"
-                     oninput="window._editingQuestionData.question = this.value" />
+              <textarea id="qmodal-text" class="form-textarea" rows="3"
+                        placeholder="Wie lautet die Prüfungsfrage?"
+                        oninput="window._editingQuestionData.question = this.value">${this.escapeHtml(qData.question)}</textarea>
             </div>
           </div>
 
@@ -5132,9 +5472,9 @@ class FeuerwehrApp {
 
           <div class="input-group" style="margin-bottom:12px;">
             <label>Erklärung / Hinweis beim Üben (optional)</label>
-            <input type="text" class="form-input" value="${this.escapeHtml(qData.explanation || '')}"
-                   placeholder="Kurze Erklärung zur richtigen Lösung"
-                   oninput="window._editingQuestionData.explanation = this.value" />
+            <textarea class="form-textarea" rows="3"
+                      placeholder="Kurze Erklärung zur richtigen Lösung"
+                      oninput="window._editingQuestionData.explanation = this.value">${this.escapeHtml(qData.explanation || '')}</textarea>
           </div>
 
           <div class="input-group" style="margin-bottom:16px; background:var(--bg-subtle); border:1px solid var(--border-color); padding:10px 12px; border-radius:8px;">
@@ -5338,7 +5678,9 @@ class FeuerwehrApp {
       `;
     }
 
-    return filteredQuestions.map(q => {
+    // Abschnittsweise zeigen; Suche und Anzahl beziehen sich auf alle Fragen (#169)
+    const visibleQuestions = filteredQuestions.slice(0, this.devVisibleCount);
+    return visibleQuestions.map(q => {
       const realIdx = editCat.questions.indexOf(q);
       const correctCount = q.answers.filter(a => a.isCorrect).length;
       return `
@@ -5361,12 +5703,30 @@ class FeuerwehrApp {
           </div>
         </div>
       `;
-    }).join('');
+    }).join('') + this.renderShowMoreButton(filteredQuestions.length - visibleQuestions.length, filteredQuestions.length, 'app.showMoreDevQuestions()');
+  }
+
+  // Entwickler: Suche mit kurzer Verzögerung, damit schnelles Tippen nicht jedes Mal die Liste neu zeichnet
+  scheduleDevSearch(query) {
+    clearTimeout(this.devSearchTimer);
+    this.devSearchTimer = setTimeout(() => this.updateDevSearch(query), DEV_SEARCH_DELAY_MS);
+  }
+
+  // Entwickler: nächsten Abschnitt der Fragenliste zeigen
+  showMoreDevQuestions() {
+    this.devVisibleCount += LIST_PAGE_SIZE;
+    this.refreshDevQuestionList();
   }
 
   // Entwickler: aktualisiert nur die Fragenliste bei der Suche (Eingabefeld behält den Fokus)
   updateDevSearch(query) {
     this.devSearchQuery = String(query ?? '');
+    this.devVisibleCount = LIST_PAGE_SIZE;
+    this.refreshDevQuestionList();
+  }
+
+  // Entwickler: zeichnet nur die Fragenliste neu
+  refreshDevQuestionList() {
     const listEl = document.getElementById('dev-question-list');
     if (!listEl) return;
     const catalogs = this.storage.getCatalogs();
@@ -5464,7 +5824,7 @@ class FeuerwehrApp {
     return (
       typeof window !== 'undefined' &&
       'caches' in window &&
-      (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')
+      (location.protocol === 'https:' || ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname))
     );
   }
 
@@ -5489,8 +5849,16 @@ class FeuerwehrApp {
       const cache = await caches.open(this.offlinePdfCacheName);
       const keys = await cache.keys();
       this.offlineDocUrls = new Set(keys.map((req) => req.url));
+      // Größe aus dem selbst gesetzten Content-Length, damit verwaiste Einträge mit Größe angezeigt werden
+      this.offlineDocSizes = new Map();
+      for (const req of keys) {
+        const cached = await cache.match(req);
+        const size = Number(cached && cached.headers.get('Content-Length'));
+        if (size > 0) this.offlineDocSizes.set(req.url, size);
+      }
     } catch (e) {
       this.offlineDocUrls = new Set();
+      this.offlineDocSizes = new Map();
     } finally {
       this.offlineCacheLoaded = true;
       if (this.currentTab === 'docs') {
@@ -5549,6 +5917,8 @@ class FeuerwehrApp {
       const cache = await caches.open(this.offlinePdfCacheName);
       await cache.put(absUrl, this.buildPdfCacheResponse(buffer, response));
       this.offlineDocUrls.add(absUrl);
+      this.offlineDocSizes.set(absUrl, buffer.byteLength);
+      this.offlineDocCheckedAt.set(absUrl, Date.now());
     } catch (err) {
       alert('Das Dokument konnte nicht offline gespeichert werden. Bitte Internetverbindung prüfen.');
     } finally {
@@ -5559,7 +5929,11 @@ class FeuerwehrApp {
 
   // Ersetzt eine offline gespeicherte PDF, wenn der Server eine neuere Fassung hat.
   // Bei Fehlern, 304 (unverändert) oder 404 bleibt die alte Fassung erhalten.
+  // Je Datei höchstens einmal in OFFLINE_DOC_REFRESH_INTERVAL_MS, damit Reiterwechsel nicht ständig laden (#177).
   async refreshOfflineDoc(cache, absUrl) {
+    const lastCheck = this.offlineDocCheckedAt.get(absUrl) || 0;
+    if (Date.now() - lastCheck < OFFLINE_DOC_REFRESH_INTERVAL_MS) return;
+    this.offlineDocCheckedAt.set(absUrl, Date.now());
     try {
       const cached = await cache.match(absUrl);
       if (!cached) return;
@@ -5580,14 +5954,16 @@ class FeuerwehrApp {
     }
   }
 
-  // Prüft alle offline gespeicherten PDFs nacheinander auf neuere Fassungen
+  // Prüft die offline gespeicherten PDFs der aktuellen Dokumentliste nacheinander auf neuere Fassungen.
+  // Verwaiste Einträge (nicht mehr in der Liste) werden weder geladen noch gelöscht.
   async refreshOfflineDocs() {
     if (!this.isOfflineCacheSupported() || navigator.onLine === false) return;
     try {
       const cache = await caches.open(this.offlinePdfCacheName);
       const keys = await cache.keys();
+      const current = this.getCurrentOfflineDocUrls();
       for (const req of keys) {
-        await this.refreshOfflineDoc(cache, req.url);
+        if (current.has(req.url)) await this.refreshOfflineDoc(cache, req.url);
       }
     } catch (e) {
       // Cache nicht verfügbar: nichts zu aktualisieren
@@ -5630,10 +6006,68 @@ class FeuerwehrApp {
       document.body.appendChild(link);
       link.click();
       link.remove();
-      setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
+      // Nicht nach fester Zeit freigeben: Der geöffnete Tab liest das PDF evtl. später nach (#177)
+      this.revokePdfBlobUrl();
+      this.pdfBlobUrl = blobUrl;
     } catch (e) {
       this.showDocNotOfflineModal();
     }
+  }
+
+  // Gibt die Blob-Adresse des zuletzt offline geöffneten PDFs frei (beim nächsten Öffnen oder beim Verlassen der Seite)
+  revokePdfBlobUrl() {
+    if (this.pdfBlobUrl) URL.revokeObjectURL(this.pdfBlobUrl);
+    this.pdfBlobUrl = null;
+  }
+
+  // Volle Adressen der lokalen PDFs, die aktuell in der Dokumentliste stehen
+  getCurrentOfflineDocUrls() {
+    return new Set(this.storage.getDocuments()
+      .filter(doc => this.isLocalPdfDoc(doc))
+      .map(doc => this.resolveDocAbsoluteUrl(doc.url)));
+  }
+
+  // Offline gespeicherte PDFs, die nicht mehr in der Dokumentliste stehen (z. B. umbenannt oder entfernt)
+  getOrphanedOfflineDocs() {
+    const current = this.getCurrentOfflineDocUrls();
+    return [...this.offlineDocUrls]
+      .filter(url => !current.has(url))
+      .map(url => {
+        let name = url.split(/[?#]/)[0].split('/').pop() || url;
+        try { name = decodeURIComponent(name); } catch (_) {}
+        return { url, name, size: this.offlineDocSizes.get(url) || 0 };
+      });
+  }
+
+  // Dateigröße lesbar in KB bzw. MB
+  formatByteSize(bytes) {
+    if (!bytes) return '';
+    if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+    return `${(bytes / (1024 * 1024)).toFixed(1).replace('.', ',')} MB`;
+  }
+
+  // Liste der verwaisten Offline-PDFs mit Größe und Löschknopf; gelöscht wird nur per Knopf
+  renderOrphanedOfflineDocs() {
+    const orphans = this.getOrphanedOfflineDocs();
+    if (orphans.length === 0) return '';
+    return `
+      <div class="orphaned-offline-docs" style="margin-top:18px; padding:14px; border-radius:var(--radius-md); border:1.5px dashed var(--border-color); background:var(--bg-subtle);">
+        <h3 style="margin:0 0 4px 0; font-size:0.98rem; color:var(--text-main);">🗂 Offline gespeichert, aber nicht mehr in der Liste</h3>
+        <p style="margin:0 0 10px 0; font-size:0.82rem; color:var(--text-muted); line-height:1.4;">
+          Diese Dateien wurden umbenannt oder entfernt. Sie belegen weiter Speicher. Du kannst sie hier löschen.
+        </p>
+        <div style="display:flex; flex-direction:column; gap:8px;">
+          ${orphans.map(o => `
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
+              <div style="min-width:0; overflow-wrap:anywhere; font-size:0.86rem; color:var(--text-main);">
+                📄 ${this.escapeHtml(o.name)}${o.size ? ` <span style="color:var(--text-muted);">(${this.formatByteSize(o.size)})</span>` : ''}
+              </div>
+              <button class="btn btn-outline btn-sm" data-doc-url="${this.escapeHtml(o.url)}" onclick="app.removeDocOffline(this.dataset.docUrl)">🗑 Entfernen</button>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+    `;
   }
 
   // Hinweis, dass ein PDF ohne Netz nicht verfügbar ist, weil es nicht offline gespeichert wurde
@@ -5664,6 +6098,7 @@ class FeuerwehrApp {
       const cache = await caches.open(this.offlinePdfCacheName);
       await cache.delete(absUrl);
       this.offlineDocUrls.delete(absUrl);
+      this.offlineDocSizes.delete(absUrl);
     } catch (e) {
       // Ignorieren, falls Cache-Zugriff fehlschlägt
     }
@@ -5762,6 +6197,7 @@ class FeuerwehrApp {
             }).join('')}
           </div>
         `}
+        ${cacheSupported ? this.renderOrphanedOfflineDocs() : ''}
       </div>
     `;
   }

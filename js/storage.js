@@ -362,7 +362,8 @@ class AppStorage {
     try {
       if (!location || !location.protocol || !location.protocol.startsWith('http')) return false;
       const host = String(location.hostname || '').toLowerCase();
-      return host === 'localhost' || host === '127.0.0.1' || host === '::1';
+      // Browser liefern IPv6-Adressen in eckigen Klammern (location.hostname = '[::1]')
+      return ['localhost', '127.0.0.1', '[::1]', '::1'].includes(host);
     } catch (_) {
       return false;
     }
@@ -370,6 +371,7 @@ class AppStorage {
 
   // Speichert die Fragebögen lokal; am lokalen Server zusätzlich in die Dateien unter data/
   saveCatalogs() {
+    this.catalogSignatureCache = new WeakMap();
     const defaults = Array.isArray(window.DEFAULT_CATALOGS) ? window.DEFAULT_CATALOGS : [];
     const payload = {
       baseHash: this.computeContentHash(defaults),
@@ -1409,7 +1411,7 @@ class AppStorage {
 
     if (report) {
       // Geänderte Meldung gilt wieder als ungesendet, damit sie bei „Neue Meldungen senden“ mitgeht
-      Object.assign(report, { category: cleanCategory, description: cleanDescription, updatedAt: now, sentAt: null });
+      Object.assign(report, { category: cleanCategory, description: cleanDescription, updatedAt: now, sentAt: null, sharedAt: null });
       if (profile) report.profileName = profile.name;
     } else {
       const text = String(questionText || '').replace(/\s+/g, ' ').trim();
@@ -1426,6 +1428,7 @@ class AppStorage {
         profileName: profile ? profile.name : '',
         createdAt: now,
         updatedAt: now,
+        sharedAt: null,
         sentAt: null
       };
       reports.push(report);
@@ -1454,14 +1457,24 @@ class AppStorage {
     return this.saveQuestionReports(reports);
   }
 
-  // Baut den Nachrichtentext (reiner Text für WhatsApp oder E-Mail); enthält nie PINs oder Tokens
-  buildQuestionReportMessage(reports, now = new Date()) {
+  // Markiert Meldungen als geteilt bzw. kopiert (Zwischenstand); als gesendet gelten sie erst nach Bestätigung (#178)
+  markQuestionReportsShared(reportIds, now = new Date()) {
+    const ids = new Set(reportIds);
+    const sharedAt = now.toISOString();
+    const reports = this.getQuestionReports();
+    reports.forEach(r => { if (ids.has(r.id) && !r.sentAt) r.sharedAt = sharedAt; });
+    return this.saveQuestionReports(reports);
+  }
+
+  // Baut den Nachrichtentext (reiner Text für WhatsApp oder E-Mail); enthält nie PINs oder Tokens.
+  // Ohne includeNames entfallen die Profilnamen (sparsame Weitergabe, #178).
+  buildQuestionReportMessage(reports, now = new Date(), { includeNames = true } = {}) {
     const pad = n => String(n).padStart(2, '0');
     const date = `${pad(now.getDate())}.${pad(now.getMonth() + 1)}.${now.getFullYear()}`;
     const names = [...new Set(reports.map(r => r.profileName).filter(Boolean))];
     const lines = [
       'LÖSCHSTOFF ACADEMY – Fehlermeldungen',
-      `Von: ${names.length > 0 ? names.join(', ') : 'unbekannt'} · ${date}`
+      includeNames ? `Von: ${names.length > 0 ? names.join(', ') : 'unbekannt'} · ${date}` : `Datum: ${date}`
     ];
 
     reports.forEach((r, idx) => {
@@ -1914,15 +1927,20 @@ class AppStorage {
   }
 
   // Berechnet den Inhalts-Hash eines Fragebogens für den Update-Hinweis
+  // Gemerkt je Fragebogen-Objekt; saveCatalogs() leert den Speicher, weil der Editor Bögen direkt ändert (#169)
   getCatalogVersionSignature(catalog) {
     if (!catalog) return '';
-    return this.computeContentHash({
+    if (!this.catalogSignatureCache) this.catalogSignatureCache = new WeakMap();
+    if (this.catalogSignatureCache.has(catalog)) return this.catalogSignatureCache.get(catalog);
+    const signature = this.computeContentHash({
       title: catalog.title || '',
       subtitle: catalog.subtitle || '',
       updatedAt: catalog.updatedAt || '',
       examConfig: catalog.examConfig || null,
       questions: Array.isArray(catalog.questions) ? catalog.questions : []
     });
+    this.catalogSignatureCache.set(catalog, signature);
+    return signature;
   }
 
   // Liefert den zuletzt gesehenen Stand je Fragebogen
@@ -2173,11 +2191,6 @@ class AppStorage {
     }
 
     return { success: false, error: 'Falsche PIN! Bitte prüfe deine Eingabe oder wende dich an deinen Administrator.' };
-  }
-
-  // Hebt die Freischaltung des Geräts auf
-  revokeDeviceAuthorization() {
-    localStorage.removeItem(STORAGE_KEYS.AUTH_TOKEN);
   }
 
   // ==================== IMPORT & EXPORT ====================

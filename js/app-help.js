@@ -56,6 +56,7 @@ if (typeof FeuerwehrApp !== 'undefined') {
             <li>${helpBtn('📊 Meine Statistik')} öffnet den Reiter <strong>„📊 Statistik“</strong>.</li>
             <li>Gibt es mehrere Fragebögen, wählst du in der Karte <strong>„1. Fragebogen wählen“</strong> einen aus der Liste. Hinter jedem Titel steht, wie viel Prozent du sicher weißt. Neue Fragebögen tragen „🆕“.</li>
             <li>Die Leiste darunter zeigt deinen Lernstand: <strong>„✓ Sicher gewusst“</strong>, <strong>„✗ Fehlerfragen“</strong> und <strong>„○ Offen“</strong>. Sicher gewusst heißt: mindestens einmal geübt und nicht auf der Fehlerliste.</li>
+            <li>Eine Frage, die du in einer Prüfung nicht beantwortet hast, zählt als Fehlerfrage und bleibt zugleich offen. Dann erklärt ein Hinweis unter der Leiste, warum die Zahlen zusammen mehr als die Fragenzahl ergeben.</li>
           </ul>
           <p>Kommt ein Fragebogen dazu oder ändert sich einer, erscheint beim Start einmal ein Hinweis. Er schließt über <strong>„✓ Verstanden“</strong>.</p>
           <p>Oben rechts in der Kopfzeile wechselt der Design-Knopf (z. B. <strong>„🌓 Auto“</strong>, auf schmalen Handys nur <strong>„🌓“</strong>) bei jedem Tipp zwischen Automatisch, Hell und Dunkel. Lange Namen werden dort mit „…“ gekürzt. Ein Tipp auf deinen Namen daneben öffnet den Reiter <strong>„👥 Profile“</strong>.</p>
@@ -132,11 +133,11 @@ if (typeof FeuerwehrApp !== 'undefined') {
         title: '🏆 Auswertung',
         html: `
           ${helpImg('auswertung.jpg', 'Auswertung einer Prüfung')}
-          <p>Nach einer Übung oder Prüfung siehst du das Ergebnis: <strong>„BESTANDEN!“</strong> oder <strong>„NICHT BESTANDEN“</strong>, den Prozentwert, die Zahl der richtigen und falschen Fragen und die Dauer.</p>
+          <p>Nach einer Prüfung siehst du das Ergebnis: <strong>„BESTANDEN!“</strong> oder <strong>„NICHT BESTANDEN“</strong>, den Prozentwert, die Zahl der richtigen und falschen Fragen und die Dauer. Nach einer Übung steht dort <strong>„Übung abgeschlossen“</strong> mit deiner Trefferquote und einem Vorschlag für den nächsten Schritt.</p>
           <ul>
             <li>${helpBtn('← Zurück zur Übersicht')} führt zur Startseite.</li>
             <li>Der Knopf <strong>„🔁 … falsche Frage(n) jetzt gezielt üben“</strong> übt nur die falschen Fragen dieses Durchgangs.</li>
-            <li>Unter <strong>„Einzelauswertung der Fragen“</strong> filterst du mit <strong>„Alle“</strong>, <strong>„✗ Falsch“</strong> und <strong>„✓ Richtig“</strong>.</li>
+            <li>Unter <strong>„Einzelauswertung der Fragen“</strong> filterst du mit <strong>„Alle“</strong>, <strong>„✗ Falsch“</strong> und <strong>„✓ Richtig“</strong>. Bei vielen Fragen stehen zuerst 40 da; mit ${helpBtn('Mehr anzeigen')} kommen weitere dazu.</li>
             <li>Zu jeder Frage siehst du deine Wahl und die Lösung: <strong>„✓ Deine Wahl (Richtig)“</strong>, <strong>„✗ Deine Wahl (Falsch)“</strong> und <strong>„✓ Richtige Antwort (nicht gewählt)“</strong>.</li>
           </ul>
         `
@@ -164,7 +165,8 @@ if (typeof FeuerwehrApp !== 'undefined') {
             <li>${helpBtn('📥 Offline speichern')} speichert ein PDF auf dem Gerät. Danach steht <strong>„✅ Offline verfügbar“</strong> daran, und du kannst es ohne Internet öffnen. Ohne diesen Schritt steht dort <strong>„☁️ Nur online“</strong>.</li>
             <li>${helpBtn('🗑 Offline entfernen')} löscht die gespeicherte Fassung wieder.</li>
           </ul>
-          <p>Offline gespeicherte PDFs hält die App aktuell, wenn du den Reiter mit Internet öffnest.</p>
+          <p>Offline gespeicherte PDFs hält die App aktuell, wenn du den Reiter mit Internet öffnest (je Datei höchstens alle 30 Minuten).</p>
+          <p>Wurde ein offline gespeichertes PDF umbenannt oder entfernt, steht es unten unter <strong>„🗂 Offline gespeichert, aber nicht mehr in der Liste“</strong> mit seiner Größe. Mit ${helpBtn('🗑 Entfernen')} löschst du es. Von selbst löscht die App nichts.</p>
         `
       },
       {
@@ -273,14 +275,14 @@ if (typeof FeuerwehrApp !== 'undefined') {
         title: '📤 Gemeldete Fehler senden',
         html: `
           ${helpImg('admin-gemeldete-fehler.jpg', 'Karte Gemeldete Fehler mit einer Meldung')}
-          <p>Die Karte <strong>„⚠️ Gemeldete Fehler“</strong> listet alle Meldungen dieses Geräts mit dem Status <strong>„noch nicht gesendet“</strong> oder <strong>„gesendet am …“</strong>.</p>
+          <p>Die Karte <strong>„⚠️ Gemeldete Fehler“</strong> listet alle Meldungen dieses Geräts mit dem Status <strong>„noch nicht gesendet“</strong>, <strong>„kopiert, nicht bestätigt“</strong> oder <strong>„gesendet am …“</strong>.</p>
           <ul>
             <li>${helpBtn('📤 Neue Meldungen senden', 'navy')} sendet nur die noch nicht gesendeten Meldungen als Text an den Entwickler.</li>
             <li>${helpBtn('Alle erneut senden')} sendet alle Meldungen noch einmal.</li>
             <li>${helpBtn('Bearbeiten')} ändert eine Meldung. Danach gilt sie wieder als „noch nicht gesendet“.</li>
             <li>${helpBtn('Löschen')} entfernt eine Meldung nach einer Rückfrage.</li>
           </ul>
-          <p>Beim Senden öffnet sich auf dem Handy das Teilen-Menü, z. B. für WhatsApp oder E-Mail. Geht das nicht, kopiert die App den Text in die Zwischenablage. Geht auch das nicht, zeigt ein Fenster den Text zum Kopieren. Dort setzt <strong>„Als gesendet markieren“</strong> den Status.</p>
+          <p>Beim Senden öffnet sich ein Fenster mit dem Text. Ohne Haken bei <strong>„Profilnamen mitsenden“</strong> steht kein Name im Text. ${helpBtn('📤 Teilen', 'navy')} öffnet auf dem Handy das Teilen-Menü, z. B. für WhatsApp oder E-Mail. ${helpBtn('📋 Kopieren')} legt den Text in die Zwischenablage. Ist die Nachricht verschickt, tippe auf ${helpBtn('Als gesendet markieren', 'primary')}. Erst dann gilt die Meldung als gesendet.</p>
         `
       },
       {
