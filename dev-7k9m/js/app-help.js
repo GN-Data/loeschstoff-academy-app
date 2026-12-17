@@ -165,7 +165,8 @@ if (typeof FeuerwehrApp !== 'undefined') {
             <li>${helpBtn('📥 Offline speichern')} speichert ein PDF auf dem Gerät. Danach steht <strong>„✅ Offline verfügbar“</strong> daran, und du kannst es ohne Internet öffnen. Ohne diesen Schritt steht dort <strong>„☁️ Nur online“</strong>.</li>
             <li>${helpBtn('🗑 Offline entfernen')} löscht die gespeicherte Fassung wieder.</li>
           </ul>
-          <p>Offline gespeicherte PDFs hält die App aktuell, wenn du den Reiter mit Internet öffnest.</p>
+          <p>Offline gespeicherte PDFs hält die App aktuell, wenn du den Reiter mit Internet öffnest (je Datei höchstens alle 30 Minuten).</p>
+          <p>Wurde ein offline gespeichertes PDF umbenannt oder entfernt, steht es unten unter <strong>„🗂 Offline gespeichert, aber nicht mehr in der Liste“</strong> mit seiner Größe. Mit ${helpBtn('🗑 Entfernen')} löschst du es. Von selbst löscht die App nichts.</p>
         `
       },
       {

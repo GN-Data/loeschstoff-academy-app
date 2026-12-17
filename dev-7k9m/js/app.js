@@ -7,6 +7,9 @@
 // Papierkorb-Symbol für Löschen-Buttons
 const TRASH_ICON_SVG = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>';
 
+// Offline gespeicherte PDFs werden je Datei höchstens alle 30 Minuten auf neuere Fassungen geprüft (#177)
+const OFFLINE_DOC_REFRESH_INTERVAL_MS = 30 * 60 * 1000;
+
 // Namen der Profilfarben (PROFILE_PICKER_COLORS in js/storage.js) für Screenreader und Tooltip
 const PROFILE_COLOR_NAMES = {
   '#DC2626': 'Rot', '#EA580C': 'Orange', '#D97706': 'Bernstein', '#16A34A': 'Grün',
@@ -82,6 +85,9 @@ class FeuerwehrApp {
       ? 'loeschstoff-academy-dev-pdfs-v1'
       : 'loeschstoff-academy-pdfs-v1';
     this.offlineDocUrls = new Set();
+    this.offlineDocSizes = new Map();
+    this.offlineDocCheckedAt = new Map();
+    this.pdfBlobUrl = null;
     this.offlineBusyUrls = new Set();
     this.offlineCacheLoaded = false;
     this.pendingCatalogUnlock = null;
@@ -147,6 +153,8 @@ class FeuerwehrApp {
       }
     } catch (_) {}
 
+    // Blob-Adresse eines offline geöffneten PDFs erst beim Verlassen der Seite freigeben (#177)
+    window.addEventListener('pagehide', () => this.revokePdfBlobUrl());
     // Installationsdialog des Browsers zurückhalten, damit er später per Button geöffnet werden kann
     window.addEventListener('beforeinstallprompt', (e) => {
       e.preventDefault();
@@ -5769,8 +5777,16 @@ class FeuerwehrApp {
       const cache = await caches.open(this.offlinePdfCacheName);
       const keys = await cache.keys();
       this.offlineDocUrls = new Set(keys.map((req) => req.url));
+      // Größe aus dem selbst gesetzten Content-Length, damit verwaiste Einträge mit Größe angezeigt werden
+      this.offlineDocSizes = new Map();
+      for (const req of keys) {
+        const cached = await cache.match(req);
+        const size = Number(cached && cached.headers.get('Content-Length'));
+        if (size > 0) this.offlineDocSizes.set(req.url, size);
+      }
     } catch (e) {
       this.offlineDocUrls = new Set();
+      this.offlineDocSizes = new Map();
     } finally {
       this.offlineCacheLoaded = true;
       if (this.currentTab === 'docs') {
@@ -5829,6 +5845,8 @@ class FeuerwehrApp {
       const cache = await caches.open(this.offlinePdfCacheName);
       await cache.put(absUrl, this.buildPdfCacheResponse(buffer, response));
       this.offlineDocUrls.add(absUrl);
+      this.offlineDocSizes.set(absUrl, buffer.byteLength);
+      this.offlineDocCheckedAt.set(absUrl, Date.now());
     } catch (err) {
       alert('Das Dokument konnte nicht offline gespeichert werden. Bitte Internetverbindung prüfen.');
     } finally {
@@ -5839,7 +5857,11 @@ class FeuerwehrApp {
 
   // Ersetzt eine offline gespeicherte PDF, wenn der Server eine neuere Fassung hat.
   // Bei Fehlern, 304 (unverändert) oder 404 bleibt die alte Fassung erhalten.
+  // Je Datei höchstens einmal in OFFLINE_DOC_REFRESH_INTERVAL_MS, damit Reiterwechsel nicht ständig laden (#177).
   async refreshOfflineDoc(cache, absUrl) {
+    const lastCheck = this.offlineDocCheckedAt.get(absUrl) || 0;
+    if (Date.now() - lastCheck < OFFLINE_DOC_REFRESH_INTERVAL_MS) return;
+    this.offlineDocCheckedAt.set(absUrl, Date.now());
     try {
       const cached = await cache.match(absUrl);
       if (!cached) return;
@@ -5860,14 +5882,16 @@ class FeuerwehrApp {
     }
   }
 
-  // Prüft alle offline gespeicherten PDFs nacheinander auf neuere Fassungen
+  // Prüft die offline gespeicherten PDFs der aktuellen Dokumentliste nacheinander auf neuere Fassungen.
+  // Verwaiste Einträge (nicht mehr in der Liste) werden weder geladen noch gelöscht.
   async refreshOfflineDocs() {
     if (!this.isOfflineCacheSupported() || navigator.onLine === false) return;
     try {
       const cache = await caches.open(this.offlinePdfCacheName);
       const keys = await cache.keys();
+      const current = this.getCurrentOfflineDocUrls();
       for (const req of keys) {
-        await this.refreshOfflineDoc(cache, req.url);
+        if (current.has(req.url)) await this.refreshOfflineDoc(cache, req.url);
       }
     } catch (e) {
       // Cache nicht verfügbar: nichts zu aktualisieren
@@ -5910,10 +5934,68 @@ class FeuerwehrApp {
       document.body.appendChild(link);
       link.click();
       link.remove();
-      setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
+      // Nicht nach fester Zeit freigeben: Der geöffnete Tab liest das PDF evtl. später nach (#177)
+      this.revokePdfBlobUrl();
+      this.pdfBlobUrl = blobUrl;
     } catch (e) {
       this.showDocNotOfflineModal();
     }
+  }
+
+  // Gibt die Blob-Adresse des zuletzt offline geöffneten PDFs frei (beim nächsten Öffnen oder beim Verlassen der Seite)
+  revokePdfBlobUrl() {
+    if (this.pdfBlobUrl) URL.revokeObjectURL(this.pdfBlobUrl);
+    this.pdfBlobUrl = null;
+  }
+
+  // Volle Adressen der lokalen PDFs, die aktuell in der Dokumentliste stehen
+  getCurrentOfflineDocUrls() {
+    return new Set(this.storage.getDocuments()
+      .filter(doc => this.isLocalPdfDoc(doc))
+      .map(doc => this.resolveDocAbsoluteUrl(doc.url)));
+  }
+
+  // Offline gespeicherte PDFs, die nicht mehr in der Dokumentliste stehen (z. B. umbenannt oder entfernt)
+  getOrphanedOfflineDocs() {
+    const current = this.getCurrentOfflineDocUrls();
+    return [...this.offlineDocUrls]
+      .filter(url => !current.has(url))
+      .map(url => {
+        let name = url.split(/[?#]/)[0].split('/').pop() || url;
+        try { name = decodeURIComponent(name); } catch (_) {}
+        return { url, name, size: this.offlineDocSizes.get(url) || 0 };
+      });
+  }
+
+  // Dateigröße lesbar in KB bzw. MB
+  formatByteSize(bytes) {
+    if (!bytes) return '';
+    if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+    return `${(bytes / (1024 * 1024)).toFixed(1).replace('.', ',')} MB`;
+  }
+
+  // Liste der verwaisten Offline-PDFs mit Größe und Löschknopf; gelöscht wird nur per Knopf
+  renderOrphanedOfflineDocs() {
+    const orphans = this.getOrphanedOfflineDocs();
+    if (orphans.length === 0) return '';
+    return `
+      <div class="orphaned-offline-docs" style="margin-top:18px; padding:14px; border-radius:var(--radius-md); border:1.5px dashed var(--border-color); background:var(--bg-subtle);">
+        <h3 style="margin:0 0 4px 0; font-size:0.98rem; color:var(--text-main);">🗂 Offline gespeichert, aber nicht mehr in der Liste</h3>
+        <p style="margin:0 0 10px 0; font-size:0.82rem; color:var(--text-muted); line-height:1.4;">
+          Diese Dateien wurden umbenannt oder entfernt. Sie belegen weiter Speicher. Du kannst sie hier löschen.
+        </p>
+        <div style="display:flex; flex-direction:column; gap:8px;">
+          ${orphans.map(o => `
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
+              <div style="min-width:0; overflow-wrap:anywhere; font-size:0.86rem; color:var(--text-main);">
+                📄 ${this.escapeHtml(o.name)}${o.size ? ` <span style="color:var(--text-muted);">(${this.formatByteSize(o.size)})</span>` : ''}
+              </div>
+              <button class="btn btn-outline btn-sm" data-doc-url="${this.escapeHtml(o.url)}" onclick="app.removeDocOffline(this.dataset.docUrl)">🗑 Entfernen</button>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+    `;
   }
 
   // Hinweis, dass ein PDF ohne Netz nicht verfügbar ist, weil es nicht offline gespeichert wurde
@@ -5944,6 +6026,7 @@ class FeuerwehrApp {
       const cache = await caches.open(this.offlinePdfCacheName);
       await cache.delete(absUrl);
       this.offlineDocUrls.delete(absUrl);
+      this.offlineDocSizes.delete(absUrl);
     } catch (e) {
       // Ignorieren, falls Cache-Zugriff fehlschlägt
     }
@@ -6042,6 +6125,7 @@ class FeuerwehrApp {
             }).join('')}
           </div>
         `}
+        ${cacheSupported ? this.renderOrphanedOfflineDocs() : ''}
       </div>
     `;
   }
