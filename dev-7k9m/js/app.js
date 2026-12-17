@@ -3144,6 +3144,7 @@ class FeuerwehrApp {
                 <div class="progress-seg-correct" style="width:${correctPct}%"></div>
                 <div class="progress-seg-wrong" style="width:${wrongPct}%"></div>
               </div>
+              ${this.renderLearningOverlapNote(stats)}
             </div>
           ` : ''}
         `}
@@ -3461,6 +3462,19 @@ class FeuerwehrApp {
 
   // ==================== ANSICHT 3: AUSWERTUNG ====================
 
+  // Hinweis unter der Lernstandsleiste, wenn Fehlerfragen zugleich offen sind (z. B. in der Prüfung nicht beantwortet).
+  // Die Zählregeln bleiben; der Hinweis erklärt nur, warum die Zahlen zusammen mehr als die Fragenzahl ergeben (#171).
+  renderLearningOverlapNote(stats) {
+    const unseen = new Set(stats.unseenQuestionNumbers || []);
+    const overlap = (stats.wrongQuestionNumbers || []).filter(n => unseen.has(n)).length;
+    if (overlap === 0) return '';
+    return `
+      <div class="learning-overlap-note" style="margin-top:8px; font-size:0.78rem; color:var(--text-muted); line-height:1.4;">
+        ℹ️ ${overlap === 1 ? '1 Frage zählt' : `${overlap} Fragen zählen`} zugleich als Fehlerfrage und als offen: In der Prüfung nicht beantwortet zählt als Fehler, aber nicht als geübt.
+      </div>
+    `;
+  }
+
   // Auswertung einer Übung oder Prüfung mit Filter (alle, falsche, richtige) und Antwortvergleich
   renderEvaluationView(res) {
     const letters = ['A', 'B', 'C', 'D', 'E', 'F'];
@@ -3484,20 +3498,40 @@ class FeuerwehrApp {
           <button class="btn btn-primary btn-block" onclick="app.retryExamSave()">💾 Erneut speichern</button>
         </div>
       ` : ''}
-      <div class="result-hero ${res.passed ? 'passed' : 'failed'}">
-        <div style="font-size:2.4rem;">${res.passed ? '🏆' : '⚠️'}</div>
-        <h2 style="margin:6px 0 2px 0; font-size:1.5rem; font-weight:900;">
-          ${res.passed ? 'BESTANDEN!' : 'NICHT BESTANDEN'}
-        </h2>
-        <div style="font-size:0.9rem; opacity:0.92;">
-          ${this.escapeHtml(res.catalogTitle)} (${this.escapeHtml(res.modeLabel)})
+      ${res.mode === 'exam' ? `
+        <div class="result-hero ${res.passed ? 'passed' : 'failed'}">
+          <div style="font-size:2.4rem;">${res.passed ? '🏆' : '⚠️'}</div>
+          <h2 style="margin:6px 0 2px 0; font-size:1.5rem; font-weight:900;">
+            ${res.passed ? 'BESTANDEN!' : 'NICHT BESTANDEN'}
+          </h2>
+          <div style="font-size:0.9rem; opacity:0.92;">
+            ${this.escapeHtml(res.catalogTitle)} (${this.escapeHtml(res.modeLabel)})
+          </div>
+          <div class="result-percent">${res.percentage}%</div>
+          <div style="font-size:0.9rem; font-weight:700;">
+            ${res.correctCount} von ${res.totalQuestions} Fragen richtig
+            (mind. ${res.passPercentage}% erforderlich)
+          </div>
         </div>
-        <div class="result-percent">${res.percentage}%</div>
-        <div style="font-size:0.9rem; font-weight:700;">
-          ${res.correctCount} von ${res.totalQuestions} Fragen richtig
-          (mind. ${res.passPercentage}% erforderlich)
+      ` : `
+        <!-- Übung ist keine Prüfung: Trefferquote und nächster Schritt statt Bestehensurteil (#171) -->
+        <div class="result-hero practice">
+          <div style="font-size:2.4rem;">📚</div>
+          <h2 style="margin:6px 0 2px 0; font-size:1.5rem; font-weight:900;">Übung abgeschlossen</h2>
+          <div style="font-size:0.9rem; opacity:0.92;">
+            ${this.escapeHtml(res.catalogTitle)} (${this.escapeHtml(res.modeLabel)})
+          </div>
+          <div class="result-percent">${res.percentage}%</div>
+          <div style="font-size:0.9rem; font-weight:700;">
+            Trefferquote: ${res.correctCount} von ${res.totalQuestions} Fragen ohne Fehlversuch
+          </div>
+          <div style="font-size:0.86rem; margin-top:8px; opacity:0.95;">
+            ${res.wrongCount > 0
+              ? `Nächster Schritt: Übe die ${res.wrongCount === 1 ? 'falsche Frage' : `${res.wrongCount} falschen Fragen`} gleich noch einmal gezielt.`
+              : 'Nächster Schritt: Übe offene Fragen oder teste dich mit einer Prüfung.'}
+          </div>
         </div>
-      </div>
+      `}
 
       <div class="stats-kpi-grid">
         <div class="kpi-box">
@@ -3699,6 +3733,7 @@ class FeuerwehrApp {
             <div class="progress-seg-correct" style="width:${correctPct}%"></div>
             <div class="progress-seg-wrong" style="width:${wrongPct}%"></div>
           </div>
+          ${this.renderLearningOverlapNote(stats)}
         </div>
 
         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; padding-top:10px; border-top:1px solid var(--border-color);">
@@ -3756,9 +3791,11 @@ class FeuerwehrApp {
                   </div>
                 </div>
                 <div style="display:flex; align-items:center; gap:8px;">
-                  <span class="badge ${h.passed ? 'badge-green' : 'badge-red'}">
-                    ${h.passed ? 'Bestanden' : 'Nicht best.'}
-                  </span>
+                  ${h.mode === 'exam' ? `
+                    <span class="badge ${h.passed ? 'badge-green' : 'badge-red'}">
+                      ${h.passed ? 'Bestanden' : 'Nicht best.'}
+                    </span>
+                  ` : ''}
                   ${this.storage.historyEntryHasDetails(h) ? `
                     <button class="btn btn-outline btn-sm"
                             data-session-id="${this.escapeHtml(h.id)}"

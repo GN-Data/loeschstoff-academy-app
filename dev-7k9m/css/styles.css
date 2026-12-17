@@ -974,6 +974,11 @@ html, body {
   box-shadow: 0 8px 22px rgba(220, 38, 38, 0.3);
 }
 
+.result-hero.practice {
+  background: linear-gradient(135deg, #1E3A8A 0%, #1E293B 100%);
+  box-shadow: 0 8px 22px rgba(30, 58, 138, 0.3);
+}
+
 .result-percent {
   font-size: 3rem;
   font-weight: 900;

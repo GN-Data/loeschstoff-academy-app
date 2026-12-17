@@ -56,6 +56,7 @@ if (typeof FeuerwehrApp !== 'undefined') {
             <li>${helpBtn('📊 Meine Statistik')} öffnet den Reiter <strong>„📊 Statistik“</strong>.</li>
             <li>Gibt es mehrere Fragebögen, wählst du in der Karte <strong>„1. Fragebogen wählen“</strong> einen aus der Liste. Hinter jedem Titel steht, wie viel Prozent du sicher weißt. Neue Fragebögen tragen „🆕“.</li>
             <li>Die Leiste darunter zeigt deinen Lernstand: <strong>„✓ Sicher gewusst“</strong>, <strong>„✗ Fehlerfragen“</strong> und <strong>„○ Offen“</strong>. Sicher gewusst heißt: mindestens einmal geübt und nicht auf der Fehlerliste.</li>
+            <li>Eine Frage, die du in einer Prüfung nicht beantwortet hast, zählt als Fehlerfrage und bleibt zugleich offen. Dann erklärt ein Hinweis unter der Leiste, warum die Zahlen zusammen mehr als die Fragenzahl ergeben.</li>
           </ul>
           <p>Kommt ein Fragebogen dazu oder ändert sich einer, erscheint beim Start einmal ein Hinweis. Er schließt über <strong>„✓ Verstanden“</strong>.</p>
           <p>Oben rechts in der Kopfzeile wechselt der Design-Knopf (z. B. <strong>„🌓 Auto“</strong>, auf schmalen Handys nur <strong>„🌓“</strong>) bei jedem Tipp zwischen Automatisch, Hell und Dunkel. Lange Namen werden dort mit „…“ gekürzt. Ein Tipp auf deinen Namen daneben öffnet den Reiter <strong>„👥 Profile“</strong>.</p>
@@ -132,7 +133,7 @@ if (typeof FeuerwehrApp !== 'undefined') {
         title: '🏆 Auswertung',
         html: `
           ${helpImg('auswertung.jpg', 'Auswertung einer Prüfung')}
-          <p>Nach einer Übung oder Prüfung siehst du das Ergebnis: <strong>„BESTANDEN!“</strong> oder <strong>„NICHT BESTANDEN“</strong>, den Prozentwert, die Zahl der richtigen und falschen Fragen und die Dauer.</p>
+          <p>Nach einer Prüfung siehst du das Ergebnis: <strong>„BESTANDEN!“</strong> oder <strong>„NICHT BESTANDEN“</strong>, den Prozentwert, die Zahl der richtigen und falschen Fragen und die Dauer. Nach einer Übung steht dort <strong>„Übung abgeschlossen“</strong> mit deiner Trefferquote und einem Vorschlag für den nächsten Schritt.</p>
           <ul>
             <li>${helpBtn('← Zurück zur Übersicht')} führt zur Startseite.</li>
             <li>Der Knopf <strong>„🔁 … falsche Frage(n) jetzt gezielt üben“</strong> übt nur die falschen Fragen dieses Durchgangs.</li>
