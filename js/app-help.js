@@ -59,7 +59,7 @@ if (typeof FeuerwehrApp !== 'undefined') {
             <li>Eine Frage, die du in einer Prüfung nicht beantwortet hast, zählt als Fehlerfrage und bleibt zugleich offen. Dann erklärt ein Hinweis unter der Leiste, warum die Zahlen zusammen mehr als die Fragenzahl ergeben.</li>
           </ul>
           <p>Kommt ein Fragebogen dazu oder ändert sich einer, erscheint beim Start einmal ein Hinweis. Er schließt über <strong>„✓ Verstanden“</strong>.</p>
-          <p>Oben rechts in der Kopfzeile wechselt der Design-Knopf (z. B. <strong>„🌓 Auto“</strong>, auf schmalen Handys nur <strong>„🌓“</strong>) bei jedem Tipp zwischen Automatisch, Hell und Dunkel. Lange Namen werden dort mit „…“ gekürzt. Ein Tipp auf deinen Namen daneben öffnet den Reiter <strong>„👥 Profile“</strong>.</p>
+          <p>Oben rechts in der Kopfzeile wechselt der Design-Knopf (z. B. <strong>„🌓 Auto“</strong>, auf schmalen Handys nur <strong>„🌓“</strong>) bei jedem Tipp zwischen Automatisch, Hell und Dunkel. Lange Namen werden dort mit „…“ gekürzt. Ein Tipp auf deinen Namen daneben öffnet das Menü <strong>„Profil wechseln“</strong>. Ein Tipp auf ein Profil wechselt direkt dorthin. <strong>„👥 Profile verwalten“</strong> öffnet den Reiter <strong>„👥 Profile“</strong>. Läuft gerade eine Übung oder Prüfung, fragt die App vor dem Wechsel nach.</p>
         `
       },
       {
@@ -86,16 +86,12 @@ if (typeof FeuerwehrApp !== 'undefined') {
             <li><strong>„Bestimmten Bereich üben“</strong>: Trage <strong>„Von Frage“</strong> und <strong>„Bis Frage“</strong> ein oder tippe auf einen der vorgegebenen Bereiche.</li>
             <li><strong>„Gezielt Fehler & offene Fragen“</strong>: siehe <strong>„🔁 Gezielt üben und ⭐ Merkliste“</strong>.</li>
           </ul>
-          <p>Darunter legst du fest, wie die Runde läuft:</p>
-          <ul>
-            <li><strong>„Anzahl:“</strong> <strong>„Alle“</strong> oder 10, 20 bzw. 30 Fragen. Fehlerfragen und offene Fragen kommen dabei zuerst dran. Gibt es weniger Fragen, kommen alle dran, keine doppelt.</li>
-            <li><strong>„In Reihenfolge üben (1, 2, 3 …)“</strong>: Die Fragen kommen nach ihrer Nummer statt gemischt. Die Antworten werden weiter gemischt.</li>
-          </ul>
+          <p>Darunter gilt für alle drei Übungsarten: <strong>„In Reihenfolge üben (1, 2, 3 …)“</strong> stellt die Fragen nach ihrer Nummer statt gemischt. Die Antworten werden weiter gemischt.</p>
           <p>${helpBtn('▶ Übung jetzt starten', 'success')} startet die Übung.</p>
           ${helpImg('ueben-frage.jpg', 'Beantwortete Übungsfrage mit Erklärung')}
-          <p>Tippe eine Antwort an. Sie wird grün (<strong>„✓ Richtig“</strong>) oder rot (<strong>„✗ Falsch“</strong>). Hat eine Frage mehrere richtige Antworten, steht oben, wie viele es sind. Erst wenn du alle richtigen Antworten gefunden hast, erscheint der Weiter-Knopf. Gibt es zur Frage eine Erklärung, steht sie im Kasten <strong>„💡 Erklärung / Merksatz“</strong>.</p>
+          <p>Tippe eine Antwort an. Sie wird grün (<strong>„✓ Richtig“</strong>) oder rot (<strong>„✗ Falsch“</strong>). Oben steht die Nummer der Frage (z. B. <strong>„Frage Nr. 31“</strong>), darunter, wie viele richtige Antworten es gibt. Erst wenn du alle richtigen Antworten gefunden hast, erscheint der Weiter-Knopf. Gibt es zur Frage eine Erklärung, steht sie im Kasten <strong>„💡 Erklärung / Merksatz“</strong>.</p>
           <ul>
-            <li>${helpBtn('☆ Merken', 'bookmark')} setzt die Frage auf deine Merkliste. Dann steht dort <strong>„⭐ Gemerkt“</strong>. Ein weiterer Tipp nimmt sie wieder herunter.</li>
+            <li>${helpBtn('☆ Merken', 'bookmark')} rechts neben der Fragennummer setzt die Frage auf deine Merkliste. Dann steht dort <strong>„⭐ Gemerkt“</strong>. Ein weiterer Tipp nimmt sie wieder herunter.</li>
             <li>Hat eine Frage ein Bild, vergrößert ein Tipp darauf es.</li>
             <li>${helpBtn('Weiter zur nächsten Frage →', 'success')} geht weiter. Nach der letzten Frage heißt der Knopf <strong>„Übung abschließen & Auswertung anzeigen →“</strong>.</li>
             <li>${helpBtn('✕ Beenden')} beendet die Übung nach einer Rückfrage.</li>
@@ -114,7 +110,12 @@ if (typeof FeuerwehrApp !== 'undefined') {
             <li><strong>„1× Nur einmal geübt“</strong>: genau einmal geübt, egal ob richtig oder falsch.</li>
             <li><strong>„⭐ Merkliste“</strong>: Fragen, die du mit dem Stern markiert hast.</li>
           </ul>
-          <p>Hake eine oder mehrere Listen an. Fragen, die in mehreren Listen stehen, kommen nur einmal dran. Der Knopf <strong>„▶ … Frage(n) üben“</strong> startet die Übung mit diesen Fragen. Hast du das Fenster geschlossen, öffnet ${helpBtn('▶ Übung jetzt starten', 'success')} es wieder.</p>
+          <p>Hake eine oder mehrere Listen an. Fragen, die in mehreren Listen stehen, kommen nur einmal dran.</p>
+          <ul>
+            <li><strong>„Anzahl:“</strong> <strong>„Alle“</strong> oder 10, 20 bzw. 30 Fragen je Runde. Fehlerfragen und offene Fragen kommen dabei zuerst dran. Gibt es weniger Fragen, kommen alle dran, keine doppelt.</li>
+            <li><strong>„In Reihenfolge üben (1, 2, 3 …)“</strong> ist dieselbe Einstellung wie auf der Startseite.</li>
+          </ul>
+          <p>Der Knopf <strong>„▶ … Frage(n) üben“</strong> startet die Übung mit diesen Fragen. Hast du das Fenster geschlossen, öffnet ${helpBtn('▶ Übung jetzt starten', 'success')} es wieder.</p>
         `
       },
       {
@@ -126,7 +127,7 @@ if (typeof FeuerwehrApp !== 'undefined') {
           <ul>
             <li>Die nummerierten Kästchen oben zeigen alle Fragen. Beantwortete Fragen sind markiert. Ein Tipp springt zur Frage.</li>
             <li>${helpBtn('← Zurück')} und ${helpBtn('Nächste Frage →', 'navy')} blättern.</li>
-            <li>Bei der letzten Frage erscheint ${helpBtn('🎓 Prüfung abgeben & auswerten', 'primary')}. ${helpBtn('Prüfung vorzeitig abgeben & auswerten')} gibt jederzeit ab. Sind noch Fragen offen, fragt die App nach.</li>
+            <li>Bei der letzten Frage erscheint ${helpBtn('🎓 Prüfung abgeben & auswerten', 'primary')}. Abgesetzt darunter gibt ${helpBtn('Prüfung vorzeitig abgeben & auswerten', 'danger-outline')} jederzeit ab. Vor dem Abgeben fragt die App nach, bei offenen Fragen mit deren Anzahl.</li>
             <li>Hat die Prüfung ein Zeitlimit, läuft oben rechts die Zeit (⏱). Ist sie abgelaufen, wird die Prüfung ausgewertet.</li>
             <li>Mit ${helpBtn('☆ Merken', 'bookmark')} merkst du dir Fragen auch in der Prüfung, z. B. geratene.</li>
             <li>${helpBtn('✕ Beenden')} bricht die Prüfung nach einer Rückfrage ab. Der Lernstand bleibt dann unverändert, gesetzte Sterne bleiben erhalten.</li>
