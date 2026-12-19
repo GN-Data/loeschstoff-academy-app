@@ -479,15 +479,7 @@ class FeuerwehrApp {
 
   // Wechselt den Bereich; eine laufende Übung oder Prüfung wird nach Rückfrage beendet
   switchTab(tab) {
-    if (this.session && !this.session.finished) {
-      const msg = this.session.mode === 'exam'
-        ? 'Möchtest du die laufende Prüfung wirklich abbrechen?'
-        : 'Möchtest du die laufende Übung wirklich beenden?';
-      if (!confirm(msg)) return;
-      this.stopTimer();
-      this.storage.clearRunningSession(this.session.profileId);
-      this.session = null;
-    }
+    if (!this.confirmEndRunningSession()) return;
     this.lastResult = null;
     this.currentTab = tab;
     if (tab === 'docs') {
@@ -495,6 +487,60 @@ class FeuerwehrApp {
       this.refreshOfflineDocs();
     }
     window.scrollTo({ top: 0, behavior: this.scrollBehavior() });
+    this.render();
+  }
+
+  // Fragt bei laufender Übung oder Prüfung nach und beendet sie; false, wenn abgebrochen wurde
+  confirmEndRunningSession() {
+    if (!this.session || this.session.finished) return true;
+    const msg = this.session.mode === 'exam'
+      ? 'Möchtest du die laufende Prüfung wirklich abbrechen?'
+      : 'Möchtest du die laufende Übung wirklich beenden?';
+    if (!confirm(msg)) return false;
+    this.stopTimer();
+    this.storage.clearRunningSession(this.session.profileId);
+    this.session = null;
+    return true;
+  }
+
+  // Öffnet unter dem Profil-Knopf das Schnellmenü zum Profilwechsel
+  openProfileMenu() {
+    const modalRoot = document.getElementById('modal-root');
+    if (!modalRoot) return;
+    const profiles = this.storage.getProfiles();
+    const active = this.storage.getActiveProfile();
+    modalRoot.innerHTML = `
+      <div class="modal-backdrop profile-menu-backdrop" onclick="if(event.target===this) app.closeModal()">
+        <div class="modal-box profile-menu" aria-label="Profil wechseln">
+          <div class="profile-menu-title">Profil wechseln</div>
+          ${profiles.map(p => {
+            const isAct = active && active.id === p.id;
+            const initials = p.name.split(/\s+/).map(w => w[0]).join('').toUpperCase().slice(0, 2);
+            return `
+              <button type="button" class="profile-menu-item ${isAct ? 'active' : ''}" ${isAct ? 'aria-current="true"' : ''}
+                      data-profile-id="${this.escapeHtml(p.id)}" onclick="app.chooseProfileFromMenu(this.dataset.profileId)">
+                <span class="profile-avatar" style="background:${p.color}" aria-hidden="true">${this.escapeHtml(initials)}</span>
+                <span class="profile-menu-name">${this.escapeHtml(p.name)}</span>
+                ${isAct ? '<span class="profile-menu-check" aria-hidden="true">✓</span>' : ''}
+              </button>
+            `;
+          }).join('')}
+          <button type="button" class="profile-menu-item profile-menu-manage" onclick="app.closeModal(); app.switchTab('profiles');">
+            👥 Profile verwalten
+          </button>
+        </div>
+      </div>
+    `;
+  }
+
+  // Wechselt aus dem Schnellmenü in ein anderes Profil; eine laufende Übung oder Prüfung wird vorher bestätigt beendet
+  chooseProfileFromMenu(profileId) {
+    this.closeModal();
+    const active = this.storage.getActiveProfile();
+    if (active && active.id === profileId) return;
+    if (!this.confirmEndRunningSession()) return;
+    this.lastResult = null;
+    this.storage.setActiveProfile(profileId);
     this.render();
   }
 
@@ -1421,7 +1467,7 @@ class FeuerwehrApp {
   // ==================== ÜBUNG ODER PRÜFUNG STARTEN ====================
 
   // Startet eine Übung: alle Fragen, ein Bereich oder vorgegebene Fragen (gezielt üben).
-  // Anzahl und Reihenfolge aus der Startseite gelten nur für Runden, die dort gestartet werden.
+  // Die Reihenfolge gilt für Runden von der Startseite, die Anzahl nur für "Gezielt üben" (useStartOptions).
   startPractice(customQuestions = null, customLabel = null, { useStartOptions = false } = {}) {
     const profile = this.ensureActiveProfile();
     if (!profile) return;
@@ -1457,9 +1503,9 @@ class FeuerwehrApp {
       modeLabel = `Alle Fragen (1–${catalog.questions.length})`;
     }
 
-    // Anzahl begrenzen (#185) und Reihenfolge festlegen (#188)
+    // Anzahl nur bei "Gezielt üben" begrenzen (#185, #233) und Reihenfolge festlegen (#188)
     const applyStartOptions = !Array.isArray(customQuestions) || customQuestions.length === 0 || useStartOptions;
-    if (applyStartOptions && this.practiceLimit > 0 && pool.length > this.practiceLimit) {
+    if (useStartOptions && this.practiceLimit > 0 && pool.length > this.practiceLimit) {
       pool = this.pickLimitedPracticeQuestions(pool, catalog, profile, this.practiceLimit);
       modeLabel += ` · ${pool.length} Fragen`;
     }
@@ -1523,29 +1569,33 @@ class FeuerwehrApp {
     return this.shuffleArray(pool).sort((a, b) => rank(a) - rank(b)).slice(0, limit);
   }
 
-  // Auswahl auf der Startseite: Anzahl der Fragen je Runde und feste Reihenfolge (#185, #188)
-  renderPracticeOptions() {
+  // Feste Reihenfolge für alle Übungsarten (#188); onRender zeichnet die Ansicht danach neu
+  renderPracticeOrderOption(onRender = 'app.render()') {
+    return `
+      <label class="practice-options-check">
+        <input type="checkbox" ${this.practiceOrdered ? 'checked' : ''}
+               onchange="app.practiceOrdered = this.checked; ${onRender};" />
+        In Reihenfolge üben (1, 2, 3 …)
+      </label>
+    `;
+  }
+
+  // Anzahl der Fragen je Runde, nur im Fenster "Gezielt üben" (#185, #233)
+  renderPracticeLimitOption() {
     const limits = [0, 10, 20, 30];
     return `
-      <div class="practice-options">
-        <div class="practice-options-row" role="group" aria-labelledby="practice-limit-label">
-          <span id="practice-limit-label" class="practice-options-label">Anzahl:</span>
-          <div class="quick-ranges">
-            ${limits.map(n => `
-              <button type="button" class="chip-btn ${this.practiceLimit === n ? 'active' : ''}" aria-pressed="${this.practiceLimit === n}"
-                      onclick="app.practiceLimit=${n}; app.render();">${n === 0 ? 'Alle' : n}</button>
-            `).join('')}
-          </div>
+      <div class="practice-options-row" role="group" aria-labelledby="practice-limit-label">
+        <span id="practice-limit-label" class="practice-options-label">Anzahl:</span>
+        <div class="quick-ranges">
+          ${limits.map(n => `
+            <button type="button" class="chip-btn ${this.practiceLimit === n ? 'active' : ''}" aria-pressed="${this.practiceLimit === n}"
+                    onclick="app.practiceLimit=${n}; app.openTargetedPracticeModal();">${n === 0 ? 'Alle' : n}</button>
+          `).join('')}
         </div>
-        <label class="practice-options-check">
-          <input type="checkbox" ${this.practiceOrdered ? 'checked' : ''}
-                 onchange="app.practiceOrdered = this.checked; app.render();" />
-          In Reihenfolge üben (1, 2, 3 …)
-        </label>
-        ${this.practiceLimit > 0 ? `
-          <div class="practice-options-hint">Fehlerfragen und offene Fragen kommen zuerst dran.</div>
-        ` : ''}
       </div>
+      ${this.practiceLimit > 0 ? `
+        <div class="practice-options-hint">Fehlerfragen und offene Fragen kommen zuerst dran.</div>
+      ` : ''}
     `;
   }
 
@@ -1584,7 +1634,6 @@ class FeuerwehrApp {
     if (!profile || !catalog || !modalRoot) return;
 
     const { defs, questions } = this.getTargetedSelection(catalog, profile);
-    // Die Anzahl aus der Startseite gilt auch hier (#185)
     const playCount = this.practiceLimit > 0 ? Math.min(questions.length, this.practiceLimit) : questions.length;
     modalRoot.innerHTML = `
       <div class="modal-backdrop" onclick="if(event.target===this) app.closeModal()">
@@ -1608,6 +1657,10 @@ class FeuerwehrApp {
           </div>
           <div class="targeted-list-total">
             Zusammen: <strong>${questions.length}</strong> Frage(n)${playCount < questions.length ? ` · davon ${playCount} in dieser Runde` : ''}
+          </div>
+          <div class="practice-options">
+            ${this.renderPracticeLimitOption()}
+            ${this.renderPracticeOrderOption('app.render(); app.openTargetedPracticeModal()')}
           </div>
           <div style="display:flex; gap:10px;">
             <button class="btn btn-outline" style="flex:1" onclick="app.closeModal()">Abbrechen</button>
@@ -2903,7 +2956,7 @@ class FeuerwehrApp {
                     aria-label="Design: ${themeLabel}. Umschalten">
               <span aria-hidden="true">${themeIcon}</span><span class="theme-label" aria-hidden="true">${themeLabel}</span>
             </button>
-            <button class="profile-pill" onclick="app.switchTab('profiles')" title="Profil wechseln oder verwalten"
+            <button class="profile-pill" onclick="app.openProfileMenu()" title="Profil wechseln oder verwalten" aria-haspopup="dialog"
                     aria-label="Profil: ${activeProfile ? this.escapeHtml(activeProfile.name) : 'kein Profil'}. Wechseln oder verwalten">
               <span class="profile-avatar" style="background:${activeProfile ? activeProfile.color : '#64748B'}" aria-hidden="true">
                 ${this.escapeHtml(initials)}
@@ -3323,7 +3376,10 @@ class FeuerwehrApp {
                   </div>
                 </label>
               </div>
-              ${this.renderPracticeOptions()}
+              <div class="practice-options">
+                ${this.renderPracticeOrderOption()}
+                <div class="practice-options-hint">Gilt für alle drei Übungsarten.</div>
+              </div>
             </div>
 
             <button class="btn btn-success btn-block" onclick="app.startPractice()">
@@ -3334,8 +3390,7 @@ class FeuerwehrApp {
           <!-- PRÜFUNGSMODUS -->
           <div class="mode-card exam-card">
             <div>
-              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-                <span class="badge badge-red">Ernstfall-Simulation</span>
+              <div style="display:flex; justify-content:flex-end; align-items:center; margin-bottom:8px;">
                 <span style="font-size:0.78rem; color:var(--text-muted); font-weight:700;">Auswertung am Ende</span>
               </div>
               <h3 style="margin:0 0 4px 0; font-size:1.15rem;">🎓 Prüfungssimulation</h3>
@@ -3444,14 +3499,14 @@ class FeuerwehrApp {
 
       <div class="question-card">
         <div class="question-meta-row">
-          <span class="question-number-tag">Katalog-Frage Nr. ${item.questionNumber}</span>
-          <span style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-            <span class="badge badge-slate">
-              ${totalCorrectAnswers > 1 ? `Multiple-Choice (${totalCorrectAnswers} richtige Antworten)` : '1 richtige Antwort'}
-            </span>
-            ${this.renderBookmarkButton(s.catalogId, item.questionNumber)}
-            ${this.renderReportButton(s.catalogId, item.questionNumber)}
+          <span class="question-number-tag">Frage Nr. ${item.questionNumber}</span>
+          ${this.renderBookmarkButton(s.catalogId, item.questionNumber)}
+        </div>
+        <div class="question-meta-row question-meta-sub">
+          <span class="badge badge-slate">
+            ${totalCorrectAnswers > 1 ? `Multiple-Choice (${totalCorrectAnswers} richtige Antworten)` : '1 richtige Antwort'}
           </span>
+          ${this.renderReportButton(s.catalogId, item.questionNumber)}
         </div>
 
         <h2 class="question-text" tabindex="-1">${this.escapeHtml(item.question)}</h2>
@@ -3459,7 +3514,7 @@ class FeuerwehrApp {
         ${item.image ? `
           <div class="question-image-wrap" style="margin:12px 0 16px 0; text-align:center;">
             <img src="${this.escapeHtml(item.image)}" alt="Fragenbild"
-                 onclick="app.openImageLightbox(this.src, 'Katalog-Frage Nr. ${item.questionNumber}')"
+                 onclick="app.openImageLightbox(this.src, 'Frage Nr. ${item.questionNumber}')"
                  style="max-width:100%; max-height:260px; border-radius:12px; border:2px solid var(--border-color); box-shadow:0 2px 8px rgba(0,0,0,0.12); cursor:zoom-in;" />
             <div style="font-size:0.75rem; color:var(--text-muted); margin-top:4px;">🔍 Antippen zum Vergrößern</div>
           </div>
@@ -3549,8 +3604,9 @@ class FeuerwehrApp {
             `}
           </div>
 
-          <div style="margin-top:12px; text-align:center;">
-            <button class="btn btn-outline btn-sm" onclick="app.finishExam(false)">
+          <!-- Deutlich abgesetzt, damit niemand beim Blättern versehentlich abgibt (#233) -->
+          <div class="exam-early-submit">
+            <button class="btn btn-danger-outline btn-sm" onclick="app.finishExam(false)">
               Prüfung vorzeitig abgeben & auswerten
             </button>
           </div>

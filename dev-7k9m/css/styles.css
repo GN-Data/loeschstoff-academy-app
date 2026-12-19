@@ -681,7 +681,7 @@ html, body {
   border-color: var(--fw-red);
 }
 
-/* Anzahl und Reihenfolge der Übung (#185, #188) */
+/* Reihenfolge (alle Übungsarten) und Anzahl (nur "Gezielt üben") der Übung (#185, #188, #233) */
 .practice-options {
   display: flex;
   flex-direction: column;
@@ -750,6 +750,11 @@ html, body {
   margin-bottom: 12px;
 }
 
+.question-meta-sub {
+  justify-content: flex-start;
+  margin-top: -4px;
+}
+
 .question-number-tag {
   background: #334155;
   color: #FFFFFF;
@@ -760,6 +765,14 @@ html, body {
 }
 
 /* Fragetext bekommt nach einem Fragenwechsel den Fokus (#172); kein Rahmen, weil er nicht bedienbar ist */
+/* "Vorzeitig abgeben" mit Abstand und Trennlinie unter Zurück/Weiter, gegen versehentliches Antippen (#233) */
+.exam-early-submit {
+  margin-top: 28px;
+  padding-top: 16px;
+  border-top: 1px dashed var(--border-color);
+  text-align: center;
+}
+
 .question-text:focus {
   outline: none;
 }
@@ -1249,6 +1262,76 @@ html, body {
   align-items: center;
   justify-content: center;
   padding: 16px;
+}
+
+/* Profil-Schnellmenü unter dem Profil-Knopf in der Kopfzeile (#233) */
+.modal-backdrop.profile-menu-backdrop {
+  align-items: flex-start;
+  justify-content: flex-end;
+  padding: calc(64px + env(safe-area-inset-top, 0px)) 12px 12px 12px;
+  background: rgba(15, 23, 42, 0.35);
+  backdrop-filter: none;
+}
+
+.modal-box.profile-menu {
+  max-width: 300px;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.profile-menu-title {
+  font-size: 0.74rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+  padding: 6px 10px 4px 10px;
+}
+
+.profile-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 6px 10px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-main);
+  font-size: 0.92rem;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+
+.profile-menu-item:hover {
+  background: var(--bg-subtle);
+}
+
+.profile-menu-item.active {
+  background: var(--bg-selected-red);
+}
+
+.profile-menu-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.profile-menu-check {
+  color: var(--success-label);
+  font-weight: 800;
+}
+
+.profile-menu-manage {
+  margin-top: 4px;
+  border-top: 1px solid var(--border-color);
+  border-radius: 0 0 var(--radius-sm) var(--radius-sm);
 }
 
 .modal-box {
