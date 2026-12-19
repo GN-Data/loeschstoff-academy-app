@@ -681,6 +681,48 @@ html, body {
   border-color: var(--fw-red);
 }
 
+/* Anzahl und Reihenfolge der Übung (#185, #188) */
+.practice-options {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+}
+
+.practice-options-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.practice-options-row .quick-ranges {
+  margin-top: 0;
+}
+
+.practice-options-label,
+.practice-options-check {
+  font-size: 0.86rem;
+  font-weight: 700;
+}
+
+.practice-options-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.practice-options-hint {
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
 /* ==================== QUESTION & ANSWER SLOTS (A, B, C, D) ==================== */
 .quiz-topbar {
   display: flex;

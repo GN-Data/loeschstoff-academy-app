@@ -52,6 +52,8 @@ class FeuerwehrApp {
     this.rangeFrom = null;
     this.rangeTo = null;
     this.targetedLists = { wrong: false, unseen: false, practicedOnce: false, bookmarked: false };
+    this.practiceLimit = 0; // Höchstzahl Fragen je Runde; 0 = alle (#185)
+    this.practiceOrdered = false; // Fragen nach Nummer statt gemischt (#188)
 
     // Laufende Übung oder Prüfung
     this.session = null;
@@ -1418,8 +1420,9 @@ class FeuerwehrApp {
 
   // ==================== ÜBUNG ODER PRÜFUNG STARTEN ====================
 
-  // Startet eine Übung: alle Fragen, ein Bereich oder vorgegebene Fragen (gezielt üben)
-  startPractice(customQuestions = null, customLabel = null) {
+  // Startet eine Übung: alle Fragen, ein Bereich oder vorgegebene Fragen (gezielt üben).
+  // Anzahl und Reihenfolge aus der Startseite gelten nur für Runden, die dort gestartet werden.
+  startPractice(customQuestions = null, customLabel = null, { useStartOptions = false } = {}) {
     const profile = this.ensureActiveProfile();
     if (!profile) return;
 
@@ -1454,9 +1457,21 @@ class FeuerwehrApp {
       modeLabel = `Alle Fragen (1–${catalog.questions.length})`;
     }
 
-    // Fragen und Antworten mischen und Sitzung anlegen
+    // Anzahl begrenzen (#185) und Reihenfolge festlegen (#188)
+    const applyStartOptions = !Array.isArray(customQuestions) || customQuestions.length === 0 || useStartOptions;
+    if (applyStartOptions && this.practiceLimit > 0 && pool.length > this.practiceLimit) {
+      pool = this.pickLimitedPracticeQuestions(pool, catalog, profile, this.practiceLimit);
+      modeLabel += ` · ${pool.length} Fragen`;
+    }
+    if (applyStartOptions && this.practiceOrdered) {
+      pool.sort((a, b) => a.number - b.number);
+      modeLabel += ' · in Reihenfolge';
+    } else {
+      pool = this.shuffleArray(pool);
+    }
+
+    // Antworten mischen und Sitzung anlegen
     this.storage.markCatalogOpened(catalog.id);
-    pool = this.shuffleArray(pool);
 
     const items = pool.map(q => {
       const shuffledAnswers = this.shuffleArray(
@@ -1498,6 +1513,42 @@ class FeuerwehrApp {
     this.render();
   }
 
+  // Wählt höchstens limit Fragen: zuerst Fehlerfragen, dann offene, dann die übrigen; innerhalb jeder Gruppe zufällig (#185)
+  pickLimitedPracticeQuestions(pool, catalog, profile, limit) {
+    const stats = this.storage.getCatalogStatsForProfile(catalog.id, profile);
+    const wrong = new Set(stats.wrongQuestionNumbers);
+    const unseen = new Set(stats.unseenQuestionNumbers);
+    const rank = q => (wrong.has(q.number) ? 0 : unseen.has(q.number) ? 1 : 2);
+    // sort ist stabil: die zufällige Reihenfolge bleibt innerhalb einer Gruppe erhalten
+    return this.shuffleArray(pool).sort((a, b) => rank(a) - rank(b)).slice(0, limit);
+  }
+
+  // Auswahl auf der Startseite: Anzahl der Fragen je Runde und feste Reihenfolge (#185, #188)
+  renderPracticeOptions() {
+    const limits = [0, 10, 20, 30];
+    return `
+      <div class="practice-options">
+        <div class="practice-options-row" role="group" aria-labelledby="practice-limit-label">
+          <span id="practice-limit-label" class="practice-options-label">Anzahl:</span>
+          <div class="quick-ranges">
+            ${limits.map(n => `
+              <button type="button" class="chip-btn ${this.practiceLimit === n ? 'active' : ''}" aria-pressed="${this.practiceLimit === n}"
+                      onclick="app.practiceLimit=${n}; app.render();">${n === 0 ? 'Alle' : n}</button>
+            `).join('')}
+          </div>
+        </div>
+        <label class="practice-options-check">
+          <input type="checkbox" ${this.practiceOrdered ? 'checked' : ''}
+                 onchange="app.practiceOrdered = this.checked; app.render();" />
+          In Reihenfolge üben (1, 2, 3 …)
+        </label>
+        ${this.practiceLimit > 0 ? `
+          <div class="practice-options-hint">Fehlerfragen und offene Fragen kommen zuerst dran.</div>
+        ` : ''}
+      </div>
+    `;
+  }
+
   // ==================== GEZIELT ÜBEN: 4 LISTEN ====================
 
   // Die vier Listen für "Gezielt üben" mit ihren Fragennummern
@@ -1533,6 +1584,8 @@ class FeuerwehrApp {
     if (!profile || !catalog || !modalRoot) return;
 
     const { defs, questions } = this.getTargetedSelection(catalog, profile);
+    // Die Anzahl aus der Startseite gilt auch hier (#185)
+    const playCount = this.practiceLimit > 0 ? Math.min(questions.length, this.practiceLimit) : questions.length;
     modalRoot.innerHTML = `
       <div class="modal-backdrop" onclick="if(event.target===this) app.closeModal()">
         <div class="modal-box" style="max-width:440px;">
@@ -1554,12 +1607,12 @@ class FeuerwehrApp {
             `).join('')}
           </div>
           <div class="targeted-list-total">
-            Zusammen: <strong>${questions.length}</strong> Frage(n)
+            Zusammen: <strong>${questions.length}</strong> Frage(n)${playCount < questions.length ? ` · davon ${playCount} in dieser Runde` : ''}
           </div>
           <div style="display:flex; gap:10px;">
             <button class="btn btn-outline" style="flex:1" onclick="app.closeModal()">Abbrechen</button>
             <button class="btn btn-success" style="flex:2" onclick="app.startTargetedPractice()" ${questions.length === 0 ? 'disabled' : ''}>
-              ▶ ${questions.length} Frage(n) üben
+              ▶ ${playCount} Frage(n) üben
             </button>
           </div>
         </div>
@@ -1583,7 +1636,7 @@ class FeuerwehrApp {
     if (questions.length === 0) return;
     const label = defs.filter(d => this.targetedLists[d.key]).map(d => d.label.replace(/^\S+\s/, '')).join(' + ');
     this.closeModal();
-    this.startPractice(questions, `Gezielt: ${label}`);
+    this.startPractice(questions, `Gezielt: ${label}`, { useStartOptions: true });
   }
 
   // Stern-Button für die Merkliste
@@ -2554,47 +2607,54 @@ class FeuerwehrApp {
 
   // ==================== FENSTER NEUES PROFIL (OHNE DIENSTGRAD) ====================
 
-  // Öffnet das Fenster "+ Neues Profil" mit zufällig vorgewählter Farbe
-  openCreateProfileModal() {
+  // Öffnet das Fenster "+ Neues Profil" mit zufällig vorgewählter Farbe,
+  // mit profileId dasselbe Fenster zum Ändern von Name und Farbe (#191)
+  openCreateProfileModal(profileId = null) {
     const modalRoot = document.getElementById('modal-root');
     if (!modalRoot) return;
 
-    const AVATAR_COLORS = window.PROFILE_PICKER_COLORS;
-    let selectedColor = AVATAR_COLORS[Math.floor(Math.random() * AVATAR_COLORS.length)];
+    const editProfile = profileId ? this.storage.getProfiles().find(p => p.id === profileId) : null;
+    if (profileId && !editProfile) return;
 
-    // Zeichnet das Fenster; die gewählte Farbe liegt in window._pickedProfileColor für confirmCreateProfile
-    const renderModal = () => {
-      modalRoot.innerHTML = `
-        <div class="modal-backdrop" onclick="if(event.target===this) app.closeModal()">
-          <div class="modal-box">
-            <h3 style="margin:0 0 6px 0; font-size:1.2rem;">👤 Neues Profil anlegen</h3>
-            <p style="margin:0 0 16px 0; font-size:0.86rem; color:var(--text-muted);">
-              Lege dein persönliches Profil an, um deinen individuellen Lernfortschritt und deine Prüfungsergebnisse zu speichern.
-            </p>
-            <div class="input-group" style="margin-bottom:14px;">
-              <label>Profilname</label>
-              <input type="text" id="new-profile-name" class="form-input" placeholder="z. B. Max Mustermann" autofocus
-                     onkeydown="if(event.key==='Enter') app.confirmCreateProfile()" />
-            </div>
-            <div class="input-group" style="margin-bottom:18px;">
-              ${this.renderColorRadios('new-profile-color', AVATAR_COLORS, selectedColor, 'window._pickedProfileColor = this.value;')}
-            </div>
-            <div style="display:flex; gap:10px;">
-              <button class="btn btn-outline" style="flex:1" onclick="app.closeModal()">Abbrechen</button>
-              <button class="btn btn-primary" style="flex:2" onclick="app.confirmCreateProfile()">Profil erstellen</button>
-            </div>
+    const AVATAR_COLORS = window.PROFILE_PICKER_COLORS;
+    // Alte Profile können eine Farbe außerhalb der Auswahl haben; dann ist keine Farbe markiert, bis eine gewählt wird
+    const selectedColor = editProfile
+      ? editProfile.color
+      : AVATAR_COLORS[Math.floor(Math.random() * AVATAR_COLORS.length)];
+    const idArg = editProfile ? `'${this.escapeHtml(editProfile.id)}'` : '';
+
+    // Die gewählte Farbe liegt in window._pickedProfileColor für confirmCreateProfile
+    modalRoot.innerHTML = `
+      <div class="modal-backdrop" onclick="if(event.target===this) app.closeModal()">
+        <div class="modal-box">
+          <h3 style="margin:0 0 6px 0; font-size:1.2rem;">${editProfile ? '✏️ Profil bearbeiten' : '👤 Neues Profil anlegen'}</h3>
+          <p style="margin:0 0 16px 0; font-size:0.86rem; color:var(--text-muted);">
+            ${editProfile
+              ? 'Ändere Name und Farbe. Lernstand und Verlauf bleiben erhalten.'
+              : 'Lege dein persönliches Profil an, um deinen individuellen Lernfortschritt und deine Prüfungsergebnisse zu speichern.'}
+          </p>
+          <div class="input-group" style="margin-bottom:14px;">
+            <label for="new-profile-name">Profilname</label>
+            <input type="text" id="new-profile-name" class="form-input" placeholder="z. B. Max Mustermann" maxlength="60" autofocus
+                   value="${editProfile ? this.escapeHtml(editProfile.name) : ''}"
+                   onkeydown="if(event.key==='Enter') app.confirmCreateProfile(${idArg})" />
+          </div>
+          <div class="input-group" style="margin-bottom:18px;">
+            ${this.renderColorRadios('new-profile-color', AVATAR_COLORS, selectedColor, 'window._pickedProfileColor = this.value;')}
+          </div>
+          <div style="display:flex; gap:10px;">
+            <button class="btn btn-outline" style="flex:1" onclick="app.closeModal()">Abbrechen</button>
+            <button class="btn btn-primary" style="flex:2" onclick="app.confirmCreateProfile(${idArg})">${editProfile ? 'Speichern' : 'Profil erstellen'}</button>
           </div>
         </div>
-      `;
-      window._pickedProfileColor = selectedColor;
-      setTimeout(() => document.getElementById('new-profile-name')?.focus(), 50);
-    };
-
-    renderModal();
+      </div>
+    `;
+    window._pickedProfileColor = selectedColor;
+    setTimeout(() => document.getElementById('new-profile-name')?.focus(), 50);
   }
 
-  // Legt das Profil aus dem Fenster an
-  confirmCreateProfile() {
+  // Legt das Profil aus dem Fenster an bzw. speichert Name und Farbe eines vorhandenen Profils
+  confirmCreateProfile(profileId = null) {
     const nameInput = document.getElementById('new-profile-name');
     const name = nameInput?.value.trim();
     if (!name) {
@@ -2603,7 +2663,11 @@ class FeuerwehrApp {
       return;
     }
     const color = window._pickedProfileColor || '#DC2626';
-    this.storage.createProfile(name, color);
+    if (profileId) {
+      this.storage.updateProfile(profileId, { name, color });
+    } else {
+      this.storage.createProfile(name, color);
+    }
     this.closeModal();
     this.render();
   }
@@ -3259,6 +3323,7 @@ class FeuerwehrApp {
                   </div>
                 </label>
               </div>
+              ${this.renderPracticeOptions()}
             </div>
 
             <button class="btn btn-success btn-block" onclick="app.startPractice()">
@@ -3920,7 +3985,7 @@ class FeuerwehrApp {
 
   // ==================== ANSICHT 5: PROFILE VERWALTEN (OHNE DIENSTGRAD) ====================
 
-  // Profile verwalten: wechseln, anlegen, löschen, sichern und Sicherung einspielen; eigenes Branding ändern
+  // Profile verwalten: wechseln, anlegen, bearbeiten, löschen, sichern und Sicherung einspielen; eigenes Branding ändern
   renderProfilesView() {
     const profiles = this.storage.getProfiles();
     const active = this.storage.getActiveProfile();
@@ -4023,6 +4088,13 @@ class FeuerwehrApp {
                       Lernstand: ${pStats ? `${pStats.masteredPercent}% (${pStats.masteredCount}/${pStats.totalQuestions})` : 'Kein Katalog sichtbar'} · Prüfungen: ${examsCount}
                     </div>
                   </div>
+                  <button class="btn btn-outline btn-sm"
+                          title="Profil bearbeiten"
+                          aria-label="Profil ${this.escapeHtml(p.name)} bearbeiten"
+                          data-profile-id="${this.escapeHtml(p.id)}"
+                          onclick="event.stopPropagation(); app.openCreateProfileModal(this.dataset.profileId)">
+                    ✏️
+                  </button>
                   ${profiles.length > 1 ? `
                     <button class="btn btn-outline btn-sm"
                             title="Profil löschen"
@@ -4731,6 +4803,11 @@ class FeuerwehrApp {
               <button class="btn btn-primary btn-sm" onclick="app.copyInvite('${mode}', true)">
                 📋 Link + PIN kopieren
               </button>
+              ${navigator.share ? `
+                <button class="btn btn-navy btn-sm" onclick="app.shareInvite('${mode}')">
+                  📤 Teilen
+                </button>
+              ` : ''}
             ` : `
               <button class="btn btn-primary btn-sm" onclick="app.renewInvitePin('${mode}')">
                 Neue PIN erstellen
@@ -4796,14 +4873,34 @@ class FeuerwehrApp {
     return `${baseUrl}?token=${encodeURIComponent(token)}${brandSuffix}`;
   }
 
-  // Kopiert Link und PIN mit Ablaufzeit als fertigen Text; ohne Zwischenablage zum Abschreiben anzeigen
-  copyInviteWithPin(token, secret, brandingMode = 'standard') {
+  // Baut den Einladungstext aus Link und PIN mit Ablaufzeit (zum Kopieren und Teilen)
+  buildInviteMessage(token, secret, brandingMode = 'standard') {
     const url = this.buildInviteUrl(token, brandingMode);
     const pin = `${secret.value} (gültig bis ${this.formatInviteExpiry(secret.expiresAt)} Uhr)`;
     const modeNote = brandingMode === 'custom'
       ? '\n(Neutraler Link – du kannst beim ersten Start deine eigene Feuerwehr einrichten.)'
       : '';
-    const fullText = `Hier ist dein Zugangslink zur LÖSCHSTOFF ACADEMY:\n${url}\n\nDeine Zugangs-PIN: ${pin}${modeNote}`;
+    return { url, pin, text: `Hier ist dein Zugangslink zur LÖSCHSTOFF ACADEMY:\n${url}\n\nDeine Zugangs-PIN: ${pin}${modeNote}` };
+  }
+
+  // Öffnet das Teilen-Menü des Handys mit Link und PIN (#192); ein Abbruch zeigt nichts, ein Fehler fällt aufs Kopieren zurück
+  async shareInvite(brandingMode) {
+    const inv = this.storage.getInviteByMode(brandingMode);
+    const secret = inv ? this.storage.getCurrentInviteSecret(inv) : null;
+    if (!secret) return;
+    const mode = inv.brandingMode === 'custom' ? 'custom' : 'standard';
+    const { text } = this.buildInviteMessage(inv.key, secret, mode);
+    try {
+      await navigator.share({ title: 'LÖSCHSTOFF ACADEMY – Einladung', text });
+    } catch (err) {
+      if (err && err.name === 'AbortError') return;
+      this.copyInviteWithPin(inv.key, secret, mode);
+    }
+  }
+
+  // Kopiert Link und PIN mit Ablaufzeit als fertigen Text; ohne Zwischenablage zum Abschreiben anzeigen
+  copyInviteWithPin(token, secret, brandingMode = 'standard') {
+    const { url, pin, text: fullText } = this.buildInviteMessage(token, secret, brandingMode);
 
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(fullText).then(() => {
