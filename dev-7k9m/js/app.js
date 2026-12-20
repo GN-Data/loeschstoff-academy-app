@@ -3390,35 +3390,32 @@ class FeuerwehrApp {
           <!-- PRÜFUNGSMODUS -->
           <div class="mode-card exam-card">
             <div>
-              <div style="display:flex; justify-content:flex-end; align-items:center; margin-bottom:8px;">
-                <span style="font-size:0.78rem; color:var(--text-muted); font-weight:700;">Auswertung am Ende</span>
-              </div>
-              <h3 style="margin:0 0 4px 0; font-size:1.15rem;">🎓 Prüfungssimulation</h3>
-              <div class="catalog-label" style="margin:0 0 8px 0;">${this.escapeHtml(activeCatalog.icon || '🚒')} ${this.escapeHtml(activeCatalog.title)}</div>
-              <p style="margin:0 0 14px 0; font-size:0.84rem; color:var(--text-muted); line-height:1.4;">
+              <h3 style="margin:0 0 6px 0; font-size:1.3rem;">🎓 Prüfungssimulation</h3>
+              <div class="catalog-label" style="margin:0 0 10px 0; font-size:0.95rem;">${this.escapeHtml(activeCatalog.icon || '🚒')} ${this.escapeHtml(activeCatalog.title)}</div>
+              <p style="margin:0 0 16px 0; font-size:0.95rem; color:var(--text-muted); line-height:1.45;">
                 Übe unter echten Prüfungsbedingungen wie beim schriftlichen Leistungsnachweis. Während des Tests gibt es keine Hilfe – erst bei Abgabe folgt die Endauswertung!
               </p>
 
-              <div style="background:var(--bg-selected-red); border:1px solid var(--border-selected-red); border-radius:var(--radius-md); padding:12px 14px; margin-bottom:14px;">
-                <div style="font-size:0.8rem; font-weight:800; color:var(--exam-box-title); text-transform:uppercase; margin-bottom:8px;">
+              <div style="background:var(--bg-selected-red); border:1px solid var(--border-selected-red); border-radius:var(--radius-md); padding:14px 16px; margin-bottom:16px;">
+                <div style="font-size:0.88rem; font-weight:800; color:var(--exam-box-title); text-transform:uppercase; margin-bottom:8px;">
                   Prüfungsbedingungen
                 </div>
-                <div style="display:flex; justify-content:space-between; font-size:0.86rem; padding:4px 0; border-bottom:1px dashed var(--border-selected-red);">
+                <div style="display:flex; justify-content:space-between; font-size:0.98rem; padding:6px 0; border-bottom:1px dashed var(--border-selected-red);">
                   <span>Zufällige Fragen:</span>
                   <strong>${Math.min(activeCatalog.examConfig?.questionCount || 50, maxQ)} aus ${maxQ} Fragen</strong>
                 </div>
-                <div style="display:flex; justify-content:space-between; font-size:0.86rem; padding:4px 0; border-bottom:1px dashed var(--border-selected-red);">
+                <div style="display:flex; justify-content:space-between; font-size:0.98rem; padding:6px 0; border-bottom:1px dashed var(--border-selected-red);">
                   <span>Bestehensgrenze:</span>
                   <strong>mind. ${activeCatalog.examConfig?.passPercentage || 75}% richtig</strong>
                 </div>
-                <div style="display:flex; justify-content:space-between; font-size:0.86rem; padding:4px 0;">
+                <div style="display:flex; justify-content:space-between; font-size:0.98rem; padding:6px 0;">
                   <span>Zeitlimit:</span>
                   <strong>${activeCatalog.examConfig?.timeLimitMinutes ? activeCatalog.examConfig.timeLimitMinutes + ' Minuten' : 'Kein Zeitlimit'}</strong>
                 </div>
               </div>
 
               ${stats?.lastExam ? `
-                <div style="font-size:0.8rem; color:var(--text-muted); margin-bottom:8px;">
+                <div style="font-size:0.92rem; color:var(--text-muted); margin-bottom:10px;">
                   Letzte Prüfung: <strong style="color:${stats.lastExam.passed ? 'var(--success-label)' : 'var(--danger-label)'}">
                     ${stats.lastExam.percentage}% (${stats.lastExam.passed ? 'Bestanden' : 'Nicht bestanden'})
                   </strong>
