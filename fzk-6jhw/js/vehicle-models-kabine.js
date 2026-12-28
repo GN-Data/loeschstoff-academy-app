@@ -166,6 +166,10 @@
       for (const z of [-1.02, 1.02]) b.box(0.47, 0.36, 0.02, COLORS.black, [0.725, 0.18, z]);
       chequer(b, 2.02, 0.34, (u, v) => [0.489, 0.01 + v, -1.01 + u], 0.065);
       for (const z of [0.32, -0.2, -0.72]) crate(b, 0.38, 0.25, 0.46, [0.725, 0.15, z]);
+      // Holzbrett unter den Warnblinkleuchten
+      b.box(0.24, 0.012, 0.36, 0xd9ab72, [0.725, 0.042, 0.32]);
+      // Halter des Wagenhebers
+      b.box(0.16, 0.012, 0.2, COLORS.black, [0.72, 0.022, 0.85]);
       // Hochgeklappte Sitzfläche und Lehnen mit Kopfstützen
       const lid = b.empty();
       lid.box(0.11, 0.44, 2.04, SEAT, [0, 0.22, 0]).box(0.012, 0.4, 1.98, 0xb9bfc6, [-0.06, 0.22, 0]);
@@ -258,14 +262,6 @@
       b.cyl(0.02, 0.02, COLORS.black, [0, 0.215, 0], undefined, { seg: 14 });
     },
 
-    // Zusammengeklapptes Warndreieck mit rotem Fuß
-    'warning-triangle-folded'(b) {
-      for (const [z, turn] of [[0, -4], [0.02, 3]]) b.box(0.4, 0.05, 0.014, z ? COLORS.red : ORANGE, [0, z, z], [0, 0, turn]);
-      b.box(0.36, 0.014, 0.004, REFLEX, [0, 0.02, 0.03], [0, 0, 3]);
-      b.cyl(0.05, 0.03, COLORS.red, [0.1, -0.02, 0.045], undefined, { seg: 24 }).ring(0.03, 0.004, COLORS.darkRed, [0.1, -0.02, 0.061]);
-      for (const s of [-1, 1]) b.box(0.16, 0.012, 0.012, COLORS.steel, [0.02 * s, -0.05, 0.03], [0, 0, s * 14]);
-    },
-
     // Anhaltestab: runde Scheibe mit rotem Ring und Leuchte, weißer Griff
     'stop-paddle'(b) {
       b.cyl(0.085, 0.018, COLORS.white, [0, 0.07, 0], undefined, { seg: 32 }).ring(0.072, 0.011, COLORS.red, [0, 0.07, 0.008]).cyl(0.046, 0.034, 0xa3172a, [0, 0.07, 0], undefined, { seg: 26 });
@@ -287,13 +283,12 @@
     },
 
 
-    // Kühlerschutzmatte, schwarzes Planenstück, zusammengelegt; im Vorschaubild ausgebreitet mit zehn Löchern und Haken
+    // Kühlerschutzmatte, schwarzes Planenstück, länglich zusammengerollt; im Vorschaubild ausgebreitet mit zehn Löchern und Haken
     'radiator-mat'(b, preview = false) {
       if (!preview) {
-        cloth(b, [0.34, 0.05, 0.2], COLORS.black, [0, -0.03, 0]);
-        cloth(b, [0.33, 0.045, 0.19], DARK, [0, 0.008, 0]);
-        cloth(b, [0.3, 0.04, 0.17], COLORS.black, [0.01, 0.04, 0.005], { r: [0, 4, 0] });
-        for (const x of [-0.13, 0.13]) b.ring(0.012, 0.003, COLORS.steel, [x, 0.01, 0.105]);
+        b.cyl(0.045, 0.44, DARK, [0, 0, 0], [0, 90, 0], { seg: 26 }).box(0.44, 0.006, 0.03, COLORS.black, [0, 0.03, 0.034], [45, 0, 0]);
+        for (const s of [-1, 1]) for (const r of [0.014, 0.027, 0.04]) b.ring(r, 0.003, COLORS.black, [s * 0.221, 0, 0], [0, 90, 0]);
+        for (const x of [-0.13, 0.13]) b.ring(0.046, 0.004, COLORS.black, [x, 0, 0], [0, 90, 0]);
         return;
       }
       const holes = [];
@@ -303,15 +298,13 @@
       for (const s of [-1, 1]) b.tube([[0.41, s * 0.29, 0.008], [0.43, s * 0.32, 0.012], [0.425, s * 0.35, 0.01], [0.405, s * 0.335, 0.008]], 0.005, COLORS.steel).cyl(0.008, 0.03, COLORS.steel, [-0.41, s * 0.31, 0], [90, 0, 0], { seg: 10 });
     },
 
-    // Wagenheber: roter Stempelwagenheber mit gewölbter Sechskantkappe und Pumpe, daneben die Pumpstange mit schwarz-rotem Griff
+    // Wagenheber: roter Stempelwagenheber mit gewölbter Sechskantkappe und Pumpe
     'bottle-jack'(b) {
-      const x = -0.05;
+      const x = 0;
       b.box(0.14, 0.03, 0.13, COLORS.red, [x, -0.1, 0]).box(0.11, 0.025, 0.1, COLORS.red, [x, -0.075, 0]).cyl(0.045, 0.12, COLORS.red, [x, -0.01, 0], [90, 0, 0], { seg: 26 }).cyl(0.047, 0.03, DARK, [x, -0.02, 0], [90, 0, 0], { seg: 26 });
       b.cyl(0.055, 0.035, COLORS.red, [x, 0.06, 0], [90, 0, 0], { seg: 26 }).cyl(0.052, 0.022, COLORS.red, [x, 0.088, 0], [90, 0, 0], { seg: 6 }).cyl(0.036, 0.016, COLORS.red, [x, 0.106, 0], [90, 0, 0], { front: 0.028, seg: 22 });
       // Pumpe mit Kolben und Aufnahme der Stange
       b.cyl(0.018, 0.06, COLORS.red, [x + 0.045, -0.05, 0.05], [90, 0, 0], { seg: 16 }).cyl(0.008, 0.12, COLORS.steel, [x + 0.045, 0.01, 0.05], [90, 0, 0], { seg: 12 }).box(0.05, 0.02, 0.02, COLORS.steel, [x + 0.045, 0.02, 0.055]).cyl(0.012, 0.02, COLORS.steel, [x + 0.045, -0.02, 0.05], [90, 0, 0], { seg: 6 });
-      b.cyl(0.011, 0.36, COLORS.steel, [0.1, 0.06, 0.03], [90, 0, 0], { seg: 12 });
-      for (let i = 0; i < 6; i++) b.cyl(0.018, 0.02, i % 2 ? COLORS.red : COLORS.black, [0.1, 0.17 + i * 0.02, 0.03], [90, 0, 0], { seg: 14 });
     },
 
     // Kfz-Verbandskasten: weiche schwarze Tasche in Folie mit weißem Kreuz im Umriss
@@ -327,13 +320,18 @@
       for (const s of [-1, 1]) b.tube([[s * 0.122, -0.05, 0.02], [s * 0.128, 0, 0.03], [s * 0.12, 0.05, 0.02]], 0.004, COLORS.foil);
     },
 
-    // Eiskratzer, Abzieher mit Schwamm und Teleskopstange
+    // Eiskratzer und Abzieher mit Schwamm
     'ice-scraper-set'(b) {
       plate(b, [[-0.07, 0.15], [0.07, 0.15], [0.055, 0.06], [0.018, 0], [0.018, -0.17], [-0.018, -0.17], [-0.018, 0], [-0.055, 0.06]], 0.022, DARK, [-0.13, 0, 0]);
       b.box(0.145, 0.025, 0.014, COLORS.red, [-0.13, 0.162, 0]);
       b.box(0.24, 0.035, 0.03, COLORS.black, [0.08, 0.13, 0]).box(0.25, 0.022, 0.008, COLORS.steel, [0.08, 0.158, 0]).box(0.23, 0.03, 0.035, 0x9fb5a8, [0.08, 0.1, 0]);
       b.cyl(0.016, 0.24, DARK, [0.08, -0.03, 0], [90, 0, 0], { seg: 14 });
-      b.cyl(0.013, 0.34, COLORS.steel, [0.23, 0, 0], [90, 0, 0], { seg: 14 }).cyl(0.017, 0.18, COLORS.black, [0.23, -0.09, 0], [90, 0, 0], { seg: 14 });
+    },
+
+    // Teleskopstange zu Eiskratzer und Abzieher, Griff aus schwarzem Schaumstoff mit roten Ringen
+    'telescopic-rod'(b) {
+      b.cyl(0.014, 0.28, COLORS.steel, [-0.1, 0, 0], [0, 90, 0], { seg: 16 }).cyl(0.02, 0.2, COLORS.black, [0.13, 0, 0], [0, 90, 0], { seg: 18 });
+      for (let i = 0; i < 6; i++) b.ring(0.0195, 0.002, COLORS.red, [0.045 + i * 0.034, 0, 0], [0, 90, 0]);
     },
 
     // Zwei Warnblinkleuchten mit kleinem Lampenfeld, eine orange, eine schwarz
@@ -347,10 +345,18 @@
       for (const y of [-0.06, 0.05]) flasher(b, 0, y, 0, 0xf0a51e, ORANGE, 0);
     },
 
-    // Bordwerkzeug im flachen gelben Kasten
+    // Bordwerkzeug in einer länglichen schwarzen Stofftasche, ein Ende umgeschlagen und mit Klett geschlossen
     'onboard-tools'(b) {
+      cloth(b, [0.4, 0.085, 0.13], DARK, [-0.03, 0, 0]);
+      cloth(b, [0.2, 0.1, 0.14], DARK, [0.12, 0.004, 0], { r: [0, 4, 0] });
+      b.box(0.045, 0.006, 0.06, COLORS.black, [0.055, 0.052, 0.01], [0, 4, 0]).box(0.006, 0.05, 0.03, COLORS.black, [0.022, 0.01, 0.07]);
+      b.tube([[-0.22, 0.01, 0.03], [-0.265, 0.015, 0.02], [-0.265, 0.015, -0.02], [-0.22, 0.01, -0.03]], 0.007, COLORS.black);
+    },
+
+    // Warndreieck im flachen gelben Kasten
+    'warning-triangle-case'(b) {
       b.box(0.36, 0.14, 0.06, 0xe5b81c, [0, 0, 0]).box(0.38, 0.12, 0.05, 0xe5b81c, [0, 0, 0]).box(0.385, 0.01, 0.066, COLORS.ochre, [0, 0.02, 0]);
-      b.box(0.2, 0.05, 0.004, COLORS.ochre, [-0.03, -0.025, 0.032]).box(0.045, 0.03, 0.004, COLORS.white, [0.14, -0.03, 0.032]);
+      b.box(0.2, 0.05, 0.004, COLORS.ochre, [-0.03, -0.025, 0.032]);
     },
 
     // Zwei Wolldecken, graubraun mit hellen Streifen, je einmal umgeschlagen

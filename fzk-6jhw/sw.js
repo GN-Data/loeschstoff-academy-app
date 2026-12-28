@@ -5,7 +5,7 @@
 // damit sich Produktiv-App und Vorschau auf derselben Domain nicht gegenseitig die Caches löschen.
 const CACHE_PREFIX = 'loeschstoff-academy-fzk-v';
 // Nach jeder Änderung an Skripten, Styles oder Daten hochzählen, damit installierte Apps die neue Version laden
-const CACHE_NAME = 'loeschstoff-academy-fzk-v160';
+const CACHE_NAME = 'loeschstoff-academy-fzk-v161';
 // Eigener Cache für PDFs ("Offline speichern" in js/app.js); passt nicht zum Präfix und bleibt bei Updates erhalten
 const PDF_CACHE_NAME = 'loeschstoff-academy-fzk-pdfs-v1';
 // Dateien, die beim Installieren vorab gespeichert werden (neue Dateien hier ergänzen).
@@ -27,9 +27,9 @@ const ASSETS_TO_CACHE = [
   './data/vehicle-rc6.js?v=2',
   './data/vehicle-g1.js?v=2',
   './data/vehicle-g2.js?v=3',
-  './data/vehicle-klappfach.js?v=2',
-  './data/vehicle-kabine.js?v=1',
-  './data/fahrzeug-gw.js?v=4',
+  './data/vehicle-klappfach.js?v=3',
+  './data/vehicle-kabine.js?v=2',
+  './data/fahrzeug-gw.js?v=5',
   './js/storage-validator.js?v=1',
   './js/storage.js?v=51',
   './js/app.js?v=102',
@@ -44,7 +44,7 @@ const ASSETS_TO_CACHE = [
   './js/vehicle-models-rc6.js?v=1',
   './js/vehicle-models-g2.js?v=2',
   './js/vehicle-models-g1.js?v=2',
-  './js/vehicle-models-kabine.js?v=1',
+  './js/vehicle-models-kabine.js?v=2',
   './js/vehicle-body-gw.js?v=5',
   './js/app-vehicles.js?v=27',
   './js/lib/three-0.159.0.min.js',
@@ -134,6 +134,7 @@ const ASSETS_TO_CACHE = [
   './assets/geraete/manhole-hooks.webp',
   './assets/geraete/mast-light.webp',
   './assets/geraete/onboard-tools.webp',
+  './assets/geraete/warning-triangle-case.webp',
   './assets/geraete/orange-cable.webp',
   './assets/geraete/phase-changer.webp',
   './assets/geraete/placeholder.webp',
@@ -190,7 +191,7 @@ const ASSETS_TO_CACHE = [
   './assets/geraete/vacuum-kit.webp',
   './assets/geraete/vehicle-gw.webp',
   './assets/geraete/waders.webp',
-  './assets/geraete/warning-triangle-folded.webp',
+  './assets/geraete/telescopic-rod.webp',
   './assets/geraete/warning-triangle.webp',
   './assets/geraete/water-ramp.webp',
   './assets/geraete/wet-vacuum.webp',

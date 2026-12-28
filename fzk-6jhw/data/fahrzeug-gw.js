@@ -29,7 +29,7 @@
       title: 'Heck mit Rollcontainern',
       ready: true,
       lift: true,
-      info: 'Vorn oben über den Rollcontainern liegt der Alkoven, er ist leer. Die Ladebordwand wird mit der roten Kabelfernbedienung bewegt, die rechts über dem RC3 hängt, oder von außen im Klappfach hinter dem rechten Hinterrad. Vorher muss sie im Fahrerhaus freigegeben werden.',
+      info: 'Vorn oben über den Rollcontainern liegt der Alkoven, er ist leer. Die Ladebordwand wird mit der roten Kabelfernbedienung bewegt, die rechts über dem RC3 hängt, oder von außen im Klappfach hinter dem rechten Hinterrad. Vorher muss sie im Fahrerhaus mit einem Knopf freigegeben werden.',
       view: { yaw: 1.32, pitch: 0.2, box: [1.3, 4.5, 0.9, 3.3, -1.25, 1.25] },
       ghostView: { yaw: 1.2, pitch: 0.72, box: [0.7, 3.9, 1, 3.2, -1.25, 1.25] },
       planes: [['D', 0.02, 2.48, 1.05, 3.3], ['A', 4.5, 7.25, 1, 3.3], ['B', 0.15, 2.9, 1, 3.3]],
@@ -64,7 +64,7 @@
       id: 'Klappfach',
       title: 'Rechts hinter dem Hinterrad',
       ready: true,
-      info: 'Klappe hinter dem rechten Hinterrad, sie geht nach oben auf. Links im Fach sitzt die Steuerung der Ladebordwand. Sie muss vorher im Fahrerhaus freigegeben werden.',
+      info: 'Klappe hinter dem rechten Hinterrad, sie geht nach oben auf. Links im Fach sitzt die Steuerung der Ladebordwand. Sie muss vorher im Fahrerhaus mit einem Knopf freigegeben werden.',
       view: { yaw: 3.39, pitch: 0.05, box: [1.8, 3.5, 0.2, 1.5, -1.7, -0.9] },
       planes: [['B', 0.35, 1.8, 0.4, 0.98]],
       bay: { id: 'Klappfach', x: 2.64, y: 0.43, z: -0.94, turn: 180 }

@@ -19,7 +19,7 @@
       id: 'Klappfach_1', name: 'Klappfach rechts', face: 'A', opening: [0.06, 1.3, 0.04, 0.48], view: [0.66, 0.4, 0.68, 17],
       items: [
         { name: 'Steuerung der Ladebordwand', count: 1, model: 'lift-control',
-          info: 'Fest eingebaut. Mit den Hebeln wird die Ladebordwand bewegt. Vorher muss sie im Fahrerhaus freigegeben werden.',
+          info: 'Fest eingebaut. Mit den Hebeln wird die Ladebordwand bewegt. Vorher muss sie im Fahrerhaus mit einem Knopf freigegeben werden. Ihn gibt es an zwei Stellen: neben dem Lenkrad beim Licht und an der Fahrertür.',
           rest: [0.26, 0.34, 0.16, 0, 0, 0], out: [0.16, 0.62, -0.4, 0, 0, 0] },
         { name: 'Verkehrsleitkegel', count: 5, model: 'traffic-cones',
           info: 'Zum Absichern der Einsatzstelle im Verkehr. Sie leiten den Verkehr an der Einsatzstelle vorbei.',

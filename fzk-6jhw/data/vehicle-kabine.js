@@ -86,7 +86,7 @@
       id: 'Kabine_7', name: 'Beifahrersitz', face: 'C', at: 0.12, opening: [0.22, 0.72, 0.38, 0.62], view: [0.47, 0.6, 0.55, 20],
       items: [
         { name: 'Weste Gruppenführer mit CO-Warngerät', count: 1, model: 'command-vest',
-          info: 'Die Weste kennzeichnet den Gruppenführer. Das CO-Warngerät warnt vor Kohlenmonoxid. Beides hat keinen festen Platz und liegt meist auf dem Beifahrersitz.',
+          info: 'Die Weste kennzeichnet den Gruppenführer. Das CO-Warngerät warnt vor Kohlenmonoxid und zeigt seine restliche Lebensdauer in Monaten an. Beides hat keinen festen Platz und liegt meist auf dem Beifahrersitz.',
           rest: [0.47, 0.445, 0.31, 0, -90, 0], out: [0.47, 0.76, -0.1, 70, 15, 0] }
       ]
     },
@@ -115,25 +115,28 @@
     {
       id: 'Kabine_10', name: 'Sitzbank vorn', face: 'C', at: 1.49, opening: [1.72, 2.16, 0, 0.4], view: [1.93, 0.72, 0.6, 10, 0.24], cut: 1.36,
       items: [
+        { name: 'Bordwerkzeug', count: 1, model: 'onboard-tools',
+          info: 'Werkzeug für kleine Arbeiten am Fahrzeug, in einer schwarzen Stofftasche.',
+          rest: [1.84, 0.33, 1.72, 0, 25, 0], out: [1.76, 0.95, 1.68, 30, 10, 0] },
         { name: 'Kühlerschutzmatte', count: 1, model: 'radiator-mat',
-          info: 'Deckt den Kühler bei extremen Minusgraden ab.',
-          rest: [1.86, 0.3, 1.72, 0, 0, 0], out: [1.73, 0.9, 1.68, 30, 10, 0] },
+          info: 'Deckt den Kühler bei extremen Minusgraden ab. Sie liegt länglich zusammengerollt unter den anderen Sachen.',
+          rest: [1.93, 0.065, 1.86, 0, 0, 0], out: [1.75, 0.76, 1.66, 15, 15, 0] },
+        { name: 'Teleskopstange', count: 1, model: 'telescopic-rod',
+          info: 'Verlängerung für den Eiskratzer und den Abzieher aus der Kiste daneben.',
+          rest: [1.93, 0.26, 1.53, 0, 0, 0], out: [1.74, 0.58, 1.62, 0, 10, 0] },
         { name: 'Wagenheber', count: 1, model: 'bottle-jack',
           info: 'Zum Anheben des Fahrzeugs, zum Beispiel beim Radwechsel.',
-          rest: [2.05, 0.13, 1.62, 0, 0, 0], out: [2.1, 0.86, 1.66, 0, 10, 0] },
-        { name: 'Warndreieck', count: 1, model: 'warning-triangle-folded',
-          info: 'Warnt den Verkehr vor einem stehenden Fahrzeug.',
-          rest: [1.86, 0.1, 1.84, 0, 0, 0], out: [1.73, 0.56, 1.62, 0, 10, 0] },
+          rest: [2, 0.14, 1.72, 0, 0, 0], out: [2.12, 0.86, 1.66, 0, 10, 0] },
         { name: 'Kfz-Verbandskasten', count: 1, model: 'car-first-aid',
           info: 'Weiche Tasche mit Material für die Erste Hilfe, Inhalt nach DIN 13164.',
-          rest: [1.84, 0.12, 1.66, 0, 0, 0], out: [2.12, 0.53, 1.62, 0, 10, 0] }
+          rest: [1.99, 0.12, 1.59, 0, 0, 0], out: [2.12, 0.53, 1.62, 0, 10, 0] }
       ]
     },
     {
       id: 'Kabine_11', name: 'Sitzbank Kiste 1', face: 'C', at: 1.49, opening: [1.22, 1.7, 0, 0.4], view: [1.46, 0.68, 0.52, 8, 0.24], cut: 1.36,
       items: [
         { name: 'Eiskratzer-Scheibenwisch-Set', count: 1, model: 'ice-scraper-set',
-          info: 'Eiskratzer, Abzieher mit Schwamm und Teleskopstange.',
+          info: 'Eiskratzer und Abzieher mit Schwamm. Die Teleskopstange dazu liegt vorn in der Sitzbank.',
           rest: [1.47, 0.14, 1.72, -90, 90, 0], out: [1.44, 0.84, 1.66, 0, 8, 0] },
         { name: 'LED-Warnblinkleuchte, orange und schwarz', count: 2, model: 'flashers-slim',
           info: 'Zum Absichern der Einsatzstelle oder eines liegen gebliebenen Fahrzeugs.',
@@ -146,8 +149,8 @@
         { name: 'LED-Warnblinkleuchte, gelb', count: 2, model: 'flashers-yellow',
           info: 'Zum Absichern der Einsatzstelle oder eines liegen gebliebenen Fahrzeugs.',
           rest: [0.95, 0.07, 1.68, -90, 0, 0], out: [0.94, 0.84, 1.66, 0, -8, 0] },
-        { name: 'Bordwerkzeug', count: 1, model: 'onboard-tools',
-          info: 'Werkzeug für kleine Arbeiten am Fahrzeug, im gelben Kasten.',
+        { name: 'Warndreieck', count: 1, model: 'warning-triangle-case',
+          info: 'Warnt den Verkehr vor einem stehenden Fahrzeug. Dieses liegt in einem gelben Kasten.',
           rest: [0.95, 0.24, 1.76, -20, 90, 0], out: [0.94, 0.5, 1.62, 0, -8, 0] }
       ]
     },
