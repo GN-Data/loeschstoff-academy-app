@@ -9,8 +9,10 @@
 //   handle          Höhe des roten Zuggriffs, ohne Angabe 0.61
 //   opening         [u0, u1, v0, v1]         Öffnung des Fachs auf der Seite face
 //   name            Name des Fachs, wenn am Fahrzeug keine Fachnummer steht; ohne label steht dann kein Schild am Modell
-//   view            [u, v, radius, winkel]   Bildausschnitt beim Öffnen, wenn der übliche für lange oder viele Geräte zu eng ist;
-//                   winkel (Grad, darf fehlen) dreht den Blick seitlich, negativ von links
+//   view            [u, v, radius, winkel, neigung]  Bildausschnitt beim Öffnen, wenn der übliche für lange oder viele Geräte zu eng ist;
+//                   winkel (Grad, darf fehlen) dreht den Blick seitlich, negativ von links; neigung (Bogenmaß, darf fehlen) blickt von oben
+//   cut             Tiefe, ab der die Nahansicht zeichnet; was davor liegt und das Fach verdeckt, wird abgeschnitten
+//   onDoor          true: Fach an einer Fahrzeugtür; am ganzen Fahrzeug zeichnet die Tür seine Geräte mit
 //   at              Tiefe, in der die Öffnung liegt, wenn sie nicht in der Außenseite sitzt
 //   alsoOn          weitere Seiten, von denen aus man das Fach sieht: [Seite, u0, u1, v0, v1]
 //   flap / strap    true: Klappe / roter Gurt vor dem Fach, 'upright' für einen senkrechten Gurt
@@ -23,7 +25,7 @@
 //                   Fehlt auch der Name, heißt das Gerät „Gerät unbekannt“ und wird nicht abgefragt.
 //   body            eigene Bauform statt des Gestells: Name aus js/vehicle-models-*.js, Ursprung unten am Fahrgestell
 //   bay             true: Gerätefach im Fahrzeug statt Rollcontainer; seinen Platz bekommt es in data/fahrzeug-<kennung>.js
-//   yaw             Blickwinkel auf den ganzen Container (Bogenmaß)
+//   yaw / pitch     Blickwinkel und Neigung auf den ganzen Container (Bogenmaß); radius: Bildausschnitt dabei, kleiner ist näher
 //   swing           { x, z, body } Schwenkwand: Drehachse und Bauform, aufgeschwenkt gezeichnet; ihre Fächer tragen swing: true
 //   quiz            false: keine Fragen, weil es weniger als vier verschiedene Geräte gibt
 // Container ohne feste Beladung: compartments: [] und eine Erklärung als info beim Rollcontainer.

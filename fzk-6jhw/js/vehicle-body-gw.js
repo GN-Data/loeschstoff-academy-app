@@ -6,7 +6,7 @@
  * base (Kabine, Fahrgestell, Vorderteil), doors (Rollladen und Klappen, die aufgehen), shell (Wände und Dach des GR), title (Schriftzug über beiden), inside (Innenraum des GR), lift (Ladebordwand).
  */
 (function() {
-  const { COLORS, DEG } = window.Vehicle3D.kit;
+  const { COLORS, DEG, chequer } = window.Vehicle3D.kit;
   const RED = 0xd62b20;
   const YELLOW = 0xffc91c; // Streifen, etwas wärmer als die Geräte
   const WHITE = 0xf1f4f6;
@@ -19,6 +19,9 @@
   const PRINT = '#FFC91C'; // Farbe der gelben Aufkleber
   const HALF = 1.25; // halbe Breite des Aufbaus
   const CAB = 1.2; // halbe Breite der Kabine
+  const [DOOR_FRONT, DOOR_REAR, DOOR_SILL, DOOR_TOP] = [-1.93, -1.12, 0.94, 2.36]; // hintere Kabinentüren, die Scharniere sitzen vorn
+  // Gelbe Streifen der Kabine von der Fahrertür über die hintere Tür
+  const STRIPES = [[[-2.28, 1.36], [-1.14, 1.5], [-1.14, 1.64]], [[-2.28, 1.33], [-1.14, 1.3], [-1.14, 1.45]]];
   const FRONT_AXLE = -2.42;
   const REAR_AXLE = 1.45;
   const TIRE = 0.408; // Radius bei 265/70 R17,5
@@ -34,6 +37,18 @@
   function plate(b, points, depth, color, z = 0) {
     const shape = new b.T.Shape(points.map(([x, y]) => new b.T.Vector2(x, y)));
     return b.add(new b.T.ExtrudeGeometry(shape, { depth, bevelEnabled: false }), color, [0, 0, z - depth / 2]);
+  }
+
+  // Schneidet ein Vieleck an der Geraden a·x + b·y <= c ab
+  function clip(points, a, b, c) {
+    const out = [];
+    points.forEach((p, i) => {
+      const q = points[(i + 1) % points.length];
+      const [dp, dq] = [a * p[0] + b * p[1] - c, a * q[0] + b * q[1] - c];
+      if (dp <= 0) out.push(p);
+      if (dp * dq < 0) out.push([p[0] + (q[0] - p[0]) * dp / (dp - dq), p[1] + (q[1] - p[1]) * dp / (dp - dq)]);
+    });
+    return out;
   }
 
   // Umriss mit runden Ecken, r ist der größte Radius
@@ -220,33 +235,59 @@
     }
   }
 
+  // Seitenscheibe mit dunklem Rand und Glanzstreifen; z ist die Fahrzeugseite
+  function pane(b, z, points, glint) {
+    const out = z * (CAB + 0.004);
+    plate(b, rounded(points, 0.07), 0.014, DARK, out);
+    const [cx, cy] = [0, 1].map((k) => points.reduce((sum, p) => sum + p[k], 0) / points.length);
+    const inner = points.map(([x, y]) => [x + (x > cx ? -0.035 : 0.035), y + (y > cy ? -0.035 : 0.035)]);
+    plate(b, rounded(inner, 0.05), 0.022, GLASS, out);
+    for (const [x, w] of glint) plate(b, [[x, 1.75], [x + w, 1.75], [x + w + 0.18, 2.2], [x + 0.18, 2.2]], 0.026, GLINT, out);
+  }
+
+  // Hintere Kabinentür mit Warndreieck und Anhaltestab innen; Ursprung ist hinge
+  function drawCabDoor(target, z, hinge = [0, 0, 0]) {
+    const b = target.empty();
+    const [x0, x1, out, inside] = [DOOR_FRONT + 0.004, DOOR_REAR - 0.004, z * (CAB + 0.004), z * (CAB - 0.056)];
+    const flat = (px, py) => [px, py, z * (CAB - 0.062)];
+    plate(b, [[x0, DOOR_SILL + 0.004], [x0, DOOR_TOP - 0.004], [x1, DOOR_TOP - 0.004], [x1, DOOR_SILL + 0.004]], 0.05, RED, z * (CAB - 0.025));
+    pane(b, z, [[-1.86, 1.66], [-1.86, 2.28], [-1.18, 2.28], [-1.18, 1.66]], [[-1.7, 0.09], [-1.56, 0.03]]);
+    plate(b, rounded([[-1.28, 1.24], [-1.28, 1.42], [-1.16, 1.42], [-1.16, 1.24]], 0.03), 0.02, COLORS.black, out);
+    b.box(0.04, 0.15, 0.04, DARK, [-1.25, 1.33, z * (CAB + 0.025)]).box(0.66, 0.06, 0.008, YELLOW, [-1.47, 0.97, out]);
+    for (const stripe of STRIPES) plate(b, clip(stripe, -1, 0, -x0), 0.012, YELLOW, out);
+    // Innenseite mit Scheibe und Riffelblech
+    b.box(0.62, 0.6, 0.012, GLASS, [-1.525, 1.98, inside]).box(0.7, 0.1, 0.03, DARK, [-1.525, 1.61, inside]).box(0.7, 0.48, 0.012, COLORS.steel, [-1.525, 1.27, inside]);
+    chequer(b, 0.68, 0.46, (u, v) => flat(-1.865 + u, 1.04 + v));
+    const turn = z > 0 ? 180 : 0;
+    b.model('warning-triangle', [-1.42, 1.23, z * (CAB - 0.08)], [0, turn, 0]).model('stop-paddle', [-1.76, 1.33, z * (CAB - 0.09)], [0, turn, -20 * z]);
+    target.merge(b, hinge.map((value) => -value), [0, 0, 0]);
+  }
+
   // Dach, Türen und Seitenscheiben der Doppelkabine
   function drawCabSides(b) {
     const body = [[-3.62, 0.9], [-3.66, 1.6], [-3.56, 2.2], [-3.44, 2.5], [-3.2, 2.6], [-1, 2.6], [-0.92, 2.52], [-0.92, 0.9]];
-    plate(b, body, CAB * 2 - 0.06, RED);
-    // Leicht eingezogene Außenhaut, damit die Dachkante gerundet wirkt
-    for (const z of [-1, 1]) plate(b, [[-3.62, 0.9], [-3.66, 1.6], [-3.56, 2.2], [-3.46, 2.42], [-0.92, 2.42], [-0.92, 0.9]], 0.05, RED, z * (CAB - 0.025));
+    // Vorn massiv, dahinter hohl für die Mannschaftskabine: Dach, Boden und Rückwand
+    const wide = CAB * 2 - 0.06;
+    plate(b, clip(body, 1, 0, -2.97), wide, RED);
+    plate(b, clip(clip(body, -1, 0, 2.97), 0, -1, -2.38), wide, RED);
+    plate(b, clip(clip(body, -1, 0, 2.97), 0, 1, 0.985), wide, RED);
+    plate(b, clip(body, -1, 0, 0.96), wide, RED);
+    // Leicht eingezogene Außenhaut, damit die Dachkante gerundet wirkt; ausgespart sind die hinteren Türen
+    const skin = [[-3.62, 0.9], [-3.66, 1.6], [-3.56, 2.2], [-3.46, 2.42], [-0.92, 2.42], [-0.92, 0.9]];
+    const door = clip(clip(skin, -1, 0, -DOOR_FRONT), 1, 0, DOOR_REAR);
+    for (const part of [clip(skin, 1, 0, DOOR_FRONT), clip(skin, -1, 0, -DOOR_REAR), clip(door, 0, -1, -DOOR_TOP), clip(door, 0, 1, DOOR_SILL)]) {
+      for (const z of [-1, 1]) plate(b, part, 0.05, RED, z * (CAB - 0.025));
+    }
     for (const z of [-1, 1]) {
       const out = z * (CAB + 0.004);
-      const pane = (points, glint) => {
-        plate(b, rounded(points, 0.07), 0.014, DARK, out);
-        const [cx, cy] = [0, 1].map((k) => points.reduce((sum, p) => sum + p[k], 0) / points.length);
-        const inner = points.map(([x, y]) => [x + (x > cx ? -0.035 : 0.035), y + (y > cy ? -0.035 : 0.035)]);
-        plate(b, rounded(inner, 0.05), 0.022, GLASS, out);
-        for (const [x, w] of glint) plate(b, [[x, 1.75], [x + w, 1.75], [x + w + 0.18, 2.2], [x + 0.18, 2.2]], 0.026, GLINT, out);
-      };
-      pane([[-3.4, 1.46], [-3.3, 2.28], [-2.42, 2.28], [-2.36, 1.7], [-2.62, 1.66], [-2.86, 1.5]], [[-2.95, 0.12], [-2.78, 0.04]]);
-      pane([[-2.28, 1.68], [-2.28, 2.28], [-2.02, 2.28], [-1.98, 1.68]], []);
-      pane([[-1.86, 1.66], [-1.86, 2.28], [-1.18, 2.28], [-1.18, 1.66]], [[-1.7, 0.09], [-1.56, 0.03]]);
+      pane(b, z, [[-3.4, 1.46], [-3.3, 2.28], [-2.42, 2.28], [-2.36, 1.7], [-2.62, 1.66], [-2.86, 1.5]], [[-2.95, 0.12], [-2.78, 0.04]]);
+      pane(b, z, [[-2.28, 1.68], [-2.28, 2.28], [-2.02, 2.28], [-1.98, 1.68]], []);
       // Türfugen, Regenleiste und Griffe
       const seam = (points) => points.slice(1).forEach((p, i) => b.line([...points[i], z * (CAB + 0.006)], [...p, z * (CAB + 0.006)]));
       seam([[-3.53, 0.94], [-3.55, 1.55], [-3.42, 2.36], [-2.32, 2.36], [-2.32, 1.5], [-2.3, 1.06]]);
-      seam([[-1.93, 1.1], [-1.93, 2.36], [-1.14, 2.36], [-1.12, 0.94], [-1.8, 0.94]]);
       b.box(2.4, 0.035, 0.03, DARK, [-2.13, 2.4, z * (CAB + 0.008)]);
       plate(b, rounded([[-2.56, 1.24], [-2.48, 1.42], [-2.36, 1.42], [-2.36, 1.22]], 0.03), 0.02, COLORS.black, out);
       b.box(0.04, 0.15, 0.04, DARK, [-2.4, 1.32, z * (CAB + 0.025)]);
-      plate(b, rounded([[-1.28, 1.24], [-1.28, 1.42], [-1.16, 1.42], [-1.16, 1.24]], 0.03), 0.02, COLORS.black, out);
-      b.box(0.04, 0.15, 0.04, DARK, [-1.25, 1.33, z * (CAB + 0.025)]);
       // Ecke zwischen Front und Tür mit Luftspalt
       plate(b, [[-3.63, 1.02], [-3.6, 1.02], [-3.585, 1.48], [-3.62, 1.48]], 0.012, DARK, out);
 
@@ -270,15 +311,13 @@
     // Reflexstreifen und gelbe Fächer
     reflex(b, -3.36, -1.0, 2.45, 2.54, CAB - 0.024);
     reflex(b, -3.5, -2.98, 0.94, 1.0, CAB + 0.004);
-    reflex(b, -1.8, -1.14, 0.94, 1.0, CAB + 0.004);
     for (const z of [-1, 1]) {
       const out = z * (CAB + 0.004);
       for (let i = 0; i < 9; i++) {
         const [y, w] = [0.95 + i * 0.158, 0.17 - Math.max(0, i - 3) * 0.022];
         plate(b, rounded([[-0.94 - w, y], [-0.94 - w, y + 0.135], [-0.94, y + 0.135], [-0.94, y]], 0.025), 0.012, YELLOW, out);
       }
-      plate(b, [[-2.28, 1.36], [-1.14, 1.5], [-1.14, 1.64]], 0.012, YELLOW, out);
-      plate(b, [[-2.28, 1.33], [-1.14, 1.3], [-1.14, 1.45]], 0.012, YELLOW, out);
+      for (const stripe of STRIPES) plate(b, clip(stripe, 1, 0, DOOR_FRONT), 0.012, YELLOW, out);
     }
     const doorText = (g, w, h) => {
       const line = (text, y) => {
@@ -599,18 +638,6 @@
     for (const z of [-1, 1]) b.box(0.07, 0.11, 0.11, DARK, [3.1, 2.92, z * (inner - 0.08)], [0, 0, 20]).box(0.02, 0.085, 0.085, LAMP, [3.138, 2.906, z * (inner - 0.08)], [0, 0, 20]);
   }
 
-  // Schneidet ein Vieleck an der Geraden a·x + b·y <= c ab
-  function clip(points, a, b, c) {
-    const out = [];
-    points.forEach((p, i) => {
-      const q = points[(i + 1) % points.length];
-      const [dp, dq] = [a * p[0] + b * p[1] - c, a * q[0] + b * q[1] - c];
-      if (dp <= 0) out.push(p);
-      if (dp * dq < 0) out.push([p[0] + (q[0] - p[0]) * dp / (dp - dq), p[1] + (q[1] - p[1]) * dp / (dp - dq)]);
-    });
-    return out;
-  }
-
   // Geschlossene Ladebordwand; Ursprung am Scharnier unten in der Mitte, Außenseite nach +x
   function drawLift(b) {
     const half = HALF - 0.03;
@@ -651,6 +678,10 @@
   const DOORS = {
     G1: bayDoors(1),
     G2: bayDoors(-1),
+    Kabine: [1, -1].map((z) => {
+      const hinge = [DOOR_FRONT, 0, z * CAB];
+      return { draw: (b) => drawCabDoor(b, z, hinge), hinge, move: (object, t) => { object.rotation.y = -z * t * 90 * DEG; } };
+    }),
     Klappfach: [
       { draw: (b) => drawRearFlap(b, -1, 0.95, -HALF), hinge: [0, 0.95, -HALF], move: (object, t) => { object.rotation.x = t * 115 * DEG; } }
     ]
@@ -666,9 +697,12 @@
       drawBase(b);
       drawShell(b);
       drawTitle(b);
-      drawShutter(b, -1);
-      drawShutterBar(b, -1);
-      drawStep(b, -1);
+      for (const side of [1, -1]) {
+        drawShutter(b, side);
+        drawShutterBar(b, side);
+        drawStep(b, side);
+        drawCabDoor(b, side);
+      }
       drawRearFlap(b, -1);
       const lift = b.empty();
       drawLift(lift);

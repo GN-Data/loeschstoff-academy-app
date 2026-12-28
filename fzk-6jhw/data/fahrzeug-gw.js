@@ -72,9 +72,11 @@
     {
       id: 'Kabine',
       title: 'Mannschaftskabine',
-      ready: false,
-      view: { yaw: -0.55, pitch: 0.12, box: [-3.75, -0.85, 0.3, 2.9, -1.25, 1.25] },
-      planes: [['A', 0, 2.8, 0.4, 2.7], ['B', 4.6, 7.4, 0.4, 2.7], ['C', 0.05, 2.45, 0.4, 2.7]]
+      ready: true,
+      info: 'Hinter den beiden hinteren Türen. Die Sitzfläche der Sitzbank wird hochgeklappt, darunter liegen weitere Geräte.',
+      view: { yaw: 0.42, pitch: 0.14, box: [-2.5, -0.85, 0.5, 2.7, 0.9, 2.1] },
+      planes: [['A', 0, 2.8, 0.4, 2.7], ['B', 4.6, 7.4, 0.4, 2.7], ['C', 0.05, 2.45, 0.4, 2.7]],
+      bay: { id: 'Kabine', x: -1.95, y: 1, z: 0, turn: 0 }
     }
   ]
 });

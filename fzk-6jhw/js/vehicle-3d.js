@@ -343,6 +343,31 @@
     for (let i = 0; i < count; i++) b.ring(radius, wire, color, [x, 0, (i + 0.5) * (length / count) - length / 2]);
   }
 
+  // Zusammengelegter Stoff [w, h, d] als weiches Kissen mit leichten Wellen; from und to (-1 bis 1) schneiden entlang x einen Streifen heraus
+  function cloth(b, [w, h, d], color, p, { from = -1, to = 1, r } = {}) {
+    const [rings, sides, positions, index] = [26, 32, [], []];
+    const band = from > -1 || to < 1;
+    const round = (value, power) => Math.sign(value) * Math.abs(value) ** power;
+    const lift = band ? 0.0025 : 0; // Streifen liegen knapp auf dem Stoff
+    for (let i = 0; i <= rings; i++) {
+      const t = band ? from + (to - from) * i / rings : Math.sin((i / rings - 0.5) * Math.PI);
+      const end = (1 - Math.abs(t) ** 5) ** 0.2;
+      for (let k = 0; k < sides; k++) {
+        const a = k / sides * Math.PI * 2;
+        const [y, z] = [round(Math.sin(a), 0.75) * (h / 2 * end + lift), round(Math.cos(a), 0.55) * (d / 2 * end + lift)];
+        const wave = Math.sin(t * 5 + z * 9 + p[1] * 40) * h * 0.07;
+        positions.push(t * w / 2 + Math.sin(z * 14 + p[1] * 30) * w * 0.01, y + wave, z + Math.sin(t * 4 + p[1] * 50) * d * 0.018);
+        const [q, next] = [i * sides + k, i * sides + (k + 1) % sides];
+        if (i < rings) index.push(q, q + sides, next, next, q + sides, next + sides);
+      }
+    }
+    const geometry = new b.T.BufferGeometry();
+    geometry.setAttribute('position', new b.T.Float32BufferAttribute(positions, 3));
+    geometry.setIndex(index);
+    geometry.computeVertexNormals();
+    return b.add(geometry, color, p, r, false);
+  }
+
   // Platte aus Punkten in der Ebene x/y mit Löchern, Dicke depth um z = 0
   function plate(b, points, depth, color, p, r, holes = []) {
     const { T } = b;
@@ -657,7 +682,7 @@
       const b = swing ? new ModelBuilder(T, this.style) : this.frameBuilder();
       if (swing) MODELS[unit.swing.body](b);
       else b.merge(this.panelBuilder(), none, none).merge(this.shelfBuilder(), none, none);
-      for (const comp of unit.compartments.filter((c) => Boolean(c.swing) === swing)) {
+      for (const comp of unit.compartments.filter((c) => Boolean(c.swing) === swing && !c.onDoor)) {
         const [u0, u1, v0] = comp.opening;
         const turn = [0, FACE_YAW[comp.face] / DEG, 0];
         if (comp.flap) b.merge(this.flapBuilder(comp), this.toLocal(comp.face, (u0 + u1) / 2, v0, 0.012).toArray(), turn);
@@ -706,7 +731,7 @@
       // Höchster Punkt über dem Fahrgestell, auch von Geräten, die oben herausragen
       this.top = Math.max(unit.size.height, ...[...this.parts.values()].flatMap((part) => part.items.map((entry) => entry.top)));
 
-      this.view = { yaw: 0.6, pitch: 0.2, dist: 6, x: 0, y: 1, z: 0 };
+      this.view = { yaw: 0.6, pitch: 0.2, dist: 6, x: 0, y: 1, z: 0, clip: 30 };
       this.goal = { ...this.view };
       this.bindInput();
       this.resizeObserver = new ResizeObserver(() => this.resize());
@@ -925,24 +950,27 @@
       this.wake();
     }
 
-    // Fährt die Kamera vor ein Fach; front zeigt es fast gerade von vorn und mittig, ohne Platz für Geräte
+    // Fährt die Kamera vor ein Fach; front zeigt es mittig und fast gerade oder unter dem Winkel aus den Daten, ohne Platz für Geräte
     focus(id, front = false) {
       const { comp } = this.parts.get(id);
       const [u0, u1, v0, v1] = comp.opening;
+      const at = comp.at || 0;
+      // Abstand der Schnittebene für eine Zielebene in dieser Tiefe
+      const clip = (depth) => comp.cut === undefined ? {} : { clip: depth - comp.cut };
       if (front) {
         const c = this.toLocal(comp.face, (u0 + u1) / 2, (v0 + v1) / 2, comp.at);
-        this.moveTo({ yaw: FACE_YAW[comp.face] + 0.18, pitch: 0.1, x: c.x, y: c.y, z: c.z, dist: Math.max(2.6, this.fitDistance(0.5)) });
+        this.moveTo({ yaw: FACE_YAW[comp.face] + (comp.view?.[3] * DEG || 0.18), pitch: 0.1, x: c.x, y: c.y, z: c.z, dist: Math.max(2.6, this.fitDistance(0.5)), ...clip(at) });
         return;
       }
       // Ausschnitt aus der Größe des Fachs, bei langen oder vielen Geräten aus den Daten
-      const [u, v, radius, turn = 0.5 / DEG] = comp.view || [(u0 + u1) / 2, (v0 + v1) / 2 + 0.2, 0.32 + (u1 - u0) * 0.55];
-      const p = this.toLocal(comp.face, u, v, (comp.at || 0) - 0.28);
-      this.moveTo({ yaw: FACE_YAW[comp.face] + turn * DEG, pitch: 0.16, x: p.x, y: p.y, z: p.z, dist: this.fitDistance(radius) });
+      const [u, v, radius, turn = 0.5 / DEG, pitch = 0.16] = comp.view || [(u0 + u1) / 2, (v0 + v1) / 2 + 0.2, 0.32 + (u1 - u0) * 0.55];
+      const p = this.toLocal(comp.face, u, v, at - 0.28);
+      this.moveTo({ yaw: FACE_YAW[comp.face] + turn * DEG, pitch, x: p.x, y: p.y, z: p.z, dist: this.fitDistance(radius), ...clip(at - 0.28) });
     }
 
     // Ganzer Container von schräg vorn, ein Gerätefach im Fahrzeug fast gerade
     resetView() {
-      this.moveTo({ yaw: this.unit.yaw ?? 0.6, pitch: 0.2, ...this.wholeView(this.unit.bay ? 1.2 : 1.08) });
+      this.moveTo({ yaw: this.unit.yaw ?? 0.6, pitch: this.unit.pitch ?? 0.2, ...this.wholeView(this.unit.radius ?? (this.unit.bay ? 1.2 : 1.08)) });
     }
 
     // Mitte und Abstand für den ganzen Container; radius gilt für die Maße des RC4 und wächst mit der Größe
@@ -965,7 +993,7 @@
     moveTo(goal) {
       const turn = Math.PI * 2;
       const delta = ((goal.yaw - this.view.yaw + Math.PI) % turn + turn) % turn - Math.PI;
-      this.goal = { ...goal, yaw: this.view.yaw + delta };
+      this.goal = { clip: 30, ...goal, yaw: this.view.yaw + delta };
       this.wake();
     }
 
@@ -1050,6 +1078,7 @@
       const { T } = this;
       const box = this.canvas.getBoundingClientRect();
       const ray = new T.Raycaster();
+      ray.near = this.camera.near;
       ray.setFromCamera(new T.Vector2(((clientX - box.left) / box.width) * 2 - 1, 1 - ((clientY - box.top) / box.height) * 2), this.camera);
       return ray.intersectObjects(objects, false)[0];
     }
@@ -1103,9 +1132,12 @@
         if (Math.abs(gap) > 0.0008) moving = true;
         this.view[key] += Math.abs(gap) > 0.0008 ? gap * ease : gap;
       }
-      const { yaw, pitch, dist, x, y, z } = this.view;
+      const { yaw, pitch, dist, x, y, z, clip } = this.view;
       this.camera.position.set(x + Math.sin(yaw) * Math.cos(pitch) * dist, y + Math.sin(pitch) * dist, z + Math.cos(yaw) * Math.cos(pitch) * dist);
       this.camera.lookAt(x, y, z);
+      // Was weiter als clip vor dem Ziel liegt, wird abgeschnitten, damit es das Fach nicht verdeckt
+      this.camera.near = Math.max(0.4, dist - clip);
+      this.camera.updateProjectionMatrix();
 
       // Feder mit leichtem Überschwingen; stiff bestimmt das Tempo
       const spring = (state, posKey, velKey, target, stiff = 95) => {
@@ -1456,7 +1488,7 @@
     preview,
     addModels,
     addVehicle,
-    kit: { COLORS, DEG, coil, windings, plate, chequer }, // Hilfen zum Zeichnen der Geräte
+    kit: { COLORS, DEG, coil, windings, plate, chequer, cloth }, // Hilfen zum Zeichnen der Geräte
     get modelNames() { return Object.keys(MODELS); },
     get vehicleNames() { return Object.keys(VEHICLES); },
     // Lädt Three.js bei Bedarf und baut die Bühne im Element host auf; unit ist ein Rollcontainer oder ein ganzes Fahrzeug

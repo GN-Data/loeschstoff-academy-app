@@ -98,7 +98,10 @@
           rest: [0.17, 1.47, 0.85, -90, 0, 0], out: [0.0, 1.45, -0.3, 0, 0, 0] },
         { name: 'Kantenreiter – Greifzug', count: 1, model: 'edge-rider',
           info: 'Gehört zum Greifzug. Er schützt das Seil an Kanten.',
-          rest: [0.45, 1.48, 0.85, 0, 0, 0], out: [0.38, 1.6, -0.35, 15, 50, 0] },
+          rest: [0.2, 1.46, 1.07, 0, 0, 0], out: [0.02, 1.78, -0.3, 15, -20, 0] },
+        { name: 'Schwelleraufsatz', count: 1, model: 'sill-adapter',
+          info: 'Auflage für den Rettungszylinder am Schweller. Sie verteilt den Druck, damit der Zylinder nicht durchbricht.',
+          rest: [0.45, 1.475, 0.86, -90, 0, -90], out: [0.4, 1.68, -0.35, 12, -20, 0] },
         { name: 'Kiste Transportsicherung', count: 1, model: 'strap-crate',
           info: 'Enthält Spanngurte, Halter für Transportschienen und Zurrpunkte. Damit wird Ladung gesichert.',
           rest: [0.84, 1.39, 0.88, 0, 0, 0], out: [0.78, 1.45, -0.05, 15, 0, 0] }
@@ -107,9 +110,9 @@
     {
       id: 'G1_7', name: 'Regal Mitte', face: 'A', opening: [0.06, 1.24, 1.03, 1.38], view: [0.55, 1.25, 0.86, -20],
       items: [
-        { name: 'Hebekissen-Satz', count: 1, model: 'lifting-bag-kit',
-          info: 'Drei Hebekissen mit Druckminderer, Steuergerät und drei Füllschläuchen in Schwarz, Gelb und Rot. Die Kissen heben schwere Lasten mit Druckluft an.',
-          rest: [0.19, 1.2, 0.83, 0, 0, 0], out: [0.0, 1.12, -0.3, 0, 0, 0] },
+        { name: 'Hebekissen-Set', count: 1, model: 'lifting-bag-kit',
+          info: 'Hebt schwere Lasten mit Druckluft an. In der Rolltasche liegen zwei Hebekissen mit 14 t und eins mit 5,7 t, Druckminderer, Doppel-Steuerorgan (12,4 bar), ein schwarzer Verbindungsschlauch vom Druckminderer zum Steuerorgan und zwei Füllschläuche in Gelb und Rot.',
+          rest: [0.19, 1.2, 0.93, 0, -90, 0], out: [0.1, 1.08, -0.4, 0, -55, 0] },
         { name: 'Greifzug mit Zubehör', count: 1, model: 'winch-case',
           info: 'Seilzug von Hand, 1.600 daN Zugkraft. In der Kiste liegen auch Hammer, Öl, ein Stahlseil auf der Spindel, zwei Stahlseile mit Augen und die Hebelstange.',
           rest: [0.47, 1.19, 0.83, 0, 0, 0], out: [0.36, 1.38, -0.35, 0, 0, 0] },
@@ -117,8 +120,8 @@
           info: 'Inhalt: Maßband 3 m, zwei Schutzbrillen, Rettungsmesser, automatischer Glaskörner, Abroller mit Klebeband und Reinigungstuch.',
           rest: [0.84, 1.12, 0.83, 0, 0, 0], out: [0.72, 1.02, -0.15, 20, 0, 0] },
         { name: 'Splitterschutz-Set', count: 1, model: 'splinter-set',
-          info: 'Schützt eingeklemmte Personen vor Splittern und scharfen Kanten, wenn mit dem Rettungsgerät gearbeitet wird.',
-          rest: [1.13, 1.25, 0.83, 0, 0, 0], out: [0.8, 1.5, -0.1, 0, -70, 0] }
+          info: 'Schützt eingeklemmte Personen, wenn mit dem Rettungsgerät gearbeitet wird. In der Tasche sind zwei durchsichtige Schilde, ein rechteckiges und ein dreieckiges, je 60 × 40 cm. Sie werden zwischen Arbeitsbereich und Person gehalten.',
+          rest: [1.13, 1.25, 0.83, 0, 0, 0], out: [0.8, 1.5, -0.1, 0, -75, 0] }
       ]
     },
     {
@@ -152,9 +155,6 @@
         { name: 'Stab-Pack', count: 1, model: 'stab-pack',
           info: 'Klötze und Keile zum Unterbauen, damit ein verunfalltes Fahrzeug nicht wegrutscht oder kippt.',
           rest: [0.27, 0.2, 0.3, 0, 0, 0], out: [0.1, 0.35, -0.45, 0, 20, 0] },
-        { name: 'Schwelleraufsatz', count: 1, model: 'sill-adapter',
-          info: 'Auflage für den Rettungszylinder am Schweller. Sie verteilt den Druck, damit der Zylinder nicht durchbricht.',
-          rest: [0.2, 0.4, 0.7, 0, 0, 0], out: [0.1, 0.8, -0.4, 0, 0, 0] },
         { name: 'Hydraulischer Rettungssatz', count: 1, model: 'hydraulic-unit',
           info: 'Elektrisches Aggregat mit zwei Schlauchhaspeln. Es treibt Spreizer, Schere und Rettungszylinder mit Öldruck an.',
           rest: [0.93, 0.29, 0.3, 0, 0, 0], out: [0.86, 0.32, -0.35, 0, 0, 0] },
