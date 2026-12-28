@@ -103,11 +103,13 @@ if (typeof window !== 'undefined') window.VehicleQuiz = VehicleQuiz;
 
 // Vollbild der Fahrzeugkunde: hält Modus, Frage und 3D-Bühne zusammen.
 // from: Kennung des Fahrzeugs, aus dem man kommt; dann führt der Zurückpfeil zur Auswahl in diesem Fahrzeug
+// running: laufende 3D-Bühne des Fahrzeugs { stage, area }, mit der es weitergeht; bei einem Gerätefach bleibt das Fahrzeug darum stehen
 class VehicleTrainer {
-  constructor(app, unit, from = null) {
+  constructor(app, unit, from = null, running = null) {
     this.app = app;
     this.unit = unit;
     this.from = from;
+    this.running = running;
     this.mode = 'view'; // 'view' | 'practice' | 'exam'
     this.selected = null; // geöffnetes Fach
     this.selectedItem = null; // Stelle des markierten Geräts in diesem Fach
@@ -187,7 +189,9 @@ class VehicleTrainer {
   async loadStage() {
     const host = this.root.querySelector('.vehicle-stage');
     try {
-      const stage = await window.Vehicle3D.create(host, this.unit, (id, index) => this.pickOnStage(id, index));
+      const onPick = (id, index) => this.pickOnStage(id, index);
+      const stage = this.running ? window.Vehicle3D.proceed(host, this.unit, onPick, this.running)
+        : await window.Vehicle3D.create(host, this.unit, onPick);
       if (this.closed) { stage.dispose(); return; }
       this.stage = stage;
       host.querySelector('.vehicle-loading')?.remove();
@@ -260,8 +264,10 @@ class VehicleTrainer {
       close: () => { if (this.confirmLeaveExam()) this.close(); },
       back: () => {
         if (!this.confirmLeaveExam()) return;
+        const running = this.running && this.stage ? { stage: this.stage.release() } : null;
+        if (running) this.stage = null;
         this.close();
-        this.app.openVehicle(this.from);
+        this.app.openVehicle(this.from, running);
       },
       mode: () => {
         // Den aktiven Modus antippen ändert nichts; nach der Auswertung führt er zurück zur Auswahl
@@ -518,10 +524,15 @@ class VehicleTrainer {
     this.stage?.focus(id, false, content?.view);
   }
 
-  // Am 3D-Modell angetippt: herausgezogenes Gerät oder Fach; ein Tipp ins Freie legt beim Erkunden alles zurück
+  // Am 3D-Modell angetippt: herausgezogenes Gerät oder Fach; ein Tipp ins Freie legt beim Erkunden alles zurück.
+  // Ist schon alles eingeräumt, schließt er am Fahrzeug das Gerätefach.
   pickOnStage(id, index) {
     if (id === null) {
-      if (this.mode !== 'view' || !(this.exploded || this.selected)) return;
+      if (this.mode !== 'view') return;
+      if (!this.exploded && !this.selected) {
+        if (this.running) this.act('back');
+        return;
+      }
       this.shutCompartment();
       this.draw();
       return;
@@ -981,10 +992,10 @@ class VehicleTrainer {
 // Vollbild eines ganzen Fahrzeugs: Bereich antippen, von dort weiter zum Rollcontainer oder Gerätefach.
 // Beim Üben über mehrere Bereiche ist jeder Rollcontainer und jedes Gerätefach ein einziges „Fach“ (VehicleQuiz.asPlaces).
 class VehicleOverview extends VehicleTrainer {
-  constructor(app, vehicle) {
+  constructor(app, vehicle, running = null) {
     const withUnit = (place) => ({ ...place, unit: vehicleUnit(place.id) });
     const areas = vehicle.areas.map((area) => ({ ...area, bay: area.bay && withUnit(area.bay), units: (area.units || []).map(withUnit) }));
-    super(app, { ...vehicle, areas, compartments: [] });
+    super(app, { ...vehicle, areas, compartments: [] }, null, running);
     this.container = null; // markierter Rollcontainer im GR
     this.setScope('all');
   }
@@ -1147,15 +1158,26 @@ class VehicleOverview extends VehicleTrainer {
   // Ein Gerätefach geht auf und zeigt gleich danach seine Beladung.
   pickArea(id) {
     this.selected = id === this.selected ? null : id;
-    clearTimeout(this.opening);
-    if (this.opensBay) {
-      const calm = !this.stage || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      this.opening = setTimeout(() => this.enterContainer(this.area.bay.id), calm ? 0 : VEHICLE_OPEN_DELAY);
-    }
+    this.enterSoon();
     this.container = null;
     this.ghost = false;
     this.stage?.look(this.selected);
     this.draw();
+  }
+
+  // Zeigt die Beladung des gewählten Gerätefachs, sobald Rollladen oder Klappe offen sind; lädt die 3D-Ansicht noch, erst danach
+  enterSoon() {
+    clearTimeout(this.opening);
+    if (!this.opensBay || !(this.stage || this.stageError)) return;
+    const calm = this.stageError || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    this.opening = setTimeout(() => this.enterContainer(this.area.bay.id), calm ? 0 : VEHICLE_OPEN_DELAY);
+  }
+
+  async loadStage() {
+    await super.loadStage();
+    if (this.closed) return;
+    if (this.selected) this.stage?.look(this.selected);
+    this.enterSoon();
   }
 
   // Gewählt ist ein Gerätefach, das gerade aufgeht
@@ -1182,10 +1204,14 @@ class VehicleOverview extends VehicleTrainer {
     if (this.area?.ghostView) this.stage?.look(this.selected, this.ghost ? this.area.ghostView : {});
   }
 
-  // Wechselt zum Rollcontainer oder Gerätefach; von dort führt der Zurückpfeil zur Auswahl im Fahrzeug
+  // Wechselt zum Rollcontainer oder Gerätefach; von dort führt der Zurückpfeil zur Auswahl im Fahrzeug.
+  // Um ein Gerätefach bleibt das Fahrzeug stehen, außer es hat eine eigene Ansicht (bay.alone).
   enterContainer(id) {
+    const area = this.areaOf(id);
+    const running = this.stage && area.bay && !area.bay.alone ? { stage: this.stage, area } : null;
+    if (running) this.stage = null;
     this.close();
-    this.app.openVehicleTrainer(id, this.unit.id);
+    this.app.openVehicleTrainer(id, this.unit.id, running);
   }
 
   // Am 3D-Modell angetippt: Rollcontainer oder Bereich.
@@ -1308,11 +1334,12 @@ if (typeof FeuerwehrApp !== 'undefined') {
       <h2 class="vehicle-select-title">🚒 Fahrzeuge</h2>
       ${(window.DEFAULT_VEHICLES || []).map((vehicle) => {
         const containers = vehicle.areas.flatMap((area) => area.units || []).length;
+        const lockers = vehicle.areas.filter((area) => area.locker).map((area) => area.id);
         return `
           <button type="button" class="card vehicle-unit" onclick="app.openVehicle('${vehicle.id}')">
             <span class="vehicle-unit-images" aria-hidden="true"><span>${VehicleTrainer.prototype.deviceImage({ model: `vehicle-${vehicle.body}` })}</span></span>
             <strong>${this.escapeHtml(vehicle.title)}</strong>
-            <span>${containers} Rollcontainer · ${vehicle.areas.filter((area) => area.bay).length} Gerätefächer</span>
+            <span>${lockers.length} Gerätefächer (${lockers.join(', ')}) · ${containers} Rollcontainer</span>
           </button>
         `;
       }).join('')}
@@ -1320,18 +1347,18 @@ if (typeof FeuerwehrApp !== 'undefined') {
   };
 
   // Öffnet ein ganzes Fahrzeug im Vollbild
-  FeuerwehrApp.prototype.openVehicle = function(vehicleId) {
+  FeuerwehrApp.prototype.openVehicle = function(vehicleId, running = null) {
     const vehicle = (window.DEFAULT_VEHICLES || []).find((v) => v.id === vehicleId);
     if (!vehicle || this.vehicleTrainer) return;
-    this.vehicleTrainer = new VehicleOverview(this, vehicle);
+    this.vehicleTrainer = new VehicleOverview(this, vehicle, running);
     this.vehicleTrainer.open();
   };
 
   // Öffnet einen Rollcontainer im Vollbild; from führt zurück zum Fahrzeug
-  FeuerwehrApp.prototype.openVehicleTrainer = function(unitId, from = null) {
+  FeuerwehrApp.prototype.openVehicleTrainer = function(unitId, from = null, running = null) {
     const unit = vehicleUnit(unitId);
     if (!unit || this.vehicleTrainer) return;
-    this.vehicleTrainer = new VehicleTrainer(this, unit, from);
+    this.vehicleTrainer = new VehicleTrainer(this, unit, from, running);
     this.vehicleTrainer.open();
   };
 }

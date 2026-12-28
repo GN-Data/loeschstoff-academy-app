@@ -6,6 +6,7 @@
 // body:   Zeichnung aus js/vehicle-body-*.js
 // signs:  Schilder am Fahrzeug: [Text, Seite, u, v, Vergrößerung]
 // areas:  Bereiche in der Reihenfolge der Liste
+//   locker: true bei den Gerätefächern, die in der Fahrzeugauswahl gezählt werden
 //   outside: true, wenn man das Fach von außen öffnet; zählt beim Üben zu „Nur außen“
 //   inText: Ortsangabe im Satz, wenn „im <Kennung>“ nicht passt
 //   view:   Blick der Kamera: yaw und pitch im Bogenmaß, box [x0, x1, y0, y1, z0, z1] ist der gezeigte Ausschnitt
@@ -14,6 +15,7 @@
 //   ghostView: Blick von schräg oben, solange „Durchblick“ an ist
 //   units:  Rollcontainer mit Platz: { id, x, z, place }, von hinten gesehen, erst die vordere Reihe, je Reihe von links nach rechts
 //   bay:    Gerätefach hinter Rollladen oder Klappe mit Platz am Fahrzeug: { id, x, y, z, turn }, turn dreht es um die Hochachse (Grad)
+//           alone: true, wenn das Fach eine eigene Ansicht ohne das Fahrzeug braucht, weil Dach und Wände die Sicht nehmen
 //   ready:  false, solange die Beladung noch nicht gebaut ist
 (window.DEFAULT_VEHICLES = window.DEFAULT_VEHICLES || []).push({
   id: 'gw',
@@ -34,10 +36,11 @@
       info: 'Hinter den beiden hinteren Türen. Die Sitzfläche der Sitzbank wird hochgeklappt, darunter liegen weitere Geräte.',
       view: { yaw: 0.42, pitch: 0.14, box: [-2.5, -0.85, 0.5, 2.7, 0.9, 2.1] },
       planes: [['A', 0, 2.8, 0.4, 2.7], ['B', 4.6, 7.4, 0.4, 2.7], ['C', 0.05, 2.45, 0.4, 2.7]],
-      bay: { id: 'Kabine', x: -1.95, y: 1, z: 0, turn: 0 }
+      bay: { id: 'Kabine', x: -1.95, y: 1, z: 0, turn: 0, alone: true }
     },
     {
       id: 'G1',
+      locker: true,
       title: 'Gerätefach Fahrerseite',
       outside: true,
       ready: true,
@@ -48,6 +51,7 @@
     },
     {
       id: 'G2',
+      locker: true,
       title: 'Gerätefach Beifahrerseite',
       outside: true,
       ready: true,
@@ -68,6 +72,7 @@
     },
     {
       id: 'GR',
+      locker: true,
       title: 'Heck mit Rollcontainern',
       ready: true,
       lift: true,

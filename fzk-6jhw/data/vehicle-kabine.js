@@ -46,29 +46,29 @@
       ]
     },
     {
-      id: 'Kabine_3', name: 'Blaue Kiste oben', face: 'D', at: 1.13, opening: [0.93, 1.37, 0.99, 1.38], view: [1.15, 1.2, 0.5, -20], cut: 0.5,
+      id: 'Kabine_3', name: 'Blaue Kiste oben', face: 'D', at: 0.92, opening: [0.93, 1.37, 0.99, 1.26], view: [1.15, 1.2, 0.5, -20], cut: 0.5,
       items: [
         { name: 'Blaue Kiste (leer)', count: 1, model: 'blue-crate',
-          rest: [1.15, 1.11, 1.4, 0, 0, 0], out: [1.15, 1.2, 0.95, 14, -20, 0] }
+          rest: [1.15, 1.12, 1.23, 0, 0, 0], out: [1.15, 1.25, 0.8, 14, -20, 0] }
       ]
     },
     {
-      id: 'Kabine_4', name: 'Blaue Kiste Mitte', face: 'D', at: 1.13, opening: [0.93, 1.37, 0.62, 0.95], view: [1.15, 0.92, 0.5, -8], cut: 0.69,
+      id: 'Kabine_4', name: 'Blaue Kiste Mitte', face: 'D', at: 0.92, opening: [0.93, 1.37, 0.68, 0.95], view: [1.15, 0.92, 0.5, -8], cut: 0.69,
       items: [
         { name: 'Schnittschutzjacke', count: 1, model: 'saw-jacket',
           info: 'Schützt den Oberkörper bei Arbeiten mit der Kettensäge.',
-          rest: [1.15, 0.7, 1.27, 0, 0, 0], out: [1.13, 1.12, 0.94, 35, -8, 0] },
+          rest: [1.15, 0.77, 1.1, 0, 0, 0], out: [1.13, 1.12, 0.79, 35, -8, 0] },
         { name: 'Schnittschutzhose schwarz', count: 1, model: 'saw-trousers-black',
           info: 'Schützt die Beine bei Arbeiten mit der Kettensäge.',
-          rest: [1.15, 0.7, 1.54, 0, 0, 0], out: [1.13, 0.76, 0.8, 35, -8, 0] }
+          rest: [1.15, 0.77, 1.37, 0, 0, 0], out: [1.13, 0.76, 0.66, 35, -8, 0] }
       ]
     },
     {
-      id: 'Kabine_5', name: 'Blaue Kiste unten', face: 'D', at: 1.13, opening: [0.93, 1.37, 0.24, 0.57], view: [1.15, 0.65, 0.5, -10], cut: 0.69,
+      id: 'Kabine_5', name: 'Blaue Kiste unten', face: 'D', at: 0.92, opening: [0.93, 1.37, 0.38, 0.65], view: [1.15, 0.7, 0.5, -10], cut: 0.69,
       items: [
         { name: 'Feuerwehrleine', count: 2, model: 'rescue-ropes-2',
           info: '30 m lange Leine im Beutel, zum Beispiel zum Sichern und Retten von Personen und zum Hochziehen von Geräten.',
-          rest: [1.15, 0.37, 1.38, 0, 0, 0], out: [1.15, 0.7, 0.95, 20, -40, 0] }
+          rest: [1.15, 0.49, 1.21, 0, 0, 0], out: [1.15, 0.77, 0.8, 20, -40, 0] }
       ]
     },
     {

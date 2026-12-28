@@ -130,37 +130,38 @@
         // Ladehalterungen der Handlampen
         b.box(0.12, 0.012, 0.14, COLORS.alu, [-0.1, 0.735, s * 0.38]).box(0.09, 0.07, 0.11, COLORS.black, [-0.1, 0.775, s * 0.38]).box(0.004, 0.03, 0.07, COLORS.white, [-0.054, 0.775, s * 0.38]);
       }
-      // Gestell der drei blauen Kisten
+      // Gestell der drei blauen Kisten; sie ragen auf ihren Schienen über die Konsole
       for (const z of [-0.24, 0.24]) {
         for (const x of [-0.17, -0.72]) b.box(0.04, x < -0.5 ? 0.95 : 1.42, 0.04, COLORS.alu, [x, x < -0.5 ? 0.475 : 0.71, z]);
-        for (const y of [0.24, 0.62, 0.98]) b.box(0.6, 0.03, 0.03, COLORS.alu, [-0.43, y, z]);
+        for (const y of [0.385, 0.69, 0.995]) b.box(0.78, 0.03, 0.03, COLORS.alu, [-0.33, y, z]);
       }
+      for (const y of [0.385, 0.69, 0.995]) b.box(0.03, 0.03, 0.51, COLORS.alu, [0.06, y, 0]);
       b.box(0.04, 0.04, 0.5, COLORS.alu, [-0.17, 1.41, 0]);
       // Untere und mittlere Kiste; die obere ist leer und zählt als Gerät
-      crate(b, 0.6, 0.27, 0.4, [-0.4, 0.4, 0]);
-      crate(b, 0.6, 0.27, 0.4, [-0.4, 0.78, 0]);
+      crate(b, 0.6, 0.21, 0.4, [-0.23, 0.51, 0]);
+      crate(b, 0.6, 0.21, 0.4, [-0.23, 0.815, 0]);
       // Platte zwischen den Vordersitzen mit zwei weiteren Ladehalterungen
       b.box(0.03, 0.62, 0.5, COLORS.steel, [-0.77, 0.36, 0]).box(0.2, 0.22, 0.5, COLORS.steel, [-0.88, 0.11, 0]);
       chequer(b, 0.48, 0.38, (u, v) => [-0.787, 0.25 + v, -0.24 + u]);
       for (const z of [-0.07, 0.07]) b.box(0.09, 0.07, 0.11, COLORS.black, [-0.83, 0.62, z]);
       // Gerade Konsole hinter der Trennwand, oben schwarz mit Ablagen: je Seite Fach, Becherhalter und Deckel, in der Mitte ein breites Fach
-      b.box(0.3, 0.19, 1.1, DARK, [0, 0.095, 0]).box(0.32, 0.02, 1.12, SEAT, [0, 0.2, 0]).box(0.012, 0.16, 1.06, COLORS.steel, [0.155, 0.1, 0]);
-      chequer(b, 1.04, 0.15, (u, v) => [0.163, 0.03 + v, -0.52 + u]);
-      const tray = (x, z, w, d) => b.box(w + 0.02, 0.006, d + 0.02, SEAT_LIGHT, [x, 0.211, z]).box(w, 0.004, d, HOLE, [x, 0.214, z]);
+      b.box(0.3, 0.34, 1.1, DARK, [0, 0.17, 0]).box(0.32, 0.02, 1.12, SEAT, [0, 0.35, 0]).box(0.012, 0.31, 1.06, COLORS.steel, [0.155, 0.175, 0]);
+      chequer(b, 1.04, 0.3, (u, v) => [0.163, 0.03 + v, -0.52 + u]);
+      const tray = (x, z, w, d) => b.box(w + 0.02, 0.006, d + 0.02, SEAT_LIGHT, [x, 0.361, z]).box(w, 0.004, d, HOLE, [x, 0.364, z]);
       tray(0.03, 0, 0.2, 0.24);
       for (const s of [-1, 1]) {
         tray(0.03, s * 0.225, 0.19, 0.1);
-        b.cyl(0.05, 0.006, SEAT_LIGHT, [-0.05, 0.211, s * 0.41], [90, 0, 0], { seg: 26 }).cyl(0.041, 0.006, HOLE, [-0.05, 0.213, s * 0.41], [90, 0, 0], { seg: 26 });
-        b.box(0.08, 0.012, 0.12, DARK, [0.075, 0.213, s * 0.41]).box(0.012, 0.008, 0.05, SEAT_LIGHT, [0.108, 0.222, s * 0.41]);
+        b.cyl(0.05, 0.006, SEAT_LIGHT, [-0.05, 0.361, s * 0.41], [90, 0, 0], { seg: 26 }).cyl(0.041, 0.006, HOLE, [-0.05, 0.363, s * 0.41], [90, 0, 0], { seg: 26 });
+        b.box(0.08, 0.012, 0.12, DARK, [0.075, 0.363, s * 0.41]).box(0.012, 0.008, 0.05, SEAT_LIGHT, [0.108, 0.372, s * 0.41]);
         // Einmalhandschuhe in zwei Schachteln neben der Konsole, Griff eines Handschuhs hängt heraus
-        for (const y of [0.115, 0.165]) b.box(0.13, 0.045, 0.2, y > 0.12 ? COLORS.white : GLOVE_BOX, [-0.07, y, s * 0.675]).box(0.004, 0.02, 0.17, COLORS.red, [-0.003, y, s * 0.675]);
-        cloth(b, [0.05, 0.075, 0.13], GLOVE, [0.01, 0.09, s * 0.67]);
-        for (const q of [-0.04, 0, 0.04]) b.cyl(0.009, 0.05, GLOVE, [0.018, 0.04, s * 0.67 + q], [80, 0, 0], { seg: 10 });
+        for (const y of [0.265, 0.315]) b.box(0.13, 0.045, 0.2, y > 0.3 ? COLORS.white : GLOVE_BOX, [-0.07, y, s * 0.675]).box(0.004, 0.02, 0.17, COLORS.red, [-0.003, y, s * 0.675]);
+        cloth(b, [0.05, 0.075, 0.13], GLOVE, [0.01, 0.24, s * 0.67]);
+        for (const q of [-0.04, 0, 0.04]) b.cyl(0.009, 0.05, GLOVE, [0.018, 0.19, s * 0.67 + q], [80, 0, 0], { seg: 10 });
       }
       // Beifahrerseite: Handdesinfektion im Fach und Feuchttücher auf den Handschuhen
-      b.box(0.05, 0.09, 0.035, COLORS.white, [0.05, 0.245, -0.225]).cyl(0.012, 0.02, 0x2f8f6b, [0.05, 0.3, -0.225], [90, 0, 0], { seg: 12 }).box(0.002, 0.045, 0.03, 0x2f8f6b, [0.0765, 0.245, -0.225]);
-      cloth(b, [0.12, 0.07, 0.19], COLORS.white, [-0.07, 0.222, -0.675]);
-      b.box(0.06, 0.01, 0.08, 0x8ccf4d, [-0.07, 0.26, -0.675]);
+      b.box(0.05, 0.09, 0.035, COLORS.white, [0.05, 0.395, -0.225]).cyl(0.012, 0.02, 0x2f8f6b, [0.05, 0.45, -0.225], [90, 0, 0], { seg: 12 }).box(0.002, 0.045, 0.03, 0x2f8f6b, [0.0765, 0.395, -0.225]);
+      cloth(b, [0.12, 0.07, 0.19], COLORS.white, [-0.07, 0.372, -0.675]);
+      b.box(0.06, 0.01, 0.08, 0x8ccf4d, [-0.07, 0.41, -0.675]);
       // Kasten der Sitzbank mit Riffelblech, darin zwei blaue Kisten und eine dritte unter den Wolldecken
       b.box(0.02, 0.36, 2.04, COLORS.steel, [0.5, 0.18, 0]).box(0.02, 0.36, 2.04, COLORS.black, [0.95, 0.18, 0]).box(0.45, 0.012, 2.04, COLORS.black, [0.725, 0.01, 0]);
       for (const z of [-1.02, 1.02]) b.box(0.47, 0.36, 0.02, COLORS.black, [0.725, 0.18, z]);
