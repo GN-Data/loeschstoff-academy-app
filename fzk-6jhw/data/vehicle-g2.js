@@ -62,8 +62,9 @@
       id: 'G2_4', name: 'Schublade Mitte', face: 'A', opening: [0.05, 0.95, 0.68, 0.92], box: 1.1, drawer: 0.115, view: [0.4, 1.0, 1.08, 17],
       items: [
         { name: 'Stab-Fast-System', count: 1, model: 'support-bag',
-          info: 'Stützen zum Stabilisieren, zum Beispiel für ein verunfalltes Fahrzeug. Sie liegen in der gelben Tasche.',
-          rest: [0.2, 0.78, 0.56, -90, 0, 0], out: [-0.42, 1.2, -0.35, 0, 0, 0] },
+          info: 'Stützen zum Stabilisieren, zum Beispiel für ein verunfalltes Fahrzeug. In den beiden gelben Taschen liegen drei Standardstützen, ein Sicherungskeil und ein Hakenmesser.',
+          rest: [0.2, 0.805, 0.56, -90, 0, 0], out: [-0.42, 1.2, -0.35, 0, 0, 0],
+          content: { model: 'support-content', out: [0.12, 1.2, -1.2, 0, 0, 0], view: [0.62, 1.2, 1.05, 4] } },
         { name: 'Feuerpatsche mit Stiel', count: 4, model: 'fire-beaters',
           info: 'Zum Ausschlagen von kleinen Bodenfeuern, zum Beispiel bei einem Wiesenbrand.',
           rest: [0.4, 0.78, 0.56, -90, 0, 0], out: [-0.1, 1.2, -0.35, 0, 0, 0] },

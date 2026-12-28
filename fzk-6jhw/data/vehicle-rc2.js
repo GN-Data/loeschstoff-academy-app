@@ -52,7 +52,7 @@
       id: 'RC2_3', face: 'A', opening: [0.06, 0.7, 0.08, 0.9675], label: [0.38, 0.04], strap: true,
       items: [
         { name: 'Wassersauger mit Pumpe', count: 1, model: 'wet-vacuum',
-          info: 'Saugt Wasser vom Boden auf, das für Tauchpumpen zu flach steht. Die eingebaute Pumpe drückt das aufgesaugte Wasser über einen Schlauch gleich wieder hinaus. So muss der Behälter nicht ständig von Hand geleert werden.',
+          info: 'Saugt Wasser vom Boden auf, das für Tauchpumpen zu flach steht. Die eingebaute Pumpe drückt das aufgesaugte Wasser über einen Schlauch gleich wieder hinaus. So muss der Behälter nicht ständig von Hand geleert werden. Schlauch, Rohre und Bodendüse liegen in der Metallkiste in RC2_6.',
           rest: [0.4, 0.515, 0.3, 0, 0, 0], out: [0.36, 0.48, -0.55, 0, 24, 0] },
         { name: 'Kugelabsperrhahn B', count: 1, model: 'ball-valve',
           info: 'Absperrhahn mit einer B-Kupplung an jedem Ende. Er wird in eine Schlauchleitung eingesetzt. Mit dem Hebel lässt sich der Wasserfluss sperren und wieder öffnen. Liegt oben auf dem Wassersauger.',

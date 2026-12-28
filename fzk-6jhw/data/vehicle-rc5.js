@@ -75,7 +75,7 @@
       alsoOn: [['C', 0.06, 0.44, 0.08, 0.6275], ['A', 0.06, 0.22, 0.6725, 1.6], ['B', 0.94, 1.14, 0.08, 0.6275], ['B', 0.94, 1.14, 0.6725, 1.6]],
       items: [
         { name: 'Teleskop-Dreibeinstativ 4,7 m', count: 2, model: 'tripods',
-          info: 'Standfuß für Beleuchtung. Die drei Beine ganz spreizen, die Mitte lässt sich nach oben ausziehen. So leuchtet das Licht von oben und blendet weniger. Das Stativ wird immer abgespannt.',
+          info: 'Standfuß für Beleuchtung. Die drei Beine ganz spreizen, die Mitte lässt sich nach oben ausziehen. So leuchtet das Licht von oben und blendet weniger. Das Stativ wird immer abgespannt. Für jedes Stativ liegt ein Abspann-Set in RC5_6.',
           rest: [0.24, 0.6, 0.14, 0, 0, 0], out: [0.16, 0.62, -0.5, 0, 14, 0] },
         { name: '360-Grad-Einsatzstellenbeleuchtung', count: 1, model: 'area-light',
           info: 'Leuchtet rundum und beleuchtet eine große Fläche. Sie kommt auf ein Stativ oder wird zum Beispiel unten an eine Hubarbeitsbühne gehängt. Strom bekommt sie über Kabel, gesteuert wird sie mit dem Bedienelement.',

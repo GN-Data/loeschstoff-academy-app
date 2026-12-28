@@ -886,7 +886,7 @@
       entry.object.updateWorldMatrix(true, true);
       const box = new T.Box3().setFromObject(entry.content.fill, true).expandByObject(entry.object.fill, true);
       const [size, middle] = [box.getSize(new T.Vector3()), box.getCenter(new T.Vector3())];
-      entry.contentDrop = root.position.y + entry.contentOut.p.y - box.min.y;
+      entry.contentDrop = root.position.y + entry.contentOut.p.y - box.min.y + 0.05;
       entry.sheet = new T.Mesh(new T.PlaneGeometry(size.x + 0.3, size.y + 0.3), new T.MeshBasicMaterial({ color: 0xf1f5f9, transparent: true, opacity: 0 }));
       entry.sheet.position.set(middle.x, middle.y - root.position.y, box.min.z - 0.03);
       entry.sheet.userData = entry.object.fill.userData;

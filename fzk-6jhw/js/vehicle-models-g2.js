@@ -74,6 +74,21 @@
     b.tube([[x, 0.5, z], [x - 0.03, 0.5, z], [x - 0.035, 0.49, z], [x - 0.035, 0.37, z], [x - 0.028, 0.355, z], [x, 0.355, z]], 0.005, RUST);
   }
 
+  // Stütze des Stab-Fast-Systems: gelbes Rohr, unten Kralle, oben schwenkbare Fußplatte; daneben Ratsche und Gurt in der Farbe color
+  function strut(b, color) {
+    b.box(0.052, 0.62, 0.052, COLORS.yellow, [0, -0.02, 0]).box(0.056, 0.05, 0.056, COLORS.black, [0, -0.35, 0]).box(0.03, 0.05, 0.03, COLORS.steel, [0, -0.39, 0]);
+    plate(b, [[-0.03, -0.4], [0.03, -0.4], [0.024, -0.44], [0.004, -0.47], [-0.024, -0.445]], 0.05, DARK, [0, 0, 0]);
+    plate(b, [[-0.03, 0.25], [0.03, 0.25], [0.045, 0.3], [0.026, 0.36], [0.026, 0.42], [-0.02, 0.42], [-0.028, 0.35], [-0.045, 0.3]], 0.064, COLORS.yellow, [0, 0, 0]);
+    for (const [x, y] of [[0, 0.39], [0.012, 0.32], [-0.02, 0.28]]) b.cyl(0.009, 0.074, COLORS.steel, [x, y, 0], undefined, { seg: 12 });
+    b.tube([[-0.07, 0.4, 0], [-0.045, 0.43, 0], [0, 0.443, 0], [0.045, 0.43, 0], [0.07, 0.4, 0]], 0.012, COLORS.black);
+    // Gurt links mit rotem Stück und Haken, rechts Ratsche und Rolle
+    b.box(0.006, 0.24, 0.04, color, [-0.042, 0.14, 0]).box(0.006, 0.2, 0.04, 0xd9706a, [-0.042, -0.08, 0]).box(0.006, 0.18, 0.04, color, [-0.042, -0.27, 0]);
+    b.tube([[-0.045, 0.02, 0], [-0.07, 0.01, 0], [-0.075, -0.02, 0], [-0.055, -0.035, 0]], 0.006, COLORS.steel);
+    b.box(0.006, 0.62, 0.04, color, [0.04, -0.06, 0]).box(0.034, 0.15, 0.05, BLUE, [0.062, -0.12, 0], [0, 0, 5]).cyl(0.03, 0.056, BLUE, [0.066, -0.2, 0], undefined, { seg: 18 }).cyl(0.014, 0.064, COLORS.steel, [0.066, -0.2, 0], undefined, { seg: 14 });
+    b.cyl(0.046, 0.045, color, [0.078, 0.2, 0], undefined, { seg: 26 }).ring(0.032, 0.003, DARK, [0.078, 0.2, 0.024]).ring(0.018, 0.003, DARK, [0.078, 0.2, 0.024]);
+    b.cyl(0.005, 0.1, COLORS.steel, [0.005, -0.21, 0.032], [90, 0, 12], { seg: 8 });
+  }
+
   // Leitkegel mit weißen Streifen und schwarzer Fußplatte, Spitze oben; y ist die Unterkante
   function cone(b, y) {
     b.box(0.29, 0.03, 0.29, COLORS.black, [0, y + 0.015, 0]);
@@ -216,12 +231,36 @@
     },
 
     // Abstützsystem in langer gelber Tasche mit schwarzen Seiten und Trageband
-    'support-bag'(b) {
-      b.box(0.24, 0.98, 0.13, COLORS.black, [0, 0, 0]).box(0.2, 0.96, 0.02, COLORS.yellow, [0, 0, 0.07]).box(0.2, 0.96, 0.02, COLORS.yellow, [0, 0, -0.07]);
-      for (const y of [-0.28, 0.2]) b.box(0.25, 0.04, 0.17, COLORS.black, [0, y, 0]);
-      b.box(0.14, 0.2, 0.004, COLORS.foil, [0, 0.33, 0.082]).box(0.05, 0.16, 0.004, COLORS.red, [0.02, 0.33, 0.085]);
-      b.tube([[-0.06, 0.2, 0.09], [-0.06, 0.1, 0.14], [-0.06, -0.04, 0.16], [-0.06, -0.18, 0.14], [-0.06, -0.28, 0.09]], 0.012, COLORS.black);
-      b.line([-0.12, -0.49, 0.02], [-0.12, 0.49, 0.02], COLORS.steel);
+    'support-bag'(b, preview = false) {
+      for (const [x, z] of [[0.03, -0.052], [-0.03, 0.052]]) {
+        const bag = b.empty();
+        bag.box(0.23, 0.98, 0.07, COLORS.black, [0, 0, 0]).box(0.2, 0.96, 0.014, COLORS.yellow, [0, 0, 0.04]).box(0.2, 0.96, 0.014, COLORS.yellow, [0, 0, -0.04]);
+        for (const y of [-0.28, 0.2]) bag.box(0.24, 0.04, 0.1, COLORS.black, [0, y, 0]);
+        bag.box(0.14, 0.2, 0.004, COLORS.foil, [0, 0.33, 0.048]).box(0.05, 0.16, 0.004, COLORS.red, [0.02, 0.33, 0.051]).line([-0.116, -0.49, 0.01], [-0.116, 0.49, 0.01], COLORS.steel);
+        b.merge(bag, [x, 0, z], [0, 0, 0]);
+      }
+      // Trageschlaufe der oberen Tasche
+      b.tube([[-0.06, 0.2, 0.1], [-0.06, 0.1, 0.13], [-0.06, -0.04, 0.145], [-0.06, -0.18, 0.13], [-0.06, -0.28, 0.1]], 0.011, COLORS.black);
+      if (preview) b.model('support-content', [0, 0, 0]);
+    },
+
+    // Inhalt der Stab-Fast-Taschen: drei Stützen, Sicherungskeil und Hakenmesser
+    'support-content'(b) {
+      [0xcdc2a0, 0x3fae62, 0x3b86b8].forEach((color, i) => {
+        const part = b.empty();
+        strut(part, color);
+        b.merge(part, [0.3 + i * 0.22, 0, 0.05], [0, 0, 0]);
+      });
+      // Sicherungskeil, zusammengeklappt: schwarzes Profil mit Metallblock und Gabel
+      b.box(0.075, 0.42, 0.05, DARK, [0.93, 0.18, 0.05]).box(0.08, 0.1, 0.06, COLORS.grey, [0.93, -0.06, 0.05]).box(0.06, 0.05, 0.03, COLORS.black, [0.93, 0.4, 0.05]);
+      for (const s of [-1, 1]) b.box(0.013, 0.08, 0.05, COLORS.steel, [0.93 + s * 0.033, 0.42, 0.05]);
+      b.cyl(0.008, 0.08, COLORS.steel, [0.93, 0.44, 0.05], [0, 90, 0], { seg: 10 });
+      // Hakenmesser: gelbes Rohr, rote Spitze und schwarzer Bügel mit Zähnen
+      const pry = b.empty();
+      pry.cyl(0.012, 0.42, COLORS.yellow, [0, -0.02, 0], [90, 0, 0], { seg: 14 }).box(0.03, 0.07, 0.02, COLORS.yellow, [0, 0.2, 0]).box(0.02, 0.012, 0.03, COLORS.yellow, [-0.01, -0.232, 0]);
+      plate(pry, [[-0.012, 0.22], [0.014, 0.22], [0.02, 0.3], [0.004, 0.285], [-0.012, 0.28]], 0.012, COLORS.red, [0, 0, 0]);
+      pry.tube([[0, 0.215, 0.012], [0.05, 0.19, 0.012], [0.082, 0.13, 0.012], [0.082, 0.07, 0.012]], 0.011, COLORS.black).box(0.03, 0.035, 0.02, COLORS.black, [0.072, 0.055, 0.012], [0, 0, 20]).cyl(0.007, 0.03, COLORS.steel, [0, 0.215, 0.01], undefined, { seg: 10 });
+      b.merge(pry, [1.04, 0.13, 0.05], [0, 0, 0]);
     },
 
     // Vier Feuerpatschen; im Vorschaubild eine

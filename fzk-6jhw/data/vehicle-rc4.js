@@ -61,7 +61,7 @@
       alsoOn: [['D', 0.06, 0.4, 0.08, 0.648]],
       items: [
         { name: 'Be- und Entlüftungsgerät', count: 1, model: 'duct-fan',
-          info: 'EX-geschützter elektrischer Lüfter. Er bläst Frischluft in einen Bereich oder saugt Rauch und Dämpfe ab. Die Luft wird über angeschlossene Lutten geführt.',
+          info: 'EX-geschützter elektrischer Lüfter. Er bläst Frischluft in einen Bereich oder saugt Rauch und Dämpfe ab. Die Luft wird über angeschlossene Lutten geführt. Dazu gehören die Kabeltrommel EX (RC4_6), der Phasenwender (RC4_8), die Lutten (RC4_9) und der Leichtschaumvorsatz (RC4_3).',
           rest: [0.885, 0.31, 0.22, 0, 0, 0], out: [0.93, 0.36, -0.5, 0, -28, 0] }
       ]
     },
