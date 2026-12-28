@@ -3,7 +3,7 @@
  * Maße in Metern: Länge 7,40, Breite 2,50, Höhe 3,35; alles andere ist nach Fotos geschätzt.
  * x von der Front (-3,7) zum Heck (+3,7), y ab Straße, z zur Fahrerseite (+) und Beifahrerseite (-).
  * Getrennte Teile, damit die Bühne sie getrennt bewegen oder durchsichtig machen kann:
- * base (Kabine, Fahrgestell, G1/G2), shell (Wände und Dach des GR), title (Schriftzug über beiden), inside (Innenraum des GR), lift (Ladebordwand).
+ * base (Kabine, Fahrgestell, Vorderteil mit G1), doors (Rollladen und Klappen, die aufgehen), shell (Wände und Dach des GR), title (Schriftzug über beiden), inside (Innenraum des GR), lift (Ladebordwand).
  */
 (function() {
   const { COLORS, DEG } = window.Vehicle3D.kit;
@@ -368,23 +368,63 @@
     b.tube([[x - 0.02, 3.0, z + 0.36], [x - 0.12, 2.86, z + 0.24], [x - 0.12, 2.78, z + 0.08], [x - 0.05, 2.8, z + 0.02]], 0.011, DARK);
   }
 
-  // Rollladen mit Kasten und Griffstange, darunter die Trittklappe; gleich für G1 und G2
-  function drawShutters(b) {
-    const [x0, x1] = [-0.53, 0.7];
-    strips(b, x0 - 0.045, x1 + 0.045, 0.9, 2.66, COLORS.crate, HALF, 0.03);
-    strips(b, x0, x1, 0.92, 2.62, COLORS.steel, HALF + 0.004, 0.03);
+  const SHUTTER = [-0.53, 0.7]; // Breite der Rollläden
+  const SHUTTER_TOP = 2.62;
+  const STEP_HINGE = 0.43; // Scharnier der Trittklappe an ihrer Unterkante
+
+  // Rahmen und Kasten der Rollläden auf beiden Seiten
+  function drawShutterFrames(b) {
+    const [x0, x1] = SHUTTER;
+    for (const x of [x0 - 0.025, x1 + 0.025]) strips(b, x - 0.02, x + 0.02, 0.9, 2.66, COLORS.crate, HALF, 0.03);
     strips(b, x0 - 0.06, x1 + 0.06, 2.62, 2.73, COLORS.alu, HALF + 0.025, 0.06);
-    for (const z of [-1, 1]) {
-      const out = z * (HALF + 0.021);
-      for (let y = 0.98; y < 2.6; y += 0.045) b.line([x0, y, out], [x1, y, out], COLORS.aluDark);
-      for (const x of [x0, x1]) b.line([x, 0.9, out], [x, 2.62, out]);
-      b.cyl(0.018, x1 - x0 + 0.06, YELLOW, [(x0 + x1) / 2, 0.93, z * (HALF + 0.06)], [0, 90, 0]);
-      for (const x of [x0 + 0.05, -0.12, 0.27, x1 - 0.05]) b.box(0.06, 0.08, 0.07, DARK, [x, 0.95, z * (HALF + 0.04)]).box(0.03, 0.02, 0.01, AMBER, [x, 0.97, z * (HALF + 0.078)]);
+  }
+
+  // Rollladen auf der Seite z; Ursprung am Fahrzeug, dy verschiebt ihn zum Scharnier
+  function drawShutter(b, z, dy = 0) {
+    const [x0, x1] = SHUTTER;
+    const mid = (x0 + x1) / 2;
+    const y0 = 0.92 - dy;
+    const out = z * (HALF + 0.021);
+    b.box(x1 - x0, SHUTTER_TOP - 0.92, 0.03, COLORS.steel, [mid, (SHUTTER_TOP + 0.92) / 2 - dy, z * (HALF + 0.004)]);
+    for (let y = 0.98 - dy; y < 2.6 - dy; y += 0.045) b.line([x0, y, out], [x1, y, out], COLORS.aluDark);
+    for (const x of [x0, x1]) b.line([x, y0, out], [x, SHUTTER_TOP - dy, out]);
+  }
+
+  // Griffstange unten am Rollladen auf der Seite z
+  function drawShutterBar(b, z) {
+    const [x0, x1] = SHUTTER;
+    b.cyl(0.018, x1 - x0 + 0.06, YELLOW, [(x0 + x1) / 2, 0.93, z * (HALF + 0.06)], [0, 90, 0]);
+    for (const x of [x0 + 0.05, -0.12, 0.27, x1 - 0.05]) b.box(0.06, 0.08, 0.07, DARK, [x, 0.95, z * (HALF + 0.04)]).box(0.03, 0.02, 0.01, AMBER, [x, 0.97, z * (HALF + 0.078)]);
+  }
+
+  // Trittklappe unter dem Rollladen auf der Seite z, innen Riffelblech; dy und dz verschieben sie zum Scharnier
+  function drawStep(b, z, dy = 0, dz = 0) {
+    const [x0, x1] = SHUTTER;
+    const mid = (x0 + x1) / 2;
+    const at = (offset) => z * (HALF + offset) - dz;
+    const band = (from, to, y0, y1) => {
+      b.box(to - from, y1 - y0, 0.012, YELLOW, [(from + to) / 2, (y0 + y1) / 2 - dy, at(0.008)]);
+      if (to - from < y1 - y0) return;
+      for (const k of [0.3, 0.7]) b.line([from, y0 + (y1 - y0) * k - dy, at(0.0145)], [to, y0 + (y1 - y0) * k - dy, at(0.0145)], COLORS.ochre);
+    };
+    b.box(x1 - x0 + 0.04, 0.46, 0.05, RED, [mid, 0.65 - dy, at(-0.02)]).box(x1 - x0 - 0.04, 0.4, 0.006, COLORS.steel, [mid, 0.65 - dy, at(-0.048)]);
+    for (let i = 0; i < 20; i++) for (let j = 0; j < 7; j++) {
+      const [x, y, d] = [x0 + 0.05 + i * 0.059, 0.48 + j * 0.056 - dy, (i + j) % 2 ? 0.013 : -0.013];
+      b.line([x - 0.013, y - d, at(-0.052)], [x + 0.013, y + d, at(-0.052)], COLORS.aluDark);
     }
-    strips(b, x0 - 0.02, x1 + 0.02, 0.42, 0.88, RED, HALF - 0.02, 0.05);
-    reflex(b, x0, x1 + 0.01, 0.43, 0.485, HALF + 0.008);
-    reflex(b, x1 - 0.045, x1 + 0.01, 0.485, 0.86, HALF + 0.008);
-    sideDecal(b, 0.46, 0.055, lettering('www.kbo-iak.de', '#D5DADF', '600'), -0.24, 0.55, HALF + 0.009);
+    band(x0, x1 + 0.01, 0.43, 0.485);
+    band(x1 - 0.045, x1 + 0.01, 0.485, 0.86);
+    const facing = [0, z > 0 ? 0 : 180, 0];
+    b.decal(0.46, 0.055, lettering('www.kbo-iak.de', '#D5DADF', '600'), [-0.24, 0.55 - dy, at(0.009)], facing);
+  }
+
+  // Klappe hinter dem Hinterrad auf der Seite z, hinten abgeschrägt
+  function drawRearFlap(b, z, dy = 0, dz = 0) {
+    const move = (points) => points.map(([x, y]) => [x, y - dy]);
+    const out = z * (HALF + 0.008) - dz;
+    plate(b, move([[1.96, 0.43], [1.96, 0.95], [3.32, 0.95], [3.32, 0.74], [2.92, 0.43]]), 0.05, RED, z * (HALF - 0.02) - dz);
+    plate(b, move([[1.98, 0.44], [1.98, 0.93], [2.035, 0.93], [2.035, 0.495], [2.9, 0.495], [3.25, 0.765], [3.25, 0.93], [3.305, 0.93], [3.305, 0.745], [2.915, 0.44]]), 0.012, YELLOW, out);
+    b.box(0.11, 0.12, 0.02, DARK, [2.4, 0.62 - dy, out]).cyl(0.03, 0.03, COLORS.grey, [2.4, 0.63 - dy, out + z * 0.008]);
   }
 
   // Fahrgestell, Räder, untere Klappen und Heck
@@ -401,11 +441,6 @@
       plate(b, [[x - 0.46, 0.44], [x - 0.46, 0.95], [x + 0.47, 0.95], [x + 0.47, 0.44], [x + 0.43, 0.44], [x + 0.37, 0.86], [x - 0.36, 0.86], [x - 0.41, 0.44]], 0.05, WHITE, z);
       b.box(0.8, 0.4, 0.03, DARK, [x, 0.72, side * 0.9]).box(0.09, 0.035, 0.03, AMBER, [x - 0.02, 0.905, side * (HALF + 0.015)]);
       b.box(0.02, 0.42, 0.3, DARK, [x + 0.45, 0.45, side * 1.05]);
-      // Klappe hinter dem Hinterrad, hinten abgeschrägt
-      const out = side * (HALF + 0.008);
-      plate(b, [[1.96, 0.43], [1.96, 0.95], [3.32, 0.95], [3.32, 0.74], [2.92, 0.43]], 0.05, RED, z);
-      plate(b, [[1.98, 0.44], [1.98, 0.93], [2.035, 0.93], [2.035, 0.495], [2.9, 0.495], [3.25, 0.765], [3.25, 0.93], [3.305, 0.93], [3.305, 0.745], [2.915, 0.44]], 0.012, YELLOW, out);
-      b.box(0.11, 0.12, 0.02, DARK, [2.4, 0.62, out]).cyl(0.03, 0.03, COLORS.grey, [2.4, 0.63, out + side * 0.008]);
       // Schmutzfänger mit Halter, Rückleuchte und Abschleppöse
       b.box(0.03, 0.17, 0.32, DARK, [3.5, 0.4, side * 0.98]).box(0.04, 0.2, 0.34, COLORS.black, [3.48, 0.62, side * 0.98]);
       b.box(0.08, 0.14, 0.42, DARK, [3.52, 0.78, side * 1.0]).box(0.02, 0.1, 0.38, 0xb3261e, [3.565, 0.78, side * 1.0]);
@@ -420,7 +455,8 @@
       b.box(0.36, 0.1, 0.05, DARK, [3.42, 0.74, side * 0.64], [0, 0, 35]).cyl(0.05, 0.09, COLORS.black, [3.55, 0.9, side * 0.82]);
       b.box(0.05, 0.2, 0.03, RED, [3.58, 0.97, side * 0.72]).box(0.05, 0.2, 0.03, RED, [3.58, 0.97, side * 0.58]).cyl(0.02, 0.2, COLORS.steel, [3.58, 0.91, side * 0.65]);
     }
-    b.box(REAR - BOX, 0.08, 2.4, DARK, [(REAR + BOX) / 2, 0.93, 0]);
+    // Bodenplatte des Aufbaus mit Aussparung für G2
+    b.box(REAR - BOX, 0.08, 1.62, DARK, [(REAR + BOX) / 2, 0.93, 0.39]).box(REAR - 0.75, 0.08, 0.78, DARK, [(REAR + 0.75) / 2, 0.93, -0.81]).box(0.12, 0.08, 0.78, DARK, [-0.64, 0.93, -0.81]);
     b.box(0.03, 0.11, 2.46, RED, [REAR, 0.985, 0]).box(0.034, 0.05, 2.42, YELLOW, [REAR + 0.002, 0.965, 0]);
   }
 
@@ -431,21 +467,34 @@
     drawCabSteps(b);
     drawMast(b);
     drawChassis(b);
-    // Vorderer Teil des Aufbaus mit G1 und G2: Kern, oben für den Alkoven kürzer, dazu glatte Außenwände und Dach
+    // Vorderer Teil des Aufbaus: Kern mit Aussparung für G2, oben für den Alkoven kürzer
     const mid = (GR + BOX) / 2;
-    b.box(GR - BOX - 0.02, 1.42, HALF * 2 - 0.08, RED, [mid, 1.71, 0]).box(1.0, TOP - 2.44, HALF * 2 - 0.08, RED, [BOX + 0.51, (TOP + 2.4) / 2, 0]);
-    // Die Wand läuft ohne Fuge in die Wand des GR über, nur unter dem Schriftzug sitzt eine Naht
-    for (const z of [-1, 1]) {
-      b.add(new b.T.BoxGeometry(GR - BOX, TOP - 0.9, 0.04), RED, [mid, (TOP + 0.9) / 2, z * (HALF - 0.02)], undefined, false);
-      b.line([GR, SILL, z * (HALF + 0.001)], [GR, 2.72, z * (HALF + 0.001)]);
-    }
+    const [bay0, bay1, bayTop] = [-0.57, 0.74, 2.64];
+    const inner = HALF - 0.04;
+    const core = (x0, x1, y0, y1, z0, z1) => b.box(x1 - x0, y1 - y0, z1 - z0, RED, [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2]);
+    core(BOX + 0.01, GR - 0.01, 1, 2.42, -0.04, inner);
+    core(BOX + 0.01, bay0, 1, 2.42, -inner, -0.04);
+    core(bay1, GR - 0.01, 1, 2.42, -inner, -0.04);
+    core(BOX + 0.01, 0.31, 2.42, TOP - 0.02, -0.04, inner);
+    core(BOX + 0.01, 0.31, bayTop, TOP - 0.02, -inner, -0.04);
+    // Glatte Außenwände ohne Fuge zur Wand des GR, auf der Beifahrerseite mit Öffnung für G2; nur unter dem Schriftzug sitzt eine Naht
+    const wall = (x0, x1, y0, y1, z) => b.add(new b.T.BoxGeometry(x1 - x0, y1 - y0, 0.04), RED, [(x0 + x1) / 2, (y0 + y1) / 2, z * (HALF - 0.02)], undefined, false);
+    wall(BOX, GR, 0.9, TOP, 1);
+    wall(BOX, bay0, 0.9, bayTop, -1);
+    wall(bay1, GR, 0.9, bayTop, -1);
+    wall(BOX, GR, bayTop, TOP, -1);
+    for (const z of [-1, 1]) b.line([GR, SILL, z * (HALF + 0.001)], [GR, 2.72, z * (HALF + 0.001)]);
     strips(b, BOX, -0.55, 0.4, 0.9, RED, HALF - 0.02, 0.04);
     strips(b, 0.72, 0.99, 0.44, 0.9, RED, HALF - 0.02, 0.04);
     b.box(GR - BOX, 0.03, HALF * 2, RED, [mid, TOP - 0.015, 0]);
     reflex(b, BOX + 0.01, BOX + 0.075, 0.42, TOP - 0.02, HALF + 0.004);
     reflex(b, BOX + 0.075, GR, TOP - 0.08, TOP - 0.02, HALF + 0.004);
     strips(b, 0.36, 0.6, TOP - 0.135, TOP - 0.095, DARK, HALF + 0.01, 0.03);
-    drawShutters(b);
+    drawShutterFrames(b);
+    drawShutter(b, 1);
+    drawShutterBar(b, 1);
+    drawStep(b, 1);
+    drawRearFlap(b, 1);
     // Ladedose vorn am Aufbau, Fahrerseite
     b.box(0.03, 0.2, 0.14, COLORS.steel, [BOX - 0.015, 1.3, 1.12]).box(0.05, 0.07, 0.07, BLUE, [BOX - 0.04, 1.27, 1.12]).box(0.03, 0.02, 0.02, 0x37d67a, [BOX - 0.03, 1.36, 1.09]);
   }
@@ -556,8 +605,20 @@
     b.decal(0.15, 0.08, lettering('GR', '#1B2430', '800'), [0.07, 0.25, edge - 0.11], [0, 90, 0]);
   }
 
+  // Teile, die beim Öffnen eines Bereichs aufgehen, mit Scharnier und Bewegung (t von 0 bis 1)
+  const DOORS = {
+    G2: [
+      { draw: (b) => drawShutter(b, -1, SHUTTER_TOP), hinge: [0, SHUTTER_TOP, 0], move: (object, t) => { object.scale.y = 1 - 0.97 * t; } },
+      { draw: (b) => drawShutterBar(b, -1), hinge: [0, 0, 0], move: (object, t) => { object.position.y = t * 1.62; } },
+      { draw: (b) => drawStep(b, -1, STEP_HINGE, -HALF), hinge: [0, STEP_HINGE, -HALF], move: (object, t) => { object.rotation.x = -t * 90 * DEG; } }
+    ],
+    Klappfach: [
+      { draw: (b) => drawRearFlap(b, -1, 0.95, -HALF), hinge: [0, 0.95, -HALF], move: (object, t) => { object.rotation.x = t * 115 * DEG; } }
+    ]
+  };
+
   window.Vehicle3D.addVehicle('gw', {
-    base: drawBase, shell: drawShell, title: drawTitle, inside: drawInside, lift: drawLift, hinge: [REAR + 0.02, FLOOR, 0], floor: FLOOR + 0.01
+    doors: DOORS, base: drawBase, shell: drawShell, title: drawTitle, inside: drawInside, lift: drawLift, hinge: [REAR + 0.02, FLOOR, 0], floor: FLOOR + 0.01
   });
 
   // Ganzes Fahrzeug mit geschlossener Ladebordwand, nur für das Vorschaubild in der Auswahl
@@ -566,6 +627,10 @@
       drawBase(b);
       drawShell(b);
       drawTitle(b);
+      drawShutter(b, -1);
+      drawShutterBar(b, -1);
+      drawStep(b, -1);
+      drawRearFlap(b, -1);
       const lift = b.empty();
       drawLift(lift);
       b.merge(lift, [REAR + 0.02, FLOOR, 0], [0, 0, 0]);

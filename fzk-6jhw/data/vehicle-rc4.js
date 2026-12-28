@@ -8,6 +8,8 @@
 //   low             { width, height, roof }  niedrigeres Ende an Seite C: Breite von der Seite C aus, Höhe und Beginn der Deckplatte
 //   handle          Höhe des roten Zuggriffs, ohne Angabe 0.61
 //   opening         [u0, u1, v0, v1]         Öffnung des Fachs auf der Seite face
+//   name            Name des Fachs, wenn am Fahrzeug keine Fachnummer steht; ohne label steht dann kein Schild am Modell
+//   view            [u, v, radius]           Bildausschnitt beim Öffnen, wenn der übliche für lange oder viele Geräte zu eng ist
 //   alsoOn          weitere Seiten, von denen aus man das Fach sieht: [Seite, u0, u1, v0, v1]
 //   flap / strap    true: Klappe / roter Gurt vor dem Fach, 'upright' für einen senkrechten Gurt
 //   box             true: graue Kiste, oben offen, bis zur Mitte des Containers; beim Öffnen fährt sie heraus.
@@ -18,6 +20,8 @@
 //   model           Name eines Geräts aus js/vehicle-models-*.js; 'placeholder', solange ein Bild fehlt.
 //                   Fehlt auch der Name, heißt das Gerät „Gerät unbekannt“ und wird nicht abgefragt.
 //   body            eigene Bauform statt des Gestells: Name aus js/vehicle-models-*.js, Ursprung unten am Fahrgestell
+//   bay             true: Gerätefach im Fahrzeug statt Rollcontainer; seinen Platz bekommt es in data/fahrzeug-<kennung>.js
+//   quiz            false: keine Fragen, weil es weniger als vier verschiedene Geräte gibt
 // Container ohne feste Beladung: compartments: [] und eine Erklärung als info beim Rollcontainer.
 (window.DEFAULT_VEHICLE_UNITS = window.DEFAULT_VEHICLE_UNITS || []).push({
   id: 'RC4',

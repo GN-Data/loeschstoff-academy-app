@@ -450,6 +450,21 @@ class VehicleTrainer {
     return this.unit.compartments.find((c) => c.id === id);
   }
 
+  // Anzeigename eines Fachs: eigener Name oder Fachnummer
+  placeName(id) {
+    return this.app.escapeHtml(this.compartment(id).name || id);
+  }
+
+  // Anzeigename im Satz, eigene Namen in Anführungszeichen
+  placeInText(id) {
+    return this.compartment(id).name ? `„${this.placeName(id)}“` : id;
+  }
+
+  // Wort für das 3D-Modell in Hinweisen: Gerätefächer sitzen fest im Fahrzeug
+  get modelWord() {
+    return this.unit.bay ? 'Fahrzeug' : 'Container';
+  }
+
   // Schließt das offene Fach und zeigt wieder das Inventar
   shutCompartment() {
     this.selected = this.selectedItem = null;
@@ -640,7 +655,7 @@ class VehicleTrainer {
   groupHead(comp, text) {
     return `
       <button type="button" class="vehicle-group-head" data-act="pick" data-value="${comp.id}" aria-expanded="${comp.id === this.selected}">
-        <span class="vehicle-tag">${comp.id}</span><span>${text}</span>
+        <span class="vehicle-tag">${this.placeName(comp.id)}</span><span>${text}</span>
       </button>
     `;
   }
@@ -656,10 +671,10 @@ class VehicleTrainer {
     }
     return `
       <h2 class="vehicle-question">Beladung nach Fächern</h2>
-      <p class="vehicle-hint">Tippe ein Fach oder Gerät in der Liste oder am Container an.</p>
+      <p class="vehicle-hint">Tippe ein Fach oder Gerät in der Liste oder am ${this.modelWord} an.</p>
       <div class="vehicle-list">
         ${this.unit.compartments.map((comp) => `
-          <section class="vehicle-group" aria-label="${comp.id}">${this.groupHead(comp, 'Öffnen')}${this.deviceRows(comp)}</section>
+          <section class="vehicle-group" aria-label="${this.placeName(comp.id)}">${this.groupHead(comp, 'Öffnen')}${this.deviceRows(comp)}</section>
         `).join('')}
       </div>
     `;
@@ -672,13 +687,13 @@ class VehicleTrainer {
     const previous = list[(position + list.length - 1) % list.length].id;
     const next = list[(position + 1) % list.length].id;
     return `
-      <section class="vehicle-group open" aria-label="Ausgewähltes Fach ${this.selected}">
+      <section class="vehicle-group open" aria-label="Ausgewähltes Fach ${this.placeName(this.selected)}">
         ${this.groupHead(list[position], 'Ausgewähltes Fach')}
         ${this.deviceRows(list[position])}
         <div class="vehicle-card-nav">
-          <button type="button" data-act="pick" data-value="${previous}" aria-label="Voriges Fach ${previous}">← ${previous}</button>
+          ${list.length > 1 ? `<button type="button" data-act="pick" data-value="${previous}" aria-label="Voriges Fach ${this.placeName(previous)}">←&nbsp;${this.placeName(previous)}</button>` : ''}
           <button type="button" data-act="shut">Schließen</button>
-          <button type="button" data-act="pick" data-value="${next}" aria-label="Nächstes Fach ${next}">${next} →</button>
+          ${list.length > 1 ? `<button type="button" data-act="pick" data-value="${next}" aria-label="Nächstes Fach ${this.placeName(next)}">${this.placeName(next)}&nbsp;→</button>` : ''}
         </div>
       </section>
     `;
@@ -699,11 +714,11 @@ class VehicleTrainer {
   setupPanel() {
     const exam = this.mode === 'exam';
     const total = VehicleQuiz.itemPlaces([this.unit]).size;
-    if (total === 0) {
+    if (total === 0 || this.unit.quiz === false) {
       return `
         <section class="vehicle-card">
           <h2>${exam ? '🎓 Prüfung' : '🎯 Üben'} – ${this.app.escapeHtml(this.unit.title)}</h2>
-          <p class="vehicle-hint">Dieser Rollcontainer hat keine feste Beladung. Deshalb gibt es hier keine Fragen.</p>
+          <p class="vehicle-hint">${total === 0 ? 'Dieser Rollcontainer hat keine feste Beladung.' : `Hier liegen nur ${total} verschiedene Geräte.`} Deshalb gibt es hier keine Fragen.</p>
         </section>
       `;
     }
@@ -788,8 +803,8 @@ class VehicleTrainer {
       return `
         <div class="vehicle-prompt">
           <div class="vehicle-kicker">${kicker}</div>
-          <h2>Was befindet sich im Fach ${q.compartment}?</h2>
-          <p class="vehicle-hint">Das gesuchte Fach ist am Container gelb markiert.</p>
+          <h2>Was befindet sich im Fach ${this.placeInText(q.compartment)}?</h2>
+          <p class="vehicle-hint">Das gesuchte Fach ist am ${this.modelWord} gelb markiert.</p>
         </div>
       `;
     }
@@ -820,8 +835,8 @@ class VehicleTrainer {
     };
     if (q.type === 'where') {
       return `
-        <p class="vehicle-hint">👆 Tippe das Fach am <strong>Container</strong> an oder wähle es hier:</p>
-        <div class="vehicle-grid" role="group" aria-label="Fächer">${this.unit.compartments.map((c) => button(c.id, 'pick', c.id, c.id)).join('')}</div>
+        <p class="vehicle-hint">👆 Tippe das Fach am <strong>${this.modelWord}</strong> an oder wähle es hier:</p>
+        <div class="vehicle-grid" role="group" aria-label="Fächer">${this.unit.compartments.map((c) => button(c.id, 'pick', c.id, this.placeName(c.id))).join('')}</div>
       `;
     }
     return `
@@ -840,14 +855,14 @@ class VehicleTrainer {
     const isWhere = q.type === 'where';
     if (state.solved && VehicleQuiz.isCorrect(q, state.given)) return '<div class="vehicle-feedback right">✅ Richtig</div>';
     if (state.solved) {
-      const solution = isWhere ? q.correct.join(' oder ') : this.app.escapeHtml(q.correct[0]);
+      const solution = isWhere ? q.correct.map((id) => this.placeName(id)).join(' oder ') : this.app.escapeHtml(q.correct[0]);
       return `<div class="vehicle-feedback">👀 Lösung: ${solution}</div>`;
     }
     if (state.tries.length === 0) return '';
     return `
       <div class="vehicle-feedback wrong">
-        ❌ ${isWhere ? `Nicht in ${state.given}.` : 'Leider falsch.'} Versuche es noch einmal oder lass dir die Lösung zeigen.
-        <button type="button" class="btn btn-outline btn-sm" data-act="solve">👀 Lösung am Container zeigen</button>
+        ❌ ${isWhere ? `Nicht in ${this.placeInText(state.given)}.` : 'Leider falsch.'} Versuche es noch einmal oder lass dir die Lösung zeigen.
+        <button type="button" class="btn btn-outline btn-sm" data-act="solve">👀 Lösung am ${this.modelWord} zeigen</button>
       </div>
     `;
   }
@@ -859,7 +874,7 @@ class VehicleTrainer {
     const results = this.results();
     const wrong = results.filter((a) => !a.ok);
     const { right, percent, passed } = VehicleQuiz.score(results);
-    const text = (value) => (value === null ? 'Keine Antwort' : this.app.escapeHtml(value));
+    const text = (value) => (value === null ? 'Keine Antwort' : (this.compartment(value) ? this.placeName(value) : this.app.escapeHtml(value)));
     const minutes = Math.floor(quiz.seconds / 60);
     const title = exam ? (passed ? '✅ BESTANDEN!' : '❌ NICHT BESTANDEN') : 'Übung beendet';
     const details = exam
@@ -883,10 +898,10 @@ class VehicleTrainer {
             const id = q.type === 'what' ? q.compartment : (ok ? given : q.correct[0]);
             return `
               <li class="${ok ? 'right' : 'wrong'}">
-                <strong>${ok ? '✅' : '❌'} #${number}: ${q.type === 'where' ? `Wo liegt: ${text(q.name)}?` : `Was ist im Fach ${q.compartment}?`}</strong>
+                <strong>${ok ? '✅' : '❌'} #${number}: ${q.type === 'where' ? `Wo liegt: ${text(q.name)}?` : `Was ist im Fach ${this.placeInText(q.compartment)}?`}</strong>
                 <div>Deine Antwort: <b>${text(given)}</b></div>
                 <div>Richtig: <b>${q.correct.map(text).join(' oder ')}</b></div>
-                <button type="button" class="btn btn-outline btn-sm" data-act="inspect" data-value="${id}">🔍 Fach ${id} am Container ${quiz.inspect === id ? 'schließen' : 'öffnen'}</button>
+                <button type="button" class="btn btn-outline btn-sm" data-act="inspect" data-value="${id}">🔍 Fach ${this.placeInText(id)} am ${this.modelWord} ${quiz.inspect === id ? 'schließen' : 'öffnen'}</button>
               </li>
             `;
           }).join('')}
@@ -897,10 +912,11 @@ class VehicleTrainer {
   }
 }
 
-// Vollbild eines ganzen Fahrzeugs: Bereich antippen, im GR weiter zum Rollcontainer
+// Vollbild eines ganzen Fahrzeugs: Bereich antippen, von dort weiter zum Rollcontainer oder Gerätefach
 class VehicleOverview extends VehicleTrainer {
   constructor(app, vehicle, areaId = null, containerId = null) {
-    const areas = vehicle.areas.map((area) => ({ ...area, units: (area.units || []).map((place) => ({ ...place, unit: vehicleUnit(place.id) })) }));
+    const withUnit = (place) => ({ ...place, unit: vehicleUnit(place.id) });
+    const areas = vehicle.areas.map((area) => ({ ...area, bay: area.bay && withUnit(area.bay), units: (area.units || []).map(withUnit) }));
     super(app, { ...vehicle, areas, compartments: [] });
     this.selected = areaId;
     this.container = containerId; // markierter Rollcontainer im GR
@@ -962,16 +978,17 @@ class VehicleOverview extends VehicleTrainer {
     if (this.area?.ghostView) this.stage?.look(this.selected, this.ghost ? this.area.ghostView : {});
   }
 
-  // Wechselt zum Rollcontainer; von dort führt „←“ in diesen Bereich zurück
+  // Wechselt zum Rollcontainer oder Gerätefach; von dort führt „←“ in diesen Bereich zurück
   enterContainer(id) {
     this.close();
     this.app.openVehicleTrainer(id, { vehicleId: this.unit.id, areaId: this.selected });
   }
 
-  // Am 3D-Modell angetippt: Rollcontainer oder Bereich
+  // Am 3D-Modell angetippt: Rollcontainer oder Bereich; ein offenes Gerätefach öffnet sich ganz
   pickOnStage(id) {
     if (this.area?.units.some((place) => place.id === id)) this.pickContainer(id);
     else if (id !== this.selected) this.pickArea(id);
+    else if (this.area.bay) this.enterContainer(this.area.bay.id);
   }
 
   viewTools() {
@@ -1016,6 +1033,7 @@ class VehicleOverview extends VehicleTrainer {
         </button>
         ${this.containerPlan(area)}
         <div class="vehicle-entry">
+          ${area.bay ? this.enterButton(area.bay.unit) : ''}
           ${area.ready ? `<div class="explanation-box">💡 ${this.app.escapeHtml(area.info)}</div>`
             : '<p class="vehicle-hint">Die Beladung dieses Bereichs wird noch gebaut.</p>'}
         </div>
@@ -1026,6 +1044,11 @@ class VehicleOverview extends VehicleTrainer {
         </div>
       </section>
     `;
+  }
+
+  // Knopf zur Beladung eines Rollcontainers oder Gerätefachs
+  enterButton(unit) {
+    return `<button type="button" class="btn btn-primary btn-block vehicle-enter" data-act="enter" data-value="${unit.id}">🔍 ${this.app.escapeHtml(unit.title)} öffnen</button>`;
   }
 
   // Sitzplan der Rollcontainer, von hinten gesehen; unter dem Plan der Knopf zum gewählten
@@ -1042,45 +1065,52 @@ class VehicleOverview extends VehicleTrainer {
             </button>
           `).join('')}
         </div>
-        ${chosen ? `<button type="button" class="btn btn-primary btn-block vehicle-enter" data-act="enter" data-value="${chosen.id}">🔍 ${this.app.escapeHtml(chosen.unit.title)} öffnen</button>` : ''}
+        ${chosen ? this.enterButton(chosen.unit) : ''}
       </div>
     `;
   }
 }
 
-// Rollcontainer mit dieser Kennung
+// Rollcontainer oder Gerätefach mit dieser Kennung
 function vehicleUnit(id) {
   return (window.DEFAULT_VEHICLE_UNITS || []).find((unit) => unit.id === id);
 }
 
 // Nur erweitern, wenn js/app.js schon geladen ist (Reihenfolge in index.html)
 if (typeof FeuerwehrApp !== 'undefined') {
-  // Reiter „🚒 Fahrzeuge“: je Fahrzeug eine Karte, darunter seine Rollcontainer (#10)
+  // Reiter „🚒 Fahrzeuge“: je Fahrzeug eine Karte, darunter seine Gerätefächer und Rollcontainer (#10)
   FeuerwehrApp.prototype.renderVehiclesView = function() {
     const image = (model) => `<span>${VehicleTrainer.prototype.deviceImage({ model })}</span>`;
+    const card = (unit) => {
+      const items = unit.compartments.flatMap((c) => c.items);
+      const models = items.length > 0 ? [...new Set(items.map((item) => item.model))].slice(0, 4) : [unit.body].filter(Boolean);
+      const count = unit.compartments.length;
+      const content = count > 0
+        ? `${count} ${count === 1 ? 'Fach' : 'Fächer'} · ${VehicleQuiz.itemPlaces([unit]).size} verschiedene Geräte` : 'Ohne feste Beladung';
+      return `
+        <button type="button" class="card vehicle-unit" onclick="app.openVehicleTrainer('${unit.id}')">
+          <span class="vehicle-unit-images" aria-hidden="true">${models.map(image).join('')}</span>
+          <strong>${this.escapeHtml(unit.title)}</strong>
+          <span>${content}</span>
+        </button>
+      `;
+    };
     return `
       <h2 class="vehicle-select-title">🚒 Fahrzeuge</h2>
-      ${(window.DEFAULT_VEHICLES || []).map((vehicle) => `
-        <button type="button" class="card vehicle-unit" onclick="app.openVehicle('${vehicle.id}')">
-          <span class="vehicle-unit-images whole" aria-hidden="true">${image(`vehicle-${vehicle.body}`)}</span>
-          <strong>${this.escapeHtml(vehicle.title)}</strong>
-          <span>Ganzes Fahrzeug in 3D: ${vehicle.areas.map((area) => area.id).join(' · ')}</span>
-        </button>
-        <h3 class="vehicle-select-title">Rollcontainer im ${this.escapeHtml(vehicle.title)}</h3>
-        ${(window.DEFAULT_VEHICLE_UNITS || []).filter((unit) => unit.vehicle === vehicle.name).map((unit) => {
-          const items = unit.compartments.flatMap((c) => c.items);
-          const models = items.length > 0 ? [...new Set(items.map((item) => item.model))].slice(0, 4) : [unit.body].filter(Boolean);
-          const content = unit.compartments.length > 0
-            ? `${unit.compartments.length} Fächer · ${VehicleQuiz.itemPlaces([unit]).size} verschiedene Geräte` : 'Ohne feste Beladung';
-          return `
-            <button type="button" class="card vehicle-unit" onclick="app.openVehicleTrainer('${unit.id}')">
-              <span class="vehicle-unit-images" aria-hidden="true">${models.map(image).join('')}</span>
-              <strong>${this.escapeHtml(unit.title)}</strong>
-              <span>${content}</span>
-            </button>
-          `;
-        }).join('')}
-      `).join('')}
+      ${(window.DEFAULT_VEHICLES || []).map((vehicle) => {
+        const units = (window.DEFAULT_VEHICLE_UNITS || []).filter((unit) => unit.vehicle === vehicle.name);
+        return `
+          <button type="button" class="card vehicle-unit" onclick="app.openVehicle('${vehicle.id}')">
+            <span class="vehicle-unit-images whole" aria-hidden="true">${image(`vehicle-${vehicle.body}`)}</span>
+            <strong>${this.escapeHtml(vehicle.title)}</strong>
+            <span>Ganzes Fahrzeug in 3D: ${vehicle.areas.map((area) => area.id).join(' · ')}</span>
+          </button>
+          ${[['Gerätefächer', units.filter((unit) => unit.bay)], ['Rollcontainer', units.filter((unit) => !unit.bay)]].filter(([, list]) => list.length > 0).map(([title, list]) => `
+            <h3 class="vehicle-select-title">${title} im ${this.escapeHtml(vehicle.title)}</h3>
+            ${list.map(card).join('')}
+          `).join('')}
+        `;
+      }).join('')}
     `;
   };
 

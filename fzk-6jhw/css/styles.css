@@ -1863,7 +1863,7 @@ body.vehicle-open { overflow: hidden; }
 .vehicle-places button[aria-pressed="true"] { background: var(--fw-red); border-color: var(--fw-red); color: #FFFFFF; }
 .vehicle-enter { min-height: 44px; margin-top: 6px; }
 .vehicle-card-nav { display: flex; justify-content: space-between; gap: 8px; padding: 2px 8px 10px; }
-.vehicle-card-nav button { min-height: 44px; padding: 0 12px; border: 1px solid var(--border-color); border-radius: 10px; background: var(--bg-card); color: var(--text-main); font: inherit; font-size: 0.86rem; font-weight: 700; white-space: nowrap; cursor: pointer; touch-action: manipulation; }
+.vehicle-card-nav button { min-width: 0; min-height: 44px; padding: 0 12px; border: 1px solid var(--border-color); border-radius: 10px; background: var(--bg-card); color: var(--text-main); font: inherit; font-size: 0.86rem; font-weight: 700; cursor: pointer; touch-action: manipulation; }
 .vehicle-entry.active .vehicle-count { background: var(--fw-red); border-color: var(--fw-red); color: #FFFFFF; }
 
 /* Vergrößertes Vorschaubild */

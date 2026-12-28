@@ -514,10 +514,10 @@
       frame.cyl(0.016, 0.34, COLORS.black, [w / 2 + 0.09, -0.02, 0]).box(0.12, 0.012, 0.08, COLORS.steel, [w / 2 + 0.03, -0.01, 0]);
     }
 
-    // Gestell mit Rollen und Griffen oder eigene Bauform
-    frameBuilder() {
+    // Gestell mit Rollen und Griffen oder eigene Bauform; alone: in der eigenen Ansicht, nicht eingebaut im Fahrzeug
+    frameBuilder(alone = false) {
       const frame = new ModelBuilder(this.T, this.style);
-      if (this.unit.body) MODELS[this.unit.body](frame);
+      if (this.unit.body) MODELS[this.unit.body](frame, alone);
       else this.buildFrame(frame);
       return frame;
     }
@@ -700,7 +700,7 @@
     // Gestell mit Rollen und Griffen oder eigene Bauform, dazu Platten, Böden und Bodenschatten
     buildBody() {
       const { width: w, depth: t } = this.unit.size;
-      this.root.add(this.frameBuilder().build());
+      this.root.add(this.frameBuilder(true).build());
 
       // Platten und Böden getrennt, damit „Durchblick“ sie durchsichtig machen kann
       this.panels = this.panelBuilder().build({ outline: false });
@@ -762,9 +762,8 @@
         root.add(part.strap);
       }
 
-      // Beschriftung wie am echten Container, nur größer
-      const label = this.sign(comp.id, comp.face, ...comp.label);
-      root.add(label);
+      // Beschriftung wie am echten Container, nur größer; Gerätefächer im Fahrzeug haben keine
+      if (comp.label) root.add(this.sign(comp.id, comp.face, ...comp.label));
 
       // Tippflächen; sichtbar nur als Markierung
       for (const [face, a0, a1, b0, b1] of [[comp.face, ...comp.opening], ...(comp.alsoOn || [])]) {
@@ -915,13 +914,15 @@
         this.moveTo({ yaw: FACE_YAW[comp.face] + 0.18, pitch: 0.1, x: c.x, y: c.y, z: c.z, dist: Math.max(2.6, this.fitDistance(0.5)) });
         return;
       }
-      const p = this.toLocal(comp.face, (u0 + u1) / 2, (v0 + v1) / 2, -0.28);
-      this.moveTo({ yaw: FACE_YAW[comp.face] + 0.5, pitch: 0.16, x: p.x, y: p.y + 0.2, z: p.z, dist: this.fitDistance(0.32 + (u1 - u0) * 0.55) });
+      // Ausschnitt aus der Größe des Fachs, bei langen oder vielen Geräten aus den Daten
+      const [u, v, radius] = comp.view || [(u0 + u1) / 2, (v0 + v1) / 2 + 0.2, 0.32 + (u1 - u0) * 0.55];
+      const p = this.toLocal(comp.face, u, v, -0.28);
+      this.moveTo({ yaw: FACE_YAW[comp.face] + (this.unit.bay ? 0.3 : 0.5), pitch: 0.16, x: p.x, y: p.y, z: p.z, dist: this.fitDistance(radius) });
     }
 
-    // Ganzer Container von schräg vorn
+    // Ganzer Container von schräg vorn, ein Gerätefach im Fahrzeug fast gerade
     resetView() {
-      this.moveTo({ yaw: 0.6, pitch: 0.2, ...this.wholeView(1.08) });
+      this.moveTo({ yaw: this.unit.bay ? 0.25 : 0.6, pitch: 0.2, ...this.wholeView(this.unit.bay ? 1.2 : 1.08) });
     }
 
     // Mitte und Abstand für den ganzen Container; radius gilt für die Maße des RC4 und wächst mit der Größe
@@ -1158,10 +1159,12 @@
         part.items.forEach((entry) => {
           // Sind viele Fächer offen, steht je Fach nur die Fachnummer dort, sonst überdecken sich die Namen
           const crowded = openCount > 1;
-          const show = !this.covers[part.comp.id] && part.open && entry.t > 0.8 && facing && (!crowded || entry === part.items[0]);
+          // Bei mehr als sechs Geräten in einem Fach steht der Name nur am gewählten
+          const single = part.items.length <= 6 || this.onlyItem !== null;
+          const show = !this.covers[part.comp.id] && part.open && entry.t > 0.8 && facing && (crowded ? entry === part.items[0] : single);
           entry.callout.hidden = !show;
           if (!show) return;
-          entry.callout.textContent = crowded ? part.comp.id : entry.text;
+          entry.callout.textContent = crowded ? part.comp.name || part.comp.id : entry.text;
           const p = entry.object.getWorldPosition(new T.Vector3());
           p.y -= entry.drop;
           p.project(this.camera);
@@ -1208,7 +1211,21 @@
       this.lift = { t: 0, v: 0, open: false, object: group(parts.lift) };
       this.lift.object.position.set(...parts.hinge);
       root.add(group(parts.base), this.shell, this.inside, this.lift.object);
-      for (const { text, face, u, v, scale } of unit.signs) root.add(this.sign(text, face, u, v, scale).translateZ(0.02)); // vor die Rillen der Rollläden
+      // Rollläden und Klappen je Bereich: move setzt die Lage zwischen zu (0) und offen (1)
+      this.doors = new Map(Object.entries(parts.doors).map(([id, leaves]) => [id, {
+        t: 0, v: 0, open: false,
+        leaves: leaves.map(({ draw, hinge, move }) => {
+          const object = group(draw);
+          object.position.set(...hinge);
+          root.add(object);
+          return { object, move };
+        })
+      }]));
+      for (const { text, face, u, v, scale } of unit.signs) {
+        const sign = this.sign(text, face, u, v, scale).translateZ(0.02); // vor die Rillen der Rollläden
+        root.add(sign);
+        this.doors.get(text)?.leaves[0].object.attach(sign);
+      }
       this.planes = unit.areas.flatMap((area) => area.planes.map(([face, u0, u1, v0, v1]) => {
         const plane = new T.Mesh(new T.PlaneGeometry(u1 - u0, v1 - v0), new T.MeshBasicMaterial({ visible: false }));
         plane.position.copy(this.toLocal(face, (u0 + u1) / 2, (v0 + v1) / 2, -0.03));
@@ -1243,11 +1260,24 @@
       });
     }
 
+    // Setzt ein beladenes Gerätefach hinter seinen Rollladen oder seine Klappe; erst beim ersten Öffnen
+    buildBay(door, { x, y, z, turn, unit }) {
+      if (door.bay) return;
+      door.bay = new UnitDrawing(this.T, unit, this.style).closedBuilder().build();
+      door.bay.position.set(x, y, z);
+      door.bay.rotation.y = turn * DEG;
+      this.root.add(door.bay);
+    }
+
     // Zeigt einen Bereich, darin markiert einen Rollcontainer; ohne Bereich ist das Fahrzeug geschlossen
     show(areaId, containerId, ghost) {
       const area = this.unit.areas.find((a) => a.id === areaId);
       this.lift.open = Boolean(area?.lift);
       if (this.lift.open || ghost) this.buildContainers();
+      this.doors.forEach((door, id) => {
+        door.open = Boolean(area?.bay) && id === areaId;
+        if (door.open) this.buildBay(door, area.bay);
+      });
       this.containers.forEach((object, id) => {
         object.halo.visible = id === containerId;
         object.fill.material.uniforms.marked.value = id === containerId ? 1 : 0;
@@ -1310,12 +1340,18 @@
       return [this.shell];
     }
 
-    // Klappt die Ladebordwand auf und zu; der Innenraum wird nur gezeichnet, wenn man hineinsehen kann
+    // Bewegt Ladebordwand, Rollläden und Klappen; der Innenraum wird nur gezeichnet, wenn man hineinsehen kann
     moveParts(spring) {
       spring(this.lift, 't', 'v', this.lift.open ? 1 : 0, 22);
       this.lift.object.rotation.z = -Math.max(0, Math.min(1.02, this.lift.t)) * 90 * DEG;
       this.inside.visible = this.lift.t > 0.005 || this.ghost > 0.01;
       this.shell.hull.visible = this.ghost < 0.01;
+      this.doors.forEach((door) => {
+        spring(door, 't', 'v', door.open ? 1 : 0, 22);
+        const t = Math.max(0, Math.min(1, door.t));
+        door.leaves.forEach(({ object, move }) => move(object, t));
+        if (door.bay) door.bay.visible = t > 0.005;
+      });
       return false;
     }
 

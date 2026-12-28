@@ -11,6 +11,7 @@
 //   lift:   true, wenn sich beim Auswählen die Ladebordwand öffnet
 //   ghostView: Blick von schräg oben, solange „Durchblick“ an ist
 //   units:  Rollcontainer mit Platz: { id, x, z, place }, von hinten gesehen, erst die vordere Reihe, je Reihe von links nach rechts
+//   bay:    Gerätefach hinter Rollladen oder Klappe mit Platz am Fahrzeug: { id, x, y, z, turn }, turn dreht es um die Hochachse (Grad)
 //   ready:  false, solange die Beladung noch nicht gebaut ist
 (window.DEFAULT_VEHICLES = window.DEFAULT_VEHICLES || []).push({
   id: 'gw',
@@ -51,9 +52,20 @@
     {
       id: 'G2',
       title: 'Gerätefach Beifahrerseite',
-      ready: false,
-      view: { yaw: 3.39, pitch: 0.1, box: [-0.8, 0.9, 0.35, 3.3, -1.25, -0.6] },
-      planes: [['B', 2.92, 4.4, 0.4, 3.3]]
+      ready: true,
+      info: 'Der Rollladen läuft nach oben. Die Klappe darunter wird als Tritt heruntergeklappt.',
+      view: { yaw: 3.39, pitch: 0.12, box: [-0.75, 0.9, 0.3, 2.8, -1.7, -0.9] },
+      planes: [['B', 2.92, 4.4, 0.4, 3.3]],
+      bay: { id: 'G2', x: 0.085, y: 0.47, z: -0.64, turn: 180 }
+    },
+    {
+      id: 'Klappfach',
+      title: 'Rechts hinter dem Hinterrad',
+      ready: true,
+      info: 'Klappe hinter dem rechten Hinterrad, sie geht nach oben auf. Von hier aus lässt sich auch die Ladebordwand bedienen.',
+      view: { yaw: 3.39, pitch: 0.05, box: [1.8, 3.5, 0.2, 1.5, -1.7, -0.9] },
+      planes: [['B', 0.35, 1.8, 0.4, 0.98]],
+      bay: { id: 'Klappfach', x: 2.64, y: 0.43, z: -0.94, turn: 180 }
     },
     {
       id: 'Kabine',
