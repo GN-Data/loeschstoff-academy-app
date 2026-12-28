@@ -49,49 +49,59 @@
       ]
     },
     {
-      id: 'G1_3', name: 'Schwenkwand hinten oben', face: 'C', at: 0.74, box: 0.34, swing: true, opening: [1.2, 2.02, 1.12, 1.3], view: [1.61, 1.35, 0.72, 20],
+      id: 'G1_3', name: 'Schwenkwand hinten oben', face: 'C', at: 0.74, swing: true, opening: [1.2, 2.02, 1.34, 1.6], view: [1.61, 1.5, 0.72, 20],
       items: [
         { name: 'Bolzenschneider groß', count: 1, model: 'bolt-cutter',
           info: 'Zum Durchtrennen von Ketten, Bügelschlössern und Stäben.',
-          rest: [1.6, 1.42, 1.09, 0, 0, 15], out: [1.6, 1.72, 0.5, 0, 0, 8] },
-        { name: 'Rundschlinge', count: 10, model: 'round-slings',
-          info: 'Zum Anheben und Ziehen von Lasten. Die Farbe zeigt die Tragfähigkeit: vier gelbe mit 3 t, drei grüne mit 2 t, zwei braune mit 6 t und eine graue mit 4 t. Die Länge steht auf dem Etikett.',
-          rest: [1.6, 1.21, 0.93, 0, 0, 0], out: [1.45, 1.42, 0.4, 25, 0, 0] },
-        { name: 'Schäkel', count: 8, model: 'shackles',
-          info: 'Verbindet Seile, Ketten und Rundschlingen. Die Tragfähigkeit steht auf dem Bügel.',
-          rest: [1.6, 1.21, 0.8, 0, 0, 0], out: [1.72, 1.2, 0.35, 0, 0, 0] }
+          rest: [1.6, 1.42, 1.09, 0, 0, 15], out: [1.6, 1.72, 0.5, 0, 0, 8] }
       ]
     },
     {
-      id: 'G1_4', name: 'Schwenkwand hinten unten', face: 'C', at: 0.74, box: 0.34, swing: true, opening: [1.2, 2.02, 0.74, 1.02], view: [1.61, 0.98, 0.76, 20],
+      id: 'G1_4', name: 'Schwenkwand hinten Mitte', face: 'C', at: 0.74, box: 0.34, swing: true, opening: [1.2, 2.02, 1.12, 1.3], view: [1.61, 1.35, 0.72, 20],
+      items: [
+        { name: 'Rundschlinge', count: 10, model: 'round-slings',
+          info: 'Zum Anheben und Ziehen von Lasten. Die Farbe zeigt die Tragfähigkeit: vier gelbe mit 3 t, drei grüne mit 2 t, zwei braune mit 6 t und eine graue mit 4 t. Die Länge steht auf dem Etikett.',
+          rest: [1.6, 1.21, 0.936, 0, 0, 0], out: [1.45, 1.42, 0.4, 25, 0, 0] },
+        { name: 'Schäkel', count: 8, model: 'shackles',
+          info: 'Verbindet Seile, Ketten und Rundschlingen. Die Tragfähigkeit steht auf dem Bügel.',
+          rest: [1.6, 1.222, 0.8, 0, 0, 0], out: [1.72, 1.2, 0.35, 0, 0, 0] }
+      ]
+    },
+    {
+      id: 'G1_5', name: 'Schwenkwand hinten unten', face: 'C', at: 0.74, box: 0.34, swing: true, opening: [1.2, 2.02, 0.74, 1.02], view: [1.61, 0.98, 0.76, 20],
       items: [
         { name: 'Kettensäge', count: 1, model: 'chainsaw',
           info: 'Motorsäge mit Benzinmotor zum Sägen von Holz. Nur mit Schnittschutzkleidung und Helm benutzen.',
-          rest: [1.6, 0.88, 0.99, 0, 0, 0], out: [1.42, 1.28, 0.35, 0, 0, 0] },
+          rest: [1.656, 0.872, 0.975, 0, 0, 0], out: [1.42, 1.28, 0.35, 0, 0, 0] },
         { name: 'Kombikanister Kettensäge', count: 1, model: 'combi-can',
           info: 'Zwei Kammern in einem Kanister: Kraftstoff und Öl für die Sägekette.',
-          rest: [1.34, 0.88, 0.84, 0, 0, 0], out: [1.98, 0.95, 0.35, 0, 0, 0] },
+          rest: [1.366, 0.88, 0.857, 0, 0, 0], out: [1.98, 0.95, 0.35, 0, 0, 0] },
         { name: 'Schnittschutzhose grün', count: 1, model: 'saw-trousers',
           info: 'Schützt die Beine bei Arbeiten mit der Kettensäge.',
-          rest: [1.66, 0.8, 0.86, 0, 0, 0], out: [1.62, 1.0, 0.3, 25, 0, 0] },
+          rest: [1.66, 0.81, 0.906, 0, 0, 0], out: [1.62, 1.0, 0.3, 25, 0, 0] },
         { name: 'Helmset für die Kettensäge', count: 1, model: 'forestry-helmet',
           info: 'Helm mit Gittervisier und Gehörschutz für Arbeiten mit der Kettensäge.',
-          rest: [1.86, 0.92, 0.88, 0, 0, 0], out: [1.26, 0.86, 0.3, 0, 0, 0] }
+          rest: [1.86, 1, 0.941, 0, 0, 0], out: [1.26, 0.86, 0.3, 0, 0, 0] }
       ]
     },
     {
-      id: 'G1_5', name: 'Wand links', face: 'A', opening: [0.02, 0.16, 0.64, 1.75], view: [0.25, 1.25, 0.82, -10],
+      id: 'G1_6', name: 'Wand links oben', face: 'A', opening: [0.02, 0.16, 1.2, 1.75], view: [0.25, 1.45, 0.72, -10],
       items: [
         { name: 'Bügelsäge', count: 1, model: 'bow-saw',
           info: 'Handsäge für Äste und Holz.',
-          rest: [0.05, 1.6, 0.35, 0, 90, 0], out: [0.25, 1.68, -0.45, 0, 0, 0] },
+          rest: [0.05, 1.6, 0.35, 0, 90, 0], out: [0.25, 1.68, -0.45, 0, 0, 0] }
+      ]
+    },
+    {
+      id: 'G1_7', name: 'Wand links unten', face: 'A', opening: [0.02, 0.16, 0.64, 1.15], view: [0.25, 1.0, 0.72, -10],
+      items: [
         { name: 'Abschleppseil', count: 1, model: 'tow-cable',
           info: 'Stahlseil zum Abschleppen von Fahrzeugen.',
           rest: [0.1, 0.83, 0.33, 0, 90, 0], out: [0.2, 1.05, -0.45, 0, 0, 0] }
       ]
     },
     {
-      id: 'G1_6', name: 'Regal oben', face: 'A', opening: [0.06, 1.05, 1.4, 1.66], view: [0.5, 1.5, 0.82, -20],
+      id: 'G1_8', name: 'Regal oben', face: 'A', opening: [0.06, 1.05, 1.4, 1.66], view: [0.5, 1.5, 0.82, -20],
       items: [
         { name: 'Umlenkrolle – Greifzug', count: 1, model: 'pulley-block',
           info: 'Gehört zum Greifzug. Sie lenkt das Zugseil um oder verringert die nötige Zugkraft.',
@@ -108,24 +118,27 @@
       ]
     },
     {
-      id: 'G1_7', name: 'Regal Mitte', face: 'A', opening: [0.06, 1.24, 1.03, 1.38], view: [0.55, 1.25, 0.86, -20],
+      id: 'G1_9', name: 'Regal Mitte', face: 'A', opening: [0.06, 1.24, 1.03, 1.38], view: [0.55, 1.25, 0.86, -20],
       items: [
         { name: 'Hebekissen-Set', count: 1, model: 'lifting-bag-kit',
           info: 'Hebt schwere Lasten mit Druckluft an. In der Rolltasche liegen zwei Hebekissen mit 14 t und eins mit 5,7 t, Druckminderer, Doppel-Steuerorgan (12,4 bar), ein schwarzer Verbindungsschlauch vom Druckminderer zum Steuerorgan und zwei Füllschläuche in Gelb und Rot.',
-          rest: [0.19, 1.2, 0.93, 0, -90, 0], out: [0.1, 1.08, -0.4, 0, -55, 0] },
+          rest: [0.19, 1.2, 0.93, 0, -90, 0], out: [0.1, 1.08, -0.4, 0, -55, 0],
+          content: { model: 'lifting-bag-content', out: [0.28, 1.42, -1.5, 0, 0, 0], view: [0.62, 1.22, 1.05, -4] } },
         { name: 'Greifzug mit Zubehör', count: 1, model: 'winch-case',
           info: 'Seilzug von Hand, 1.600 daN Zugkraft. In der Kiste liegen auch Hammer, Öl, ein Stahlseil auf der Spindel, zwei Stahlseile mit Augen und die Hebelstange.',
           rest: [0.47, 1.19, 0.83, 0, 0, 0], out: [0.36, 1.38, -0.35, 0, 0, 0] },
         { name: 'THL-Kiste', count: 1, model: 'thl-box',
-          info: 'Inhalt: Maßband 3 m, zwei Schutzbrillen, Rettungsmesser, automatischer Glaskörner, Abroller mit Klebeband und Reinigungstuch.',
-          rest: [0.84, 1.12, 0.83, 0, 0, 0], out: [0.72, 1.02, -0.15, 20, 0, 0] },
+          info: 'Werkzeug für die Technische Hilfeleistung. Inhalt: Schutzdeckenset zum Abdecken scharfer Kanten, Glas- und Rettungssäge, drei Hebeleisen, Türverkleidungs-Lösehebel, Seitenschneider, Stufenbohrer, Seilzugratsche, zwei Cluster-Haken, Rettungsmesser, automatischer Glaskörner, zwei Schutzbrillen, Maßband 3 m, Abroller mit Klebeband und Reinigungstuch.',
+          rest: [0.84, 1.12, 0.83, 0, 0, 0], out: [0.72, 1.02, -0.15, 20, 0, 0],
+          content: { model: 'thl-content', out: [0.28, 1.45, -1.5, 0, 0, 0], view: [0.62, 1.22, 1.05, -4] } },
         { name: 'Splitterschutz-Set', count: 1, model: 'splinter-set',
           info: 'Schützt eingeklemmte Personen, wenn mit dem Rettungsgerät gearbeitet wird. In der Tasche sind zwei durchsichtige Schilde, ein rechteckiges und ein dreieckiges, je 60 × 40 cm. Sie werden zwischen Arbeitsbereich und Person gehalten.',
-          rest: [1.13, 1.25, 0.83, 0, 0, 0], out: [0.8, 1.5, -0.1, 0, -75, 0] }
+          rest: [1.13, 1.25, 0.83, 0, 0, 0], out: [0.8, 1.5, -0.1, 0, -75, 0],
+          content: { model: 'splinter-content', out: [0.3, 1.4, -1.5, 0, -90, 0], view: [0.62, 1.22, 1.05, -4] } }
       ]
     },
     {
-      id: 'G1_8', name: 'Regal unten', face: 'A', opening: [0.06, 0.36, 0.64, 0.98], view: [0.35, 0.95, 0.66, -15],
+      id: 'G1_10', name: 'Regal unten', face: 'A', opening: [0.06, 0.36, 0.64, 0.98], view: [0.35, 0.95, 0.66, -15],
       items: [
         { name: 'Akkuschrauber', count: 1, model: 'drill-case',
           info: 'Im Koffer liegt auch ein Satz Metallbohrer.',
@@ -136,7 +149,7 @@
       ]
     },
     {
-      id: 'G1_9', name: 'Wand rechts', face: 'A', opening: [1.08, 1.28, 1.5, 2.02], view: [0.72, 1.72, 0.98, -45],
+      id: 'G1_11', name: 'Wand rechts', face: 'A', opening: [1.08, 1.28, 1.5, 2.02], view: [0.72, 1.72, 0.98, -45],
       items: [
         { name: 'Spineboard', count: 1, model: 'spineboard',
           info: 'Brett zum Retten und Tragen verletzter Personen. Der Rücken bleibt darauf ruhig.',
@@ -150,11 +163,16 @@
       ]
     },
     {
-      id: 'G1_10', name: 'Boden', face: 'A', opening: [0.05, 1.25, 0.03, 0.61], view: [0.6, 0.55, 0.95, -25],
+      id: 'G1_12', name: 'Boden links', face: 'A', opening: [0.05, 0.5, 0.03, 0.61], view: [0.35, 0.45, 0.75, -20],
       items: [
         { name: 'Stab-Pack', count: 1, model: 'stab-pack',
           info: 'Klötze und Keile zum Unterbauen, damit ein verunfalltes Fahrzeug nicht wegrutscht oder kippt.',
-          rest: [0.27, 0.2, 0.3, 0, 0, 0], out: [0.1, 0.35, -0.45, 0, 20, 0] },
+          rest: [0.27, 0.2, 0.3, 0, 0, 0], out: [0.1, 0.35, -0.45, 0, 20, 0] }
+      ]
+    },
+    {
+      id: 'G1_13', name: 'Boden rechts', face: 'A', together: true, opening: [0.54, 1.25, 0.03, 0.61], view: [0.7, 0.55, 0.95, -25],
+      items: [
         { name: 'Hydraulischer Rettungssatz', count: 1, model: 'hydraulic-unit',
           info: 'Elektrisches Aggregat mit zwei Schlauchhaspeln. Es treibt Spreizer, Schere und Rettungszylinder mit Öldruck an.',
           rest: [0.93, 0.29, 0.3, 0, 0, 0], out: [0.86, 0.32, -0.35, 0, 0, 0] },

@@ -607,6 +607,19 @@
       return this.toLocal(comp.face, (u0 + u1) / 2, v0 + 0.004, 0.026 + this.crateDepth(comp) / 2 + (comp.at || 0));
     }
 
+    // Auszug aus Metall mit niedrigen Wänden aus Riffelblech und Griffleiste, für einen Behälter mit drawer
+    drawerBuilder(b, w, h, depth) {
+      b.box(w, 0.012, depth, COLORS.steel, [0, 0.006, 0]);
+      for (const s of [-1, 1]) {
+        b.box(0.012, h, depth, COLORS.alu, [s * (w / 2 - 0.006), h / 2, 0]).box(w, h, 0.012, COLORS.alu, [0, h / 2, s * (depth / 2 - 0.006)]);
+        chequer(b, depth, h, (u, v) => [s * (w / 2 + 0.001), v, u - depth / 2]);
+      }
+      chequer(b, w, h, (u, v) => [u - w / 2, v, depth / 2 + 0.001]);
+      b.box(0.36, 0.034, 0.014, COLORS.steel, [0, 0.017, depth / 2 + 0.007]).box(0.026, 0.026, 0.02, COLORS.red, [0, 0.017, depth / 2 + 0.022]);
+      for (const s of [-1, 1]) b.box(0.13, 0.026, 0.024, COLORS.black, [s * 0.09, 0.017, depth / 2 + 0.022]);
+      return b;
+    }
+
     // Kiste, oben offen, vorn mit Griffloch
     crateBuilder(comp) {
       const b = new ModelBuilder(this.T, this.style);
@@ -614,6 +627,7 @@
       const w = u1 - u0 - 0.02;
       const h = v1 - v0 - 0.04;
       const depth = this.crateDepth(comp);
+      if (comp.drawer) return this.drawerBuilder(b, w, comp.drawer, depth);
       b.box(w, 0.012, depth, COLORS.crate, [0, 0.006, 0]);
       for (const x of [-1, 1]) {
         b.box(0.012, h, depth, COLORS.crate, [x * (w / 2 - 0.006), h / 2, 0]);
@@ -745,7 +759,8 @@
     // Gestell mit Rollen und Griffen oder eigene Bauform, dazu Platten, Böden und Bodenschatten
     buildBody() {
       const { width: w, depth: t } = this.unit.size;
-      this.root.add(this.frameBuilder(true).build());
+      this.body = this.frameBuilder(true).build();
+      this.root.add(this.body);
 
       // Platten und Böden getrennt, damit „Durchblick“ sie durchsichtig machen kann
       this.panels = this.panelBuilder().build({ outline: false });
@@ -847,9 +862,35 @@
         object.updateWorldMatrix(true, true);
         entry.top = new T.Box3().setFromObject(object.fill, true).max.y - root.position.y;
         this.addMotionMarks(comp, entry, root);
+        if (item.content) this.addContent(comp, entry);
         part.items.push(entry);
       });
       this.parts.set(comp.id, part);
+    }
+
+    // Inhalt eines Sets: kommt aus dem Gerät, sobald es allein herausgefahren ist
+    addContent(comp, entry) {
+      const { T, root } = this;
+      const { model, out } = entry.item.content;
+      const b = new ModelBuilder(T, this.style);
+      MODELS[model](b);
+      entry.content = b.build();
+      entry.content.fill.userData = entry.object.fill.userData;
+      entry.contentOut = this.pose(comp.face, out);
+      entry.contentT = 0;
+      entry.contentV = 0;
+      entry.object.add(entry.content);
+      // Helles Tuch dahinter, damit sich der Inhalt vom Fahrzeug abhebt; Sets gibt es nur auf der Seite A
+      entry.object.position.copy(entry.contentOut.p);
+      entry.object.quaternion.copy(entry.contentOut.q);
+      entry.object.updateWorldMatrix(true, true);
+      const box = new T.Box3().setFromObject(entry.content.fill, true).expandByObject(entry.object.fill, true);
+      const [size, middle] = [box.getSize(new T.Vector3()), box.getCenter(new T.Vector3())];
+      entry.contentDrop = root.position.y + entry.contentOut.p.y - box.min.y;
+      entry.sheet = new T.Mesh(new T.PlaneGeometry(size.x + 0.3, size.y + 0.3), new T.MeshBasicMaterial({ color: 0xf1f5f9, transparent: true, opacity: 0 }));
+      entry.sheet.position.set(middle.x, middle.y - root.position.y, box.min.z - 0.03);
+      entry.sheet.userData = entry.object.fill.userData;
+      root.add(entry.sheet);
     }
 
     // Blauer Pfeil und gestrichelte Linien vom Fach zum Gerät, wie in einer Explosionszeichnung
@@ -887,8 +928,9 @@
 
     // ---------- Steuerung von außen ----------
 
-    // Öffnet genau die genannten Fächer, alle anderen schließen sich; mit onlyItem kommt nur dieses Gerät heraus
-    setOpen(ids, onlyItem = null) {
+    // Öffnet genau die genannten Fächer, alle anderen schließen sich; mit onlyItem kommt nur dieses Gerät heraus, mit unpack auch sein Inhalt
+    setOpen(ids, onlyItem = null, unpack = false) {
+      this.unpack = unpack && onlyItem !== null;
       this.onlyItem = onlyItem;
       this.parts.forEach((part, id) => { part.open = ids.includes(id); });
       this.wake();
@@ -950,8 +992,8 @@
       this.wake();
     }
 
-    // Fährt die Kamera vor ein Fach; front zeigt es mittig und fast gerade oder unter dem Winkel aus den Daten, ohne Platz für Geräte
-    focus(id, front = false) {
+    // Fährt die Kamera vor ein Fach; front zeigt es mittig und fast gerade oder unter dem Winkel aus den Daten, ohne Platz für Geräte; view ersetzt den Ausschnitt aus den Daten
+    focus(id, front = false, view = null) {
       const { comp } = this.parts.get(id);
       const [u0, u1, v0, v1] = comp.opening;
       const at = comp.at || 0;
@@ -963,7 +1005,7 @@
         return;
       }
       // Ausschnitt aus der Größe des Fachs, bei langen oder vielen Geräten aus den Daten
-      const [u, v, radius, turn = 0.5 / DEG, pitch = 0.16] = comp.view || [(u0 + u1) / 2, (v0 + v1) / 2 + 0.2, 0.32 + (u1 - u0) * 0.55];
+      const [u, v, radius, turn = 0.5 / DEG, pitch = 0.16] = view || comp.view || [(u0 + u1) / 2, (v0 + v1) / 2 + 0.2, 0.32 + (u1 - u0) * 0.55];
       const p = this.toLocal(comp.face, u, v, at - 0.28);
       this.moveTo({ yaw: FACE_YAW[comp.face] + turn * DEG, pitch, x: p.x, y: p.y, z: p.z, dist: this.fitDistance(radius), ...clip(at - 0.28) });
     }
@@ -1065,12 +1107,18 @@
       }, { passive: false });
     }
 
-    // Gerät oder Fach unter dem Finger als { id, index }; Geräte zählen nur, wenn sie herausgezogen sind
+    // Gerät oder Fach unter dem Finger als { id, index }. Ein Gerät zählt, wenn es zu sehen ist, auch in seinem Fach;
+    // knapp daneben reicht, weil manche Geräte schmal sind.
     pick(clientX, clientY) {
       const parts = [...this.parts.values()];
-      const items = parts.filter((part) => part.open && !this.covers[part.comp.id])
-        .flatMap((part) => part.items.filter((entry) => entry.t > 0.5).map((entry) => entry.object.fill));
-      return this.hit(clientX, clientY, [...items, ...parts.flatMap((part) => part.planes)])?.object.userData;
+      const items = parts.filter((part) => !this.covers[part.comp.id]).flatMap((part) => part.items.flatMap((entry) =>
+        entry.contentT > 0.5 ? [entry.object.fill, entry.content.fill, entry.sheet] : [entry.object.fill]));
+      const walls = [this.body, ...(this.ghostGoal ? [] : this.ghostGroups())].map((group) => group.fill);
+      for (const [dx, dy] of [[0, 0], [0, -7], [0, 7], [-7, 0], [7, 0]]) {
+        const found = this.hit(clientX + dx, clientY + dy, [...items, ...walls])?.object.userData;
+        if (found?.id) return found;
+      }
+      return this.hit(clientX, clientY, parts.flatMap((part) => part.planes))?.object.userData;
     }
 
     // Vorderster Treffer unter dem Finger
@@ -1191,13 +1239,26 @@
           const go = wanted && ready && (this.onlyItem !== null || !previous || previous.t > 0.3);
           if (wanted && !go) waiting = true;
           spring(entry, 't', 'v', go ? 1 : 0);
-          entry.object.position.lerpVectors(entry.rest.p, entry.out.p, entry.t);
+          const out = { p: entry.out.p, q: entry.out.q };
+          if (entry.content) {
+            // Der Inhalt folgt, wenn das Gerät fast draußen ist, und verschwindet vor dem Einräumen
+            const unpack = go && this.unpack;
+            if (unpack && entry.t <= 0.8) waiting = true;
+            spring(entry, 'contentT', 'contentV', unpack && entry.t > 0.8 ? 1 : 0);
+            const size = Math.max(0, entry.contentT);
+            entry.content.visible = entry.sheet.visible = size > 0.02 && !this.covers[part.comp.id];
+            entry.sheet.material.opacity = Math.min(1, size) * 0.88;
+            entry.content.scale.setScalar(Math.max(0.02, size));
+            out.p = out.p.clone().lerp(entry.contentOut.p, size);
+            out.q = out.q.clone().slerp(entry.contentOut.q, Math.min(1, size));
+          }
+          entry.object.position.lerpVectors(entry.rest.p, out.p, entry.t);
           // Solange das Gerät in der Kiste liegt, fährt es mit ihr mit
           if (part.crate) entry.object.position.addScaledVector(part.crate.pull, part.crateT * (1 - entry.t));
-          entry.object.quaternion.slerpQuaternions(entry.rest.q, entry.out.q, Math.max(0, Math.min(1, entry.t)));
+          entry.object.quaternion.slerpQuaternions(entry.rest.q, out.q, Math.max(0, Math.min(1, entry.t)));
           const shown = !this.covers[part.comp.id];
           entry.object.visible = shown;
-          entry.marks.visible = shown && go && entry.t > 0.85;
+          entry.marks.visible = shown && go && entry.t > 0.85 && !(entry.contentT > 0.1);
         });
       });
       return waiting;
@@ -1223,7 +1284,7 @@
           if (!show) return;
           entry.callout.textContent = crowded ? part.comp.name || part.comp.id : entry.text;
           const p = entry.object.getWorldPosition(new T.Vector3());
-          p.y -= entry.drop;
+          p.y -= entry.contentT > 0.5 ? entry.contentDrop : entry.drop;
           p.project(this.camera);
           const half = entry.callout.offsetWidth / 2 + 4;
           const px = Math.max(half, Math.min(w - half, (p.x + 1) / 2 * w));
@@ -1327,6 +1388,13 @@
       object.callout.textContent = id;
       object.callout.at = new this.T.Vector3(x, floor + 0.2 + unit.size.height, z);
       this.labelLayer.append(object.callout);
+      // Blinde Kiste, die beim Üben die Beladung verdeckt
+      object.fill.geometry.computeBoundingBox();
+      const box = object.fill.geometry.boundingBox;
+      const [size, middle] = [box.getSize(new this.T.Vector3()), box.getCenter(new this.T.Vector3())];
+      object.cover = new ModelBuilder(this.T, this.style).box(size.x, size.y, size.z, COLORS.steel, middle.toArray()).build();
+      object.cover.visible = false;
+      object.add(object.cover);
       this.inside.add(object);
       this.containers.set(id, object);
     }
@@ -1353,8 +1421,9 @@
       this.root.add(door.bay);
     }
 
-    // Zeigt einen Bereich, darin markiert einen Rollcontainer; ohne Bereich ist das Fahrzeug geschlossen
-    show(areaId, containerId, ghost) {
+    // Zeigt einen Bereich, darin markiert einen Rollcontainer; ohne Bereich ist das Fahrzeug geschlossen.
+    // Rollcontainer aus covered sind verdeckt.
+    show(areaId, containerId, ghost, covered = []) {
       const area = this.unit.areas.find((a) => a.id === areaId);
       this.lift.open = Boolean(area?.lift);
       if (this.lift.open || ghost) this.unit.areas.forEach((a) => a.units.forEach((place) => this.buildContainer(place)));
@@ -1363,8 +1432,9 @@
         if (door.open) this.buildBay(area);
       });
       this.containers.forEach((object, id) => {
+        for (const part of object.children) part.visible = part === object.cover ? covered.includes(id) : !covered.includes(id);
         object.halo.visible = id === containerId;
-        object.fill.material.uniforms.marked.value = id === containerId ? 1 : 0;
+        for (const { fill } of [object, object.cover]) fill.material.uniforms.marked.value = id === containerId ? 1 : 0;
         object.callout.classList.toggle('marked', id === containerId);
       });
       this.setGhost(ghost);
@@ -1406,6 +1476,11 @@
     // Startansicht: Front und Fahrerseite
     resetView() {
       this.look(null, { yaw: -0.65 });
+    }
+
+    // Ganzes Fahrzeug von der Seite, auf der man gerade steht
+    showAll() {
+      this.look(null);
     }
 
     maxDistance() {
@@ -1494,7 +1569,8 @@
     // Lädt Three.js bei Bedarf und baut die Bühne im Element host auf; unit ist ein Rollcontainer oder ein ganzes Fahrzeug
     async create(host, unit, onPick) {
       const T = await loadThree();
-      return unit.areas ? new WholeVehicleStage(T, host, unit, onPick) : new VehicleStage(T, host, unit, onPick);
+      // compartments sind beim ganzen Fahrzeug nur die Antworten beim Üben, keine gezeichneten Fächer
+      return unit.areas ? new WholeVehicleStage(T, host, { ...unit, compartments: [] }, onPick) : new VehicleStage(T, host, unit, onPick);
     }
   };
 })();

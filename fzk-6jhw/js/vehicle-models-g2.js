@@ -127,6 +127,8 @@
       // Halter für Stativ und Faltsignale, der Abgasschlauch liegt darunter auf der Verkleidung
       for (const x of [0.33, 0.56]) b.box(0.006, 0.3, 0.9, COLORS.steel, [x, 0.84, 0.05]);
       b.box(0.23, 0.006, 0.9, COLORS.steel, [0.445, 0.83, 0.05]);
+      b.box(0.21, 0.006, 0.76, COLORS.alu, [0.445, 0.685, 0.17]).box(0.21, 0.05, 0.006, COLORS.alu, [0.445, 0.71, 0.55]);
+      for (const x of [0.343, 0.547]) b.box(0.006, 0.09, 0.76, COLORS.alu, [x, 0.73, 0.17]);
       // Oben: Tablett mit Griffleiste und Rückwand der Feuerlöscher, Boden der Mitte, Ablage für die blaue Kiste
       b.box(0.44, 0.03, 1.05, COLORS.steel, [-0.38, 1.065, 0.03]);
       for (let i = 0; i < 6; i++) b.box(0.012, 0.028, 0.17, i % 2 ? COLORS.red : COLORS.yellow, [-0.158, 1.065, -0.4 + i * 0.17]);

@@ -50,7 +50,7 @@
           info: 'Kurzer, schwerer Hammer. Mit ihm werden zum Beispiel die Absperrstangen in den Boden geschlagen.',
           rest: [0.89, 0.59, 0.1, -90, 0, 75], out: [0.68, 0.98, -0.42, 0, -25, 20] },
         { name: 'Hammer 1000 g', count: 1, model: 'hammer',
-          rest: [0.89, 0.59, 0.22, -90, 0, 75], out: [1.04, 0.98, -0.42, 0, -25, 20] },
+          rest: [0.89, 0.59, 0.169, -90, 0, 75], out: [1.04, 0.98, -0.42, 0, -25, 20] },
         { name: 'Absperrband gelb-schwarz', count: 1, model: 'barrier-tape',
           info: 'Kennzeichnet den Gefahrenbereich, damit ihn niemand unbeabsichtigt betritt. Es wird zum Beispiel zwischen den Absperrstangen gespannt.',
           rest: [1.075, 0.625, 0.175, 0, 180, 0], out: [0.88, 0.7, -0.5, 0, -50, 0] }
@@ -99,7 +99,7 @@
         { name: 'Chemikalien-Schutzhandschuhe (Paar)', count: 5, model: 'chemical-gloves',
           rest: [0.945, 0.715, 0.1, 0, 0, 0], out: [0.83, 0.57, -0.55, 0, 0, 0] },
         { name: 'Handspülmittel 1 L', count: 5, model: 'dish-soap',
-          rest: [0.95, 0.69, 0.265, 0, 90, 0], out: [1.22, 0.67, -0.5, 0, -15, 0] },
+          rest: [0.95, 0.69, 0.252, 0, 90, 0], out: [1.22, 0.67, -0.5, 0, -15, 0] },
         { name: 'Handbesen und Kehrschaufel', count: 1, model: 'dustpan-set',
           rest: [0.72, 0.72, 0.235, 0, 0, 90], out: [0.83, 1.2, -0.45, 0, 15, 0] },
         { name: 'Kabelbinder', count: 1, model: 'cable-ties',
@@ -115,7 +115,7 @@
           rest: [0.265, 0.7, 0.24, 0, 0, 0], out: [0.12, 1.02, -0.45, 0, 15, 0] },
         { name: 'Überziehschuhe', count: 1, model: 'shoe-covers',
           info: 'Dünne Überzieher für normale Schuhe. Sie halten Schmutz ab, ersetzen aber keine Chemikalienschutzstiefel.',
-          rest: [0.24, 0.605, 0.11, 0, 0, 0], out: [0.46, 0.76, -0.5, 0, -15, 0] }
+          rest: [0.24, 0.605, 0.119, 0, 0, 0], out: [0.46, 0.76, -0.5, 0, -15, 0] }
       ]
     },
     {

@@ -6,6 +6,8 @@
 // body:   Zeichnung aus js/vehicle-body-*.js
 // signs:  Schilder am Fahrzeug: [Text, Seite, u, v, Vergrößerung]
 // areas:  Bereiche in der Reihenfolge der Liste
+//   outside: true, wenn man das Fach von außen öffnet; zählt beim Üben zu „Nur außen“
+//   inText: Ortsangabe im Satz, wenn „im <Kennung>“ nicht passt
 //   view:   Blick der Kamera: yaw und pitch im Bogenmaß, box [x0, x1, y0, y1, z0, z1] ist der gezeigte Ausschnitt
 //   planes: Tippflächen [Seite, u0, u1, v0, v1]
 //   lift:   true, wenn sich beim Auswählen die Ladebordwand öffnet
@@ -25,6 +27,46 @@
   ],
   areas: [
     {
+      id: 'Kabine',
+      title: 'Mannschaftskabine',
+      inText: 'in der Kabine',
+      ready: true,
+      info: 'Hinter den beiden hinteren Türen. Die Sitzfläche der Sitzbank wird hochgeklappt, darunter liegen weitere Geräte.',
+      view: { yaw: 0.42, pitch: 0.14, box: [-2.5, -0.85, 0.5, 2.7, 0.9, 2.1] },
+      planes: [['A', 0, 2.8, 0.4, 2.7], ['B', 4.6, 7.4, 0.4, 2.7], ['C', 0.05, 2.45, 0.4, 2.7]],
+      bay: { id: 'Kabine', x: -1.95, y: 1, z: 0, turn: 0 }
+    },
+    {
+      id: 'G1',
+      title: 'Gerätefach Fahrerseite',
+      outside: true,
+      ready: true,
+      info: 'Der Rollladen läuft nach oben. Die Klappe darunter wird als Tritt heruntergeklappt. Danach lässt sich die Schwenkwand mit den Werkzeugen nach außen drehen.',
+      view: { yaw: -0.45, pitch: 0.12, box: [-0.75, 1.1, 0.3, 2.8, 0.9, 2.2] },
+      planes: [['A', 3, 4.48, 0.4, 3.3]],
+      bay: { id: 'G1', x: 0.085, y: 0.47, z: 0.64, turn: 0 }
+    },
+    {
+      id: 'G2',
+      title: 'Gerätefach Beifahrerseite',
+      outside: true,
+      ready: true,
+      info: 'Der Rollladen läuft nach oben. Die Klappe darunter wird als Tritt heruntergeklappt.',
+      view: { yaw: 3.39, pitch: 0.12, box: [-0.75, 0.9, 0.3, 2.8, -1.7, -0.9] },
+      planes: [['B', 2.92, 4.4, 0.4, 3.3]],
+      bay: { id: 'G2', x: 0.085, y: 0.47, z: -0.64, turn: 180 }
+    },
+    {
+      id: 'Klappfach',
+      title: 'Rechts hinter dem Hinterrad',
+      outside: true,
+      ready: true,
+      info: 'Klappe hinter dem rechten Hinterrad, sie geht nach oben auf. Links im Fach sitzt die Steuerung der Ladebordwand. Sie muss vorher im Fahrerhaus mit einem Knopf freigegeben werden.',
+      view: { yaw: 3.39, pitch: 0.05, box: [1.8, 3.5, 0.2, 1.5, -1.7, -0.9] },
+      planes: [['B', 0.35, 1.8, 0.4, 0.98]],
+      bay: { id: 'Klappfach', x: 2.64, y: 0.43, z: -0.94, turn: 180 }
+    },
+    {
       id: 'GR',
       title: 'Heck mit Rollcontainern',
       ready: true,
@@ -41,42 +83,6 @@
         { id: 'RC1', x: 2.77, z: 0, place: 'hinten in der Mitte' },
         { id: 'RC3', x: 2.8, z: -0.81, place: 'hinten rechts' }
       ]
-    },
-    {
-      id: 'G1',
-      title: 'Gerätefach Fahrerseite',
-      ready: true,
-      info: 'Der Rollladen läuft nach oben. Die Klappe darunter wird als Tritt heruntergeklappt. Danach lässt sich die Schwenkwand mit den Werkzeugen nach außen drehen.',
-      view: { yaw: -0.45, pitch: 0.12, box: [-0.75, 1.1, 0.3, 2.8, 0.9, 2.2] },
-      planes: [['A', 3, 4.48, 0.4, 3.3]],
-      bay: { id: 'G1', x: 0.085, y: 0.47, z: 0.64, turn: 0 }
-    },
-    {
-      id: 'G2',
-      title: 'Gerätefach Beifahrerseite',
-      ready: true,
-      info: 'Der Rollladen läuft nach oben. Die Klappe darunter wird als Tritt heruntergeklappt.',
-      view: { yaw: 3.39, pitch: 0.12, box: [-0.75, 0.9, 0.3, 2.8, -1.7, -0.9] },
-      planes: [['B', 2.92, 4.4, 0.4, 3.3]],
-      bay: { id: 'G2', x: 0.085, y: 0.47, z: -0.64, turn: 180 }
-    },
-    {
-      id: 'Klappfach',
-      title: 'Rechts hinter dem Hinterrad',
-      ready: true,
-      info: 'Klappe hinter dem rechten Hinterrad, sie geht nach oben auf. Links im Fach sitzt die Steuerung der Ladebordwand. Sie muss vorher im Fahrerhaus mit einem Knopf freigegeben werden.',
-      view: { yaw: 3.39, pitch: 0.05, box: [1.8, 3.5, 0.2, 1.5, -1.7, -0.9] },
-      planes: [['B', 0.35, 1.8, 0.4, 0.98]],
-      bay: { id: 'Klappfach', x: 2.64, y: 0.43, z: -0.94, turn: 180 }
-    },
-    {
-      id: 'Kabine',
-      title: 'Mannschaftskabine',
-      ready: true,
-      info: 'Hinter den beiden hinteren Türen. Die Sitzfläche der Sitzbank wird hochgeklappt, darunter liegen weitere Geräte.',
-      view: { yaw: 0.42, pitch: 0.14, box: [-2.5, -0.85, 0.5, 2.7, 0.9, 2.1] },
-      planes: [['A', 0, 2.8, 0.4, 2.7], ['B', 4.6, 7.4, 0.4, 2.7], ['C', 0.05, 2.45, 0.4, 2.7]],
-      bay: { id: 'Kabine', x: -1.95, y: 1, z: 0, turn: 0 }
     }
   ]
 });

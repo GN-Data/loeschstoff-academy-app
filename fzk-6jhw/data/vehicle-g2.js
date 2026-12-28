@@ -59,7 +59,7 @@
       ]
     },
     {
-      id: 'G2_4', name: 'Schublade Mitte', face: 'A', opening: [0.05, 0.95, 0.68, 0.92], box: 1.08, view: [0.4, 1.0, 1.08, 17],
+      id: 'G2_4', name: 'Schublade Mitte', face: 'A', opening: [0.05, 0.95, 0.68, 0.92], box: 1.1, drawer: 0.115, view: [0.4, 1.0, 1.08, 17],
       items: [
         { name: 'Stab-Fast-System', count: 1, model: 'support-bag',
           info: 'Stützen zum Stabilisieren, zum Beispiel für ein verunfalltes Fahrzeug. Sie liegen in der gelben Tasche.',
@@ -69,19 +69,19 @@
           rest: [0.4, 0.78, 0.56, -90, 0, 0], out: [-0.1, 1.2, -0.35, 0, 0, 0] },
         { name: 'Schaufel mit Stiel', count: 3, model: 'shovels',
           info: 'Zum Aufnehmen von losem Material, zum Beispiel Bindemittel oder Erde.',
-          rest: [0.56, 0.8, 0.56, -90, 0, 0], out: [0.2, 1.2, -0.35, 0, 0, 0] },
+          rest: [0.56, 0.8, 0.573, -90, 0, 0], out: [0.2, 1.2, -0.35, 0, 0, 0] },
         { name: 'Brechstange', count: 1, model: 'crowbar',
           info: 'Langer Hebel zum Aufbrechen, Anheben und Verschieben schwerer Teile.',
-          rest: [0.66, 0.75, 0.56, -90, 0, 0], out: [0.45, 1.2, -0.35, 0, -60, 0] },
+          rest: [0.66, 0.75, 0.577, -90, 0, 0], out: [0.45, 1.2, -0.35, 0, -60, 0] },
         { name: 'Mehrzweckstiel Alu', count: 3, model: 'alu-handles',
           info: 'Passt auf die Straßenbesen und Wasserabzieher, die ohne Stiel in derselben Schublade liegen.',
           rest: [0.75, 0.75, 0.56, -90, 0, 0], out: [0.68, 1.2, -0.35, 0, 0, 0] },
         { name: 'Absperrstangen', count: 7, model: 'barrier-stakes-7',
           info: 'Werden in den Boden gesteckt oder eingeschlagen. An den Haken wird das Absperrband geführt, um den Gefahrenbereich abzusperren.',
-          rest: [0.87, 0.74, 0.56, 90, 0, 0], out: [0.95, 1.2, -0.35, 0, 0, 0] },
+          rest: [0.84, 0.74, 0.56, 90, 0, 0], out: [0.95, 1.2, -0.35, 0, 0, 0] },
         { name: 'Straßenbesen ohne Stiel', count: 4, model: 'broom-heads',
           info: 'Besenköpfe zum Reinigen der Fahrbahn. Vor dem Kehren kommt ein Mehrzweckstiel darauf.',
-          rest: [0.5, 0.8, 0.12, 0, 0, 0], out: [-0.2, 0.42, -0.6, 0, 12, 0] },
+          rest: [0.5, 0.836, 0.129, 0, 0, 0], out: [-0.2, 0.42, -0.6, 0, 12, 0] },
         { name: 'Wasserabzieher ohne Stiel', count: 3, model: 'squeegee-heads',
           info: 'Schieben Wasser auf glatten Böden mit der Gummilippe zusammen. Vor der Arbeit kommt ein Mehrzweckstiel darauf.',
           rest: [0.55, 0.73, 0.82, -90, 0, 0], out: [0.42, 0.42, -0.6, 0, 0, 0] },
@@ -90,21 +90,31 @@
           rest: [0.4, 0.79, 0.34, 0, 0, 0], out: [0.85, 0.42, -0.6, 0, -40, 0] },
         { name: 'Axt klein', count: 1, model: 'small-axe',
           info: 'Kleine Axt mit Holzstiel zum Hacken und Spalten von Holz.',
-          rest: [0.84, 0.8, 0.3, 90, 0, 0], out: [1.15, 0.45, -0.6, 0, 0, 0] }
+          rest: [0.8, 0.8, 0.3, 90, 0, 0], out: [1.15, 0.45, -0.6, 0, 0, 0] }
       ]
     },
     {
-      id: 'G2_5', name: 'Rechts', face: 'A', opening: [0.97, 1.24, 0.56, 1.0], view: [1.1, 0.9, 0.78, 17],
+      id: 'G2_5', name: 'Rechts, oberer Halter', face: 'A', opening: [0.97, 1.24, 0.82, 1.0], view: [1.0, 0.95, 0.75, 17],
       items: [
         { name: 'Teleskop-Dreibeinstativ 4,7 m', count: 1, model: 'tripod-single',
           info: 'Standfuß für Beleuchtung. Die drei Beine ganz spreizen, die Mitte lässt sich nach oben ausziehen. So leuchtet das Licht von oben und blendet weniger. Das Stativ wird immer abgespannt.',
-          rest: [1.095, 0.9, 0.56, 90, 0, 0], out: [0.75, 0.85, -0.45, 0, 0, 0] },
+          rest: [1.095, 0.9, 0.56, 90, 0, 0], out: [1.0, 0.95, -0.45, 0, 0, 0] }
+      ]
+    },
+    {
+      id: 'G2_8', name: 'Rechts, mittlerer Halter', face: 'A', opening: [0.97, 1.24, 0.665, 0.81], view: [1.0, 0.9, 0.68, 17],
+      items: [
         { name: 'Faltsignal „Feuerwehr“', count: 2, model: 'folded-signs',
           info: 'Zusammenklappbares Warnzeichen. Es wird aufgestellt und warnt den Verkehr vor der Einsatzstelle.',
-          rest: [1.095, 0.74, 0.42, 90, 0, 0], out: [1.1, 0.95, -0.45, 0, 0, 0] },
+          rest: [1.095, 0.74, 0.42, 90, 0, 0], out: [1.0, 0.95, -0.45, 0, 0, 0] }
+      ]
+    },
+    {
+      id: 'G2_9', name: 'Rechts, unterer Halter', face: 'A', opening: [0.97, 1.24, 0.545, 0.655], view: [1.0, 0.85, 0.72, 17],
+      items: [
         { name: 'Abgasschlauch', count: 1, model: 'exhaust-hose',
           info: 'Wird an den Abgasanschluss des Stromerzeugers gesteckt und leitet die Abgase von der Arbeitsstelle weg.',
-          rest: [1.1, 0.6, 0.5, 90, 0, 0], out: [1.5, 0.85, -0.45, 0, 0, 0] }
+          rest: [1.1, 0.6, 0.5, 90, 0, 0], out: [1.0, 0.9, -0.45, 0, 0, 0] }
       ]
     },
     {

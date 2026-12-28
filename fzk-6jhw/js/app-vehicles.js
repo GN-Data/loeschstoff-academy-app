@@ -12,6 +12,8 @@ const VEHICLE_UNKNOWN_NAME = 'Gerät unbekannt'; // Gerät ohne Namen; erscheint
 const VEHICLE_COLORS = { chosen: '#2563EB', wrong: '#DC2626' };
 const VEHICLE_DIRECTIONS = [['mixed', 'Gemischt'], ['where', 'Wo liegt …?'], ['what', 'Was ist in Fach\u00A0…?']];
 const VEHICLE_MODES = [['view', '🔍 Erkunden'], ['practice', '🎯 Üben'], ['exam', '🎓 Prüfung']];
+const VEHICLE_SHORT_ROUND = 20; // Fragen einer kurzen Runde über das ganze Fahrzeug
+const VEHICLE_OPEN_DELAY = 800; // so lange (ms) ist der aufgehende Rollladen zu sehen, bevor die Beladung kommt
 const VEHICLE_PANEL_MIN = 110; // Höhe in Pixeln, die der Bereich unter dem Modell mindestens behält
 const VEHICLE_STAGE_MIN = 160;
 
@@ -45,10 +47,25 @@ const VehicleQuiz = {
     return places;
   },
 
-  // Längen einer Runde bei total Geräten; „Kurz“ nur, wenn es weniger als die Hälfte ist
-  lengths(total) {
+  // Fasst jeden Rollcontainer und jedes Gerätefach zu einem einzigen Platz zusammen, für Fragen zum ganzen Fahrzeug.
+  // count ist die Anzahl an diesem Platz; liegt das Gerät auch woanders, bleibt sie leer.
+  asPlaces(units) {
+    const filled = units.filter((unit) => unit.compartments.some((comp) => comp.items.length > 0));
+    const places = this.itemPlaces(filled.map((unit) => ({ compartments: [{ id: unit.id, items: unit.compartments.flatMap((comp) => comp.items) }] })));
+    return filled.map((unit) => {
+      const items = new Map();
+      unit.compartments.flatMap((comp) => comp.items).filter((item) => places.has(item.name)).forEach((item) => {
+        const count = (items.get(item.name)?.count || 0) + item.count;
+        items.set(item.name, { name: item.name, model: item.model, count: places.get(item.name).length > 1 ? null : count });
+      });
+      return { id: unit.id, items: [...items.values()] };
+    });
+  },
+
+  // Längen einer Runde bei total Geräten; „Kurz“ hat short Fragen und kommt nur, wenn es weniger als die Hälfte ist
+  lengths(total, short = 4) {
     const list = [['Alle', total], ['Hälfte', Math.ceil(total / 2)]];
-    if (total > 8) list.push(['Kurz', 4]);
+    if (total > short * 2) list.push(['Kurz', short]);
     return list;
   },
 
@@ -94,6 +111,7 @@ class VehicleTrainer {
     this.mode = 'view'; // 'view' | 'practice' | 'exam'
     this.selected = null; // geöffnetes Fach
     this.selectedItem = null; // Stelle des markierten Geräts in diesem Fach
+    this.fanned = false; // alle Geräte des Fachs sind draußen, sonst nur das markierte
     this.ghost = false;
     this.exploded = false;
     this.quiz = null;
@@ -151,11 +169,16 @@ class VehicleTrainer {
     return this.loadStage();
   }
 
+  // Modi, die es hier gibt
+  get modes() {
+    return VEHICLE_MODES.map(([id]) => id);
+  }
+
   // Leiste mit den Modi unter der Kopfzeile
   modeBar() {
     return `
       <nav class="vehicle-modes" aria-label="Modus">
-        ${VEHICLE_MODES.map(([id, label]) => `<button type="button" data-act="mode" data-value="${id}">${label}</button>`).join('')}
+        ${VEHICLE_MODES.filter(([id]) => this.modes.includes(id)).map(([id, label]) => `<button type="button" data-act="mode" data-value="${id}">${label}</button>`).join('')}
       </nav>
     `;
   }
@@ -168,6 +191,7 @@ class VehicleTrainer {
       if (this.closed) { stage.dispose(); return; }
       this.stage = stage;
       host.querySelector('.vehicle-loading')?.remove();
+      if (this.quiz) this.focusQuestion(); // Runde begann schon vor dem Laden
       this.syncStage();
     } catch (err) {
       console.warn('3D-Ansicht nicht verfügbar:', err);
@@ -347,8 +371,13 @@ class VehicleTrainer {
 
   // Startet eine Runde oder Prüfung mit der gewählten Fragerichtung und Länge
   startRound() {
-    const [length, count] = VehicleQuiz.lengths(VehicleQuiz.itemPlaces([this.unit]).size)[this.length];
+    const [length, count] = this.lengths()[this.length];
     this.startQuiz(VehicleQuiz.build([this.unit], { direction: this.direction, count }), length);
+  }
+
+  // Wählbare Längen einer Runde
+  lengths() {
+    return VehicleQuiz.lengths(VehicleQuiz.itemPlaces([this.unit]).size);
   }
 
   // length: Name der gewählten Länge für die Auswertung
@@ -438,11 +467,11 @@ class VehicleTrainer {
     this.stage?.showAll();
   }
 
-  // Gerät antippen holt nur dieses heraus. Nochmal antippen legt es zurück: Dann zeigt das Fach wieder alle Geräte,
-  // ein Fach mit nur einem Gerät schließt sich.
+  // Gerät antippen holt nur dieses heraus, nochmal antippen legt es zurück.
+  // Sind schon alle draußen, wechselt nur die Markierung mit der Erklärung.
   toggleItem(id, index) {
     if (this.selected !== id || this.selectedItem !== Number(index)) this.selectItem(id, index);
-    else if (this.compartment(id).items.length > 1) this.selectedItem = null;
+    else if ((this.fanned || this.exploded) && this.compartment(id).items.length > 1) this.selectedItem = null;
     else this.shutCompartment();
   }
 
@@ -455,9 +484,14 @@ class VehicleTrainer {
     return this.app.escapeHtml(this.compartment(id).name || id);
   }
 
-  // Anzeigename im Satz, eigene Namen in Anführungszeichen
+  // Fach im Satz, eigene Namen in Anführungszeichen
   placeInText(id) {
-    return this.compartment(id).name ? `„${this.placeName(id)}“` : id;
+    return `Fach ${this.compartment(id).name ? `„${this.placeName(id)}“` : id}`;
+  }
+
+  // Ortsangabe im Satz
+  inPlace(id) {
+    return `im ${this.placeInText(id)}`;
   }
 
   // Wort für das 3D-Modell in Hinweisen: Gerätefächer sitzen fest im Fahrzeug
@@ -465,25 +499,29 @@ class VehicleTrainer {
     return this.unit.bay ? 'Fahrzeug' : 'Container';
   }
 
-  // Schließt das offene Fach und zeigt wieder das Inventar
+  // Räumt alles ein und zeigt wieder das Inventar
   shutCompartment() {
+    this.exploded = this.fanned = false;
     this.selected = this.selectedItem = null;
     this.stage?.showAll();
   }
 
-  // Öffnet das Fach eines Geräts, dreht den Container dorthin und markiert das Gerät
+  // Öffnet das Fach eines Geräts, dreht den Container dorthin und markiert das Gerät; together: zusammengehörige Geräte kommen gemeinsam,
+  // content: ein Set braucht Platz für seinen Inhalt und kommt allein
   selectItem(id, index) {
-    this.exploded = false;
+    const { together, items } = this.compartment(id);
+    const { content } = items[index];
+    if (content) this.exploded = false;
+    this.fanned = !content && (Boolean(together) || (this.fanned && this.selected === id));
     this.selected = id;
     this.selectedItem = Number(index);
-    this.stage?.focus(id);
+    this.stage?.focus(id, false, content?.view);
   }
 
   // Am 3D-Modell angetippt: herausgezogenes Gerät oder Fach; ein Tipp ins Freie legt beim Erkunden alles zurück
   pickOnStage(id, index) {
     if (id === null) {
       if (this.mode !== 'view' || !(this.exploded || this.selected)) return;
-      this.exploded = false;
       this.shutCompartment();
       this.draw();
       return;
@@ -496,13 +534,14 @@ class VehicleTrainer {
     this.draw();
   }
 
-  // Fach angetippt: am 3D-Modell oder in der Liste
+  // Fach angetippt, am 3D-Modell oder in der Liste: alle Geräte kommen heraus, beim nächsten Tipp gehen sie zurück
   pickCompartment(id) {
     if (this.mode === 'view') {
-      this.exploded = false;
       if (this.selected === id) {
         this.shutCompartment();
       } else {
+        this.exploded = false;
+        this.fanned = true;
         this.selected = id;
         // Bei nur einem Gerät im Fach ist klar, welches gemeint ist
         this.selectedItem = this.compartment(id).items.length === 1 ? 0 : null;
@@ -584,11 +623,13 @@ class VehicleTrainer {
     const marks = {};
     const covers = {};
     let open = [];
-    // Gerät, das allein herausfährt und gelb markiert ist
+    // Gelb markiertes Gerät; only: nur dieses fährt heraus
     let item = null;
+    let only = true;
     if (this.mode === 'view') {
       open = this.exploded ? this.unit.compartments.map((c) => c.id) : [this.selected].filter(Boolean);
-      if (!this.exploded) item = this.selectedItem;
+      item = this.selectedItem;
+      only = !(this.exploded || this.fanned);
     } else if (question) {
       const { state } = this;
       if (this.mode === 'exam' || this.shield) this.unit.compartments.forEach((c) => { covers[c.id] = 'plain'; });
@@ -604,10 +645,10 @@ class VehicleTrainer {
       open = [quiz.inspect];
     }
     this.stage.setCovers(covers);
-    this.stage.setOpen(open, item);
+    this.stage.setOpen(open, only ? item : null, this.mode === 'view');
     this.stage.setGhost(this.ghost);
     this.stage.highlight(marks);
-    this.stage.markItem(item === null ? null : open[0], item);
+    this.stage.markItem(item === null ? null : this.selected || open[0], item);
   }
 
   // Vorschaubild eines Geräts; fehlt die Datei, verschwindet das Bild und der Name bleibt
@@ -684,7 +725,14 @@ class VehicleTrainer {
           <section class="vehicle-group" aria-label="${this.placeName(comp.id)}">${this.groupHead(comp, 'Öffnen')}${this.deviceRows(comp)}</section>
         `).join('')}
       </div>
+      ${this.bayInfo()}
     `;
+  }
+
+  // Erklärung zu Rollladen, Klappe oder Tür eines Gerätefachs, aus den Bereichen des Fahrzeugs
+  bayInfo() {
+    const area = (window.DEFAULT_VEHICLES || []).flatMap((vehicle) => vehicle.areas).find((entry) => entry.bay?.id === this.unit.id);
+    return area ? `<div class="explanation-box">💡 ${this.app.escapeHtml(area.info)}</div>` : '';
   }
 
   // Karte „Ausgewähltes Fach“ mit Knöpfen zum vorigen und nächsten Fach, am Ende geht es von vorn los
@@ -729,7 +777,7 @@ class VehicleTrainer {
         </section>
       `;
     }
-    const lengths = VehicleQuiz.lengths(total);
+    const lengths = this.lengths();
     const direction = VEHICLE_DIRECTIONS.find(([id]) => id === this.direction)[1];
     const chips = [`📝 ${lengths[this.length][1]} Fragen (${direction})`,
       exam ? `🎯 Bestehensgrenze: ${VEHICLE_PASS_PERCENT}&nbsp;%` : '👀 Lösung nach jeder Frage'];
@@ -739,6 +787,7 @@ class VehicleTrainer {
         <p class="vehicle-hint">${exam
           ? 'Die offenen Fächer sind verdeckt. Du kannst zwischen den Fragen wechseln und Antworten ändern. Ob sie stimmen, siehst du erst nach der Abgabe.'
           : 'Nach einer falschen Antwort kannst du es noch einmal versuchen oder dir die Lösung zeigen lassen. Gezählt wird der erste Versuch.'}</p>
+        ${this.scopePicker()}
         <h3>Was möchtest du ${exam ? 'prüfen' : 'üben'}?</h3>
         ${this.pills('direction', VEHICLE_DIRECTIONS, this.direction, 'Fragerichtung')}
         <h3>Wie viele Fragen?</h3>
@@ -747,6 +796,11 @@ class VehicleTrainer {
         <button type="button" class="btn btn-primary btn-block" data-act="start">${exam ? '🎓 Prüfung starten' : '🎯 Übung starten'}</button>
       </section>
     `;
+  }
+
+  // Auswahl des Bereichs, nur beim ganzen Fahrzeug
+  scopePicker() {
+    return '';
   }
 
   // „Fach:Stelle“ des ersten Geräts mit diesem Namen, für Bild und Vergrößerung
@@ -802,6 +856,11 @@ class VehicleTrainer {
     `;
   }
 
+  // Hinweis, wo das gefragte Fach am Modell zu sehen ist
+  askedHint() {
+    return `Das gesuchte Fach ist am ${this.modelWord} gelb markiert.`;
+  }
+
   // Kasten mit der Frage; bei „Wo liegt …?“ mit Bild, Name und Anzahl des Geräts
   promptBox() {
     const { quiz, question: q } = this;
@@ -810,8 +869,8 @@ class VehicleTrainer {
       return `
         <div class="vehicle-prompt">
           <div class="vehicle-kicker">${kicker}</div>
-          <h2>Was befindet sich im Fach ${this.placeInText(q.compartment)}?</h2>
-          <p class="vehicle-hint">Das gesuchte Fach ist am ${this.modelWord} gelb markiert.</p>
+          <h2>Was befindet sich ${this.inPlace(q.compartment)}?</h2>
+          <p class="vehicle-hint">${this.askedHint()}</p>
         </div>
       `;
     }
@@ -823,7 +882,7 @@ class VehicleTrainer {
         <h2>Wo befindet sich dieses Gerät?</h2>
         <div class="vehicle-asked">
           <button type="button" class="vehicle-thumb" data-act="zoom" data-value="${value}" aria-label="Bild vergrößern: ${name}">${this.deviceImage(item)}</button>
-          <div><strong>${name}</strong><div class="vehicle-meta"><span>Anzahl: ${item.count}×</span></div></div>
+          <div><strong>${name}</strong>${item.count ? `<div class="vehicle-meta"><span>Anzahl: ${item.count}×</span></div>` : ''}</div>
         </div>
       </div>
     `;
@@ -850,7 +909,7 @@ class VehicleTrainer {
       <div class="vehicle-choices" role="group" aria-label="Antworten">
         ${q.options.map((name, i) => {
           const { item } = this.placeOf(name);
-          return button(name, 'answer', i, `<span class="vehicle-choice-image">${this.deviceImage(item)}</span><span>${this.app.escapeHtml(name)}<small>${item.count}×</small></span>`);
+          return button(name, 'answer', i, `<span class="vehicle-choice-image">${this.deviceImage(item)}</span><span>${this.app.escapeHtml(name)}${item.count ? `<small>${item.count}×</small>` : ''}</span>`);
         }).join('')}
       </div>
     `;
@@ -868,7 +927,7 @@ class VehicleTrainer {
     if (state.tries.length === 0) return '';
     return `
       <div class="vehicle-feedback wrong">
-        ❌ ${isWhere ? `Nicht in ${this.placeInText(state.given)}.` : 'Leider falsch.'} Versuche es noch einmal oder lass dir die Lösung zeigen.
+        ❌ ${isWhere ? `Nicht ${this.inPlace(state.given)}.` : 'Leider falsch.'} Versuche es noch einmal oder lass dir die Lösung zeigen.
         <button type="button" class="btn btn-outline btn-sm" data-act="solve">👀 Lösung am ${this.modelWord} zeigen</button>
       </div>
     `;
@@ -905,10 +964,10 @@ class VehicleTrainer {
             const id = q.type === 'what' ? q.compartment : (ok ? given : q.correct[0]);
             return `
               <li class="${ok ? 'right' : 'wrong'}">
-                <strong>${ok ? '✅' : '❌'} #${number}: ${q.type === 'where' ? `Wo liegt: ${text(q.name)}?` : `Was ist im Fach ${this.placeInText(q.compartment)}?`}</strong>
+                <strong>${ok ? '✅' : '❌'} #${number}: ${q.type === 'where' ? `Wo liegt: ${text(q.name)}?` : `Was ist ${this.inPlace(q.compartment)}?`}</strong>
                 <div>Deine Antwort: <b>${text(given)}</b></div>
                 <div>Richtig: <b>${q.correct.map(text).join(' oder ')}</b></div>
-                <button type="button" class="btn btn-outline btn-sm" data-act="inspect" data-value="${id}">🔍 Fach ${this.placeInText(id)} am ${this.modelWord} ${quiz.inspect === id ? 'schließen' : 'öffnen'}</button>
+                <button type="button" class="btn btn-outline btn-sm" data-act="inspect" data-value="${id}">🔍 ${this.placeInText(id)} am ${this.modelWord} ${quiz.inspect === id ? 'schließen' : 'öffnen'}</button>
               </li>
             `;
           }).join('')}
@@ -919,19 +978,143 @@ class VehicleTrainer {
   }
 }
 
-// Vollbild eines ganzen Fahrzeugs: Bereich antippen, von dort weiter zum Rollcontainer oder Gerätefach
+// Vollbild eines ganzen Fahrzeugs: Bereich antippen, von dort weiter zum Rollcontainer oder Gerätefach.
+// Beim Üben über mehrere Bereiche ist jeder Rollcontainer und jedes Gerätefach ein einziges „Fach“ (VehicleQuiz.asPlaces).
 class VehicleOverview extends VehicleTrainer {
   constructor(app, vehicle) {
     const withUnit = (place) => ({ ...place, unit: vehicleUnit(place.id) });
     const areas = vehicle.areas.map((area) => ({ ...area, bay: area.bay && withUnit(area.bay), units: (area.units || []).map(withUnit) }));
     super(app, { ...vehicle, areas, compartments: [] });
     this.container = null; // markierter Rollcontainer im GR
+    this.setScope('all');
   }
 
-  // Beim ganzen Fahrzeug gibt es nur das Erkunden
-  modeBar() {
-    return '';
+  // Die Prüfung gibt es nur je Rollcontainer und Gerätefach
+  get modes() {
+    return ['view', 'practice'];
   }
+
+  get modelWord() {
+    return 'Fahrzeug';
+  }
+
+  // ---------- Üben ----------
+
+  // Bereiche zum Üben: [Wert, Beschriftung, Rollcontainer und Gerätefächer darin]
+  scopes() {
+    const { areas } = this.unit;
+    const bays = (list) => list.filter((area) => area.bay).map((area) => area.bay.unit);
+    const containers = areas.flatMap((area) => area.units.map((place) => place.unit)).sort((a, b) => a.id.localeCompare(b.id));
+    return [
+      ['all', 'Ganzes Fahrzeug', [...bays(areas), ...containers]],
+      ['outside', 'Nur außen', bays(areas.filter((area) => area.outside))],
+      ...areas.filter((area) => area.units.length > 0 || (area.bay && area.bay.unit.quiz !== false))
+        .map((area) => (area.bay ? [area.id, area.id, [area.bay.unit]] : [area.id, `${area.id} Rollcontainer`, containers]))
+    ];
+  }
+
+  // Gerätefach, das allein geübt wird; dort geht es um seine einzelnen Fächer
+  get scopeBay() {
+    return this.unit.areas.find((area) => area.id === this.scope && area.bay)?.bay.unit;
+  }
+
+  // Wählt den Bereich zum Üben; beim ganzen Fahrzeug ist die kurze Runde voreingestellt
+  setScope(scope) {
+    this.scope = scope;
+    this.unit.compartments = this.scopeBay?.compartments || VehicleQuiz.asPlaces(this.scopes().find(([id]) => id === scope)[2]);
+    this.length = scope === 'all' ? this.lengths().length - 1 : 0;
+  }
+
+  lengths() {
+    return this.scopeBay ? super.lengths() : VehicleQuiz.lengths(VehicleQuiz.itemPlaces([this.unit]).size, VEHICLE_SHORT_ROUND);
+  }
+
+  scopePicker() {
+    const hints = {
+      all: 'Gefragt ist, in welchem Gerätefach oder Rollcontainer ein Gerät liegt.',
+      outside: `Gefragt wird nach ${this.unit.areas.filter((area) => area.outside).map((area) => area.id).join(', ')}, also nach den Fächern, die man von außen öffnet.`
+    };
+    return `
+      <h3>Welchen Bereich möchtest du üben?</h3>
+      ${this.pills('scope', this.scopes().map(([id, label]) => [id, label]), this.scope, 'Bereich')}
+      <p class="vehicle-hint">${hints[this.scope] || (this.scopeBay ? 'Gefragt ist nach den einzelnen Fächern darin.' : 'Gefragt ist, in welchem Rollcontainer ein Gerät liegt.')}</p>
+    `;
+  }
+
+  // Ein einzelnes Gerätefach wird in seiner eigenen Ansicht geübt
+  startRound() {
+    const bay = this.scopeBay;
+    if (!bay) { super.startRound(); return; }
+    const { direction, length } = this;
+    this.enterContainer(bay.id);
+    const trainer = this.app.vehicleTrainer;
+    trainer.setMode('practice');
+    Object.assign(trainer, { direction, length });
+    trainer.startRound();
+    trainer.draw();
+  }
+
+  // Bereich, zu dem ein Rollcontainer oder Gerätefach gehört
+  areaOf(id) {
+    return this.unit.areas.find((area) => area.bay?.id === id || area.units.some((place) => place.id === id));
+  }
+
+  placeInText(id) {
+    return id;
+  }
+
+  // Rollcontainer mit Thema, z. B. „RC3 Ölschaden“
+  placeName(id) {
+    const place = this.areaOf(id).units.find((entry) => entry.id === id);
+    return this.app.escapeHtml(place ? place.unit.title : id);
+  }
+
+  inPlace(id) {
+    const area = this.areaOf(id);
+    return area.inText || `${area.bay ? 'im' : 'auf dem'} ${this.placeName(id)}`;
+  }
+
+  askedHint() {
+    return `Die 3D-Ansicht zeigt ${this.areaOf(this.question.compartment).bay ? 'die Stelle am Fahrzeug' : 'den Rollcontainer gelb markiert'}.`;
+  }
+
+  // Was die 3D-Ansicht beim Üben zeigt: Bereich, Rollcontainer darin und ob er offen ist
+  quizView() {
+    const { quiz, question } = this;
+    const shown = question ? (this.state.solved ? this.solutionCompartment() : null) : quiz?.inspect;
+    const id = shown || (question?.type === 'what' ? question.compartment : null);
+    if (id) {
+      const area = this.areaOf(id);
+      return { area, container: area.bay ? null : id, open: Boolean(shown || !area.bay), shown };
+    }
+    // „Wo liegt …?“: bei den Rollcontainern ist das Heck offen, sonst nach einem Tipp darauf
+    const area = question && this.unit.areas.find((entry) => entry.id === (this.selected || this.scope));
+    return { area, container: null, open: Boolean(area), shown: null };
+  }
+
+  focusQuestion() {
+    this.selected = null;
+    this.lookAtQuestion();
+  }
+
+  // Kamera auf das, was quizView() zeigt; in den GR schaut man von schräg oben
+  lookAtQuestion() {
+    const { area, open } = this.quizView();
+    this.stage?.look(area?.id ?? null, open && area.ghostView ? area.ghostView : {});
+  }
+
+  // Beim Üben am Modell angetippt: Antwort, oder das Heck mit den Rollcontainern öffnet sich
+  answerOnStage(id) {
+    if (this.question?.type !== 'where' || this.state.solved) return;
+    if (id !== null && this.compartment(id)) { this.pickCompartment(id); return; }
+    const inside = this.unit.areas.find((area) => area.id === id)?.units.some((place) => this.compartment(place.id));
+    if (id !== null && !inside) return;
+    this.selected = inside ? id : null;
+    this.lookAtQuestion();
+    this.draw();
+  }
+
+  // ---------- Erkunden ----------
 
   get area() {
     return this.unit.areas.find((area) => area.id === this.selected);
@@ -939,7 +1122,13 @@ class VehicleOverview extends VehicleTrainer {
 
   // Zusätzlich zu den gemeinsamen Knöpfen: Bereich wählen, Rollcontainer wählen und öffnen
   act(action, value) {
-    if (action === 'pick') this.pickArea(value);
+    if (action === 'scope') {
+      this.setScope(value);
+      this.draw();
+    } else if (this.mode !== 'view') {
+      if (action === 'shut') this.answerOnStage(null);
+      else super.act(action, value);
+    } else if (action === 'pick') this.pickArea(value);
     else if (action === 'container') this.pickContainer(value);
     else if (action === 'enter') this.enterContainer(value);
     else if (action === 'shut') this.pickArea(null);
@@ -954,13 +1143,29 @@ class VehicleOverview extends VehicleTrainer {
     } else super.act(action, value);
   }
 
-  // Wählt einen Bereich; nochmal antippen oder null führt zurück zum ganzen Fahrzeug
+  // Wählt einen Bereich; nochmal antippen oder null führt zurück zum ganzen Fahrzeug.
+  // Ein Gerätefach geht auf und zeigt gleich danach seine Beladung.
   pickArea(id) {
     this.selected = id === this.selected ? null : id;
+    clearTimeout(this.opening);
+    if (this.opensBay) {
+      const calm = !this.stage || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      this.opening = setTimeout(() => this.enterContainer(this.area.bay.id), calm ? 0 : VEHICLE_OPEN_DELAY);
+    }
     this.container = null;
     this.ghost = false;
     this.stage?.look(this.selected);
     this.draw();
+  }
+
+  // Gewählt ist ein Gerätefach, das gerade aufgeht
+  get opensBay() {
+    return Boolean(this.area?.bay && this.area.ready);
+  }
+
+  close() {
+    clearTimeout(this.opening);
+    super.close();
   }
 
   // Markiert einen Rollcontainer; nochmal antippen hebt die Markierung auf.
@@ -983,26 +1188,32 @@ class VehicleOverview extends VehicleTrainer {
     this.app.openVehicleTrainer(id, this.unit.id);
   }
 
-  // Am 3D-Modell angetippt: Rollcontainer oder Bereich; ein offenes Gerätefach öffnet sich ganz.
+  // Am 3D-Modell angetippt: Rollcontainer oder Bereich.
   // Ein Tipp ins Freie schließt den offenen Bereich.
   pickOnStage(id) {
-    if (id === null) { if (this.selected) this.pickArea(null); }
+    if (this.mode !== 'view') this.answerOnStage(id);
+    else if (id === null) { if (this.selected) this.pickArea(null); }
     else if (this.area?.units.some((place) => place.id === id)) this.pickContainer(id);
     else if (id !== this.selected) this.pickArea(id);
-    else if (this.area.bay) this.enterContainer(this.area.bay.id);
   }
 
   viewTools() {
-    return this.tool('ghost', 'ghost', 'Durchblick', this.ghost) + this.tool('reset', 'reset', 'Ansicht zurücksetzen');
+    return (this.mode === 'view' ? this.tool('ghost', 'ghost', 'Durchblick', this.ghost) : '') + this.tool('reset', 'reset', 'Ansicht zurücksetzen');
   }
 
   syncStage() {
-    this.stage?.show(this.selected, this.container, this.ghost);
+    if (this.mode === 'view') {
+      this.stage?.show(this.selected, this.container, this.ghost);
+      return;
+    }
+    const { area, container, open, shown } = this.quizView();
+    const covered = this.question && this.shield ? this.unit.compartments.map((c) => c.id).filter((id) => id !== shown) : [];
+    this.stage?.show(open ? area.id : null, container, open && !area.bay, covered);
   }
 
   // Liste aller Bereiche oder die Karte des gewählten Bereichs
   viewPanel() {
-    if (this.area) return this.areaCard(this.area);
+    if (this.area && !this.opensBay) return this.areaCard(this.area);
     return `
       <h2 class="vehicle-question">Bereiche</h2>
       <p class="vehicle-hint">Tippe einen Bereich in der Liste oder am Fahrzeug an.</p>
@@ -1037,7 +1248,7 @@ class VehicleOverview extends VehicleTrainer {
     `;
   }
 
-  // Karte des gewählten Bereichs mit Knöpfen zum vorigen und nächsten
+  // Karte des gewählten Bereichs (GR oder noch nicht gebaut) mit Knöpfen zum vorigen und nächsten
   areaCard(area) {
     const list = this.unit.areas;
     const position = list.indexOf(area);
@@ -1050,7 +1261,6 @@ class VehicleOverview extends VehicleTrainer {
         </button>
         ${this.containerPlan(area)}
         <div class="vehicle-entry">
-          ${area.bay ? this.enterButton(area.bay.unit) : ''}
           ${area.ready ? `<div class="explanation-box">💡 ${this.app.escapeHtml(area.info)}</div>`
             : '<p class="vehicle-hint">Die Beladung dieses Bereichs wird noch gebaut.</p>'}
         </div>
@@ -1063,7 +1273,7 @@ class VehicleOverview extends VehicleTrainer {
     `;
   }
 
-  // Knopf zur Beladung eines Rollcontainers oder Gerätefachs
+  // Knopf zur Beladung eines Rollcontainers
   enterButton(unit) {
     return `<button type="button" class="btn btn-primary btn-block vehicle-enter" data-act="enter" data-value="${unit.id}">🔍 ${this.app.escapeHtml(unit.title)} öffnen</button>`;
   }

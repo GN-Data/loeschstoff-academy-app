@@ -19,8 +19,12 @@
 //   box             true: graue Kiste, oben offen, bis zur Mitte des Containers; beim Öffnen fährt sie heraus.
 //                   Eine Zahl statt true ist die Tiefe einer kürzeren oder längeren Kiste.
 //                   Ist sie auch in echt leer: items: []
+//   drawer          Wandhöhe eines Auszugs aus Riffelblech statt der grauen Kiste, nur zusammen mit box
+//   together        true: Die Geräte des Fachs gehören zusammen und kommen auch beim Antippen eines Geräts gemeinsam heraus
 //   info            kurze Erklärung, entfällt bei Geräten, die sich selbst erklären; infosUnverified: true zeigt den Hinweis „noch nicht fachlich geprüft“
 //   rest / out      Lage im Fach / herausgezogen: [u, v, d, rx, ry, rz], Drehung in Grad
+//   content         { model, out, view } Inhalt eines Sets, nur auf der Seite A. Er erscheint, wenn das Gerät allein herausgefahren ist:
+//                   Zeichnung (Name endet auf -content, ohne eigenes Vorschaubild), Lage des Geräts dabei und Bildausschnitt
 //   model           Name eines Geräts aus js/vehicle-models-*.js; 'placeholder', solange ein Bild fehlt.
 //                   Fehlt auch der Name, heißt das Gerät „Gerät unbekannt“ und wird nicht abgefragt.
 //   body            eigene Bauform statt des Gestells: Name aus js/vehicle-models-*.js, Ursprung unten am Fahrgestell

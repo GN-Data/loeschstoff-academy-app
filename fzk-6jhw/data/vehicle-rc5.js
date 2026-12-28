@@ -64,7 +64,7 @@
       items: [
         { name: 'Fäustel', count: 1, model: 'club-hammer',
           info: 'Kurzer, schwerer Hammer. Mit ihm werden zum Beispiel die Erdnägel aus dem Abspann-Set eingeschlagen.',
-          rest: [0.48, 1.33, 0.09, 0, 0, 75], out: [0.68, 1.84, -0.42, 0, -25, 20] },
+          rest: [0.48, 1.348, 0.09, 0, 0, 75], out: [0.68, 1.84, -0.42, 0, -25, 20] },
         { name: 'Abspann-Set Teleskop-Dreibeinstativ', count: 2, model: 'guy-sets',
           info: 'Sichert ein aufgestelltes Stativ gegen Umkippen und wird immer verwendet. Je Set gibt es drei Seile und drei Erdnägel. Die Seile werden am Stativ befestigt und mit den Erdnägeln im Boden verankert.',
           rest: [0.48, 1.4, 0.25, -20, 0, 0], out: [0.36, 1.7, -0.42, 0, -18, 0] }
@@ -104,7 +104,7 @@
       items: [
         { name: 'Bedienelement der 360-Grad-Beleuchtung', count: 1, model: 'light-control',
           info: 'Wird per Kabel angeschlossen. Damit wird die 360-Grad-Beleuchtung vom Boden aus gesteuert.',
-          rest: [0.6875, 1.36, 0.2, -90, 0, 0], out: [0.6875, 1.72, -0.42, 0, -24, 0] }
+          rest: [0.688, 1.372, 0.2, -90, 0, 0], out: [0.6875, 1.72, -0.42, 0, -24, 0] }
       ]
     },
     {
