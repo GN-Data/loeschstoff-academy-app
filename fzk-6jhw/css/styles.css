@@ -1724,6 +1724,7 @@ body.vehicle-open { overflow: hidden; }
 }
 
 .vehicle-head .theme-pill-btn { flex: none; justify-content: center; width: 40px; height: 36px; padding: 0; font-size: 1rem; }
+.vehicle-head svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
 .vehicle-head .theme-pill-btn:focus-visible { outline: 2px solid #FFFFFF; }
 .vehicle-title { flex: 1; min-width: 0; overflow: hidden; font-weight: 800; font-size: 0.95rem; line-height: 1.2; letter-spacing: 0.04em; text-overflow: ellipsis; white-space: nowrap; }
 
@@ -1877,11 +1878,8 @@ body.vehicle-open { overflow: hidden; }
 .vehicle-select-title { margin: 0 0 12px; font-size: 1.1rem; }
 .vehicle-unit { display: grid; gap: 4px; width: 100%; color: var(--text-muted); font: inherit; font-size: 0.86rem; text-align: left; cursor: pointer; }
 .vehicle-unit strong { color: var(--text-main); font-size: 1.05rem; }
-.vehicle-unit-images { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 8px; }
-.vehicle-unit-images img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: contain; border: 1px solid var(--border-color); border-radius: 10px; background: #FFFFFF; }
-.vehicle-unit-images.whole { grid-template-columns: 1fr; }
-.vehicle-unit-images.whole img { aspect-ratio: 2 / 1; object-fit: cover; }
-h3.vehicle-select-title { margin-top: 18px; font-size: 1rem; }
+.vehicle-unit-images { display: grid; margin-bottom: 8px; }
+.vehicle-unit-images img { display: block; width: 100%; aspect-ratio: 2 / 1; object-fit: cover; border: 1px solid var(--border-color); border-radius: 10px; background: #FFFFFF; }
 
 /* Übung und Prüfung: eine Karte je Schritt (Auswahl, Frage, Auswertung) */
 .vehicle-card { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 14px; border: 1px solid var(--vehicle-line); border-radius: 16px; background: var(--bg-card); }

@@ -5,7 +5,7 @@
 // damit sich Produktiv-App und Vorschau auf derselben Domain nicht gegenseitig die Caches löschen.
 const CACHE_PREFIX = 'loeschstoff-academy-fzk-v';
 // Nach jeder Änderung an Skripten, Styles oder Daten hochzählen, damit installierte Apps die neue Version laden
-const CACHE_NAME = 'loeschstoff-academy-fzk-v157';
+const CACHE_NAME = 'loeschstoff-academy-fzk-v158';
 // Eigener Cache für PDFs ("Offline speichern" in js/app.js); passt nicht zum Präfix und bleibt bei Updates erhalten
 const PDF_CACHE_NAME = 'loeschstoff-academy-fzk-pdfs-v1';
 // Dateien, die beim Installieren vorab gespeichert werden (neue Dateien hier ergänzen).
@@ -15,7 +15,7 @@ const ASSETS_TO_CACHE = [
   './',
   './index.html',
   './manifest.json',
-  './css/styles.css?v=48',
+  './css/styles.css?v=49',
   './data/defaultConfig.js?v=10',
   './data/defaultDocuments.js?v=9',
   './data/defaultCatalogs.js?v=16',
@@ -25,7 +25,7 @@ const ASSETS_TO_CACHE = [
   './data/vehicle-rc4.js?v=10',
   './data/vehicle-rc5.js?v=4',
   './data/vehicle-rc6.js?v=2',
-  './data/vehicle-g2.js?v=1',
+  './data/vehicle-g2.js?v=2',
   './data/vehicle-klappfach.js?v=1',
   './data/fahrzeug-gw.js?v=2',
   './js/storage-validator.js?v=1',
@@ -33,7 +33,7 @@ const ASSETS_TO_CACHE = [
   './js/app.js?v=102',
   './js/app-exports.js?v=15',
   './js/app-help.js?v=13',
-  './js/vehicle-3d.js?v=17',
+  './js/vehicle-3d.js?v=18',
   './js/vehicle-models-rc1.js?v=1',
   './js/vehicle-models-rc2.js?v=2',
   './js/vehicle-models-rc3.js?v=1',
@@ -41,8 +41,8 @@ const ASSETS_TO_CACHE = [
   './js/vehicle-models-rc5.js?v=1',
   './js/vehicle-models-rc6.js?v=1',
   './js/vehicle-models-g2.js?v=1',
-  './js/vehicle-body-gw.js?v=2',
-  './js/app-vehicles.js?v=26',
+  './js/vehicle-body-gw.js?v=3',
+  './js/app-vehicles.js?v=27',
   './js/lib/three-0.159.0.min.js',
   './assets/geraete/alu-rings.webp',
   './assets/geraete/area-light.webp',

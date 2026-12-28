@@ -55,6 +55,31 @@
     return out;
   }
 
+  // Gewölbter Körper durch mehrere Querschnitte mit gleich vielen Punkten [x, y, z], an beiden Enden geschlossen.
+  // Der Umlaufsinn der Punkte ist egal: Das Vorzeichen des Rauminhalts zeigt, ob die Flächen nach innen weisen.
+  function loft(b, sections, color) {
+    const n = sections[0].length;
+    const last = sections.length - 1;
+    const positions = sections.flat(2);
+    const index = [];
+    for (let s = 0; s < last; s++) for (let i = 0; i < n; i++) {
+      const [p, q] = [s * n + i, s * n + (i + 1) % n];
+      index.push(p, q, p + n, q, q + n, p + n);
+    }
+    const end = last * n;
+    for (let i = 1; i < n - 1; i++) index.push(0, i + 1, i, end, end + i, end + i + 1);
+    const corner = (i) => new b.T.Vector3().fromArray(positions, index[i] * 3);
+    let volume = 0;
+    for (let i = 0; i < index.length; i += 3) volume += corner(i).dot(corner(i + 1).cross(corner(i + 2)));
+    if (volume < 0) index.reverse();
+    const geometry = new b.T.BufferGeometry();
+    geometry.setAttribute('position', new b.T.Float32BufferAttribute(positions, 3));
+    geometry.setIndex(index);
+    const facets = geometry.toNonIndexed(); // ohne gemeinsame Ecken, sonst überstrahlt das Glanzlicht die Aufschrift
+    facets.computeVertexNormals();
+    return b.add(facets, color);
+  }
+
   // Rechteck auf beiden Seiten des Fahrzeugs, bei halber Breite half
   function strips(b, x0, x1, y0, y1, color, half, thick = 0.012) {
     for (const z of [-1, 1]) b.box(x1 - x0, y1 - y0, thick, color, [(x0 + x1) / 2, (y0 + y1) / 2, z * half]);
@@ -225,11 +250,18 @@
       // Ecke zwischen Front und Tür mit Luftspalt
       plate(b, [[-3.63, 1.02], [-3.6, 1.02], [-3.585, 1.48], [-3.62, 1.48]], 0.012, DARK, out);
 
-      // Hauptspiegel am schwarzen Fuß, darüber der Arm
-      plate(b, rounded([[-3.62, 1.5], [-3.58, 1.62], [-3.3, 1.66], [-3.24, 1.56], [-3.32, 1.48]], 0.04), 0.13, DARK, z * (CAB + 0.06));
-      plate(b, rounded([[-3.72, 1.68], [-3.68, 2.32], [-3.52, 2.34], [-3.5, 1.7]], 0.05), 0.27, RED, z * (CAB + 0.27));
-      b.box(0.012, 0.54, 0.22, GLASS, [-3.505, 2.0, z * (CAB + 0.27)]).box(0.18, 0.05, 0.28, DARK, [-3.6, 1.67, z * (CAB + 0.26)]);
-      b.box(0.14, 0.05, 0.34, DARK, [-3.54, 2.35, z * (CAB + 0.15)]);
+      // Hauptspiegel: schmales rotes Gehäuse zwischen schwarzen Kappen, unten am Fuß, oben am gebogenen Arm
+      const housing = (levels, color) => {
+        loft(b, levels.map(([y, w]) => rounded([[-0.075, -0.07], [0.06, -0.1], [0.06, 0.1], [-0.075, 0.07]], 0.06)
+          .map(([x, q]) => [-3.36 + x * w, y, z * (CAB + 0.19) - q * w])), color);
+      };
+      housing([[1.7, 0.88], [1.8, 0.98], [2.1, 1], [2.24, 0.95]], RED);
+      housing([[1.64, 0.7], [1.7, 0.9]], DARK);
+      housing([[2.24, 0.97], [2.285, 0.75]], DARK);
+      b.box(0.008, 0.46, 0.15, GLASS, [-3.297, 1.98, z * (CAB + 0.19)]);
+      b.tube([[-3.36, 2.27, z * (CAB + 0.17)], [-3.38, 2.33, z * (CAB + 0.08)], [-3.42, 2.3, z * (CAB + 0.02)], [-3.43, 2.2, z * CAB]], 0.02, DARK);
+      b.tube([[-3.36, 1.66, z * (CAB + 0.19)], [-3.4, 1.58, z * (CAB + 0.12)], [-3.47, 1.51, z * (CAB + 0.04)]], 0.03, DARK);
+      plate(b, rounded([[-3.62, 1.42], [-3.6, 1.54], [-3.36, 1.55], [-3.28, 1.49], [-3.36, 1.42]], 0.05), 0.07, DARK, z * (CAB + 0.035));
       // Ansaugung hinter der Kabine
       b.box(0.09, 0.85, 0.24, DARK, [-0.87, 1.95, z * 1.02]);
       for (let y = 1.6; y < 2.35; y += 0.07) b.line([-0.9, y, z * 1.142], [-0.83, y + 0.03, z * 1.142], COLORS.grey);
@@ -307,14 +339,16 @@
       for (const x of [-3.56, -3.47, -3.38, -3.3]) b.line([x, 0.42, side * 1.27], [x, 0.81, side * 1.27]);
     }
 
-    // Schwarze Dachblende über der ganzen Breite
-    plate(b, rounded([[-3.6, 2.26], [-3.74, 2.32], [-3.66, 2.5], [-3.42, 2.66], [-3.12, 2.66], [-3.1, 2.58], [-3.34, 2.42]], 0.05), CAB * 2 + 0.02, DARK);
-    b.merge(b.empty().decal(0.34, 0.13, lettering('59/1', PRINT, '800'), [0, 0, 0], facing), [-3.712, 2.41, -0.68], [0, 0, -24]);
+    // Schwarze Sonnenblende: dünne Schale vor der Dachkante, an den Enden nach hinten gezogen und flacher
+    const visor = [[-3.72, 2.31], [-3.71, 2.35], [-3.64, 2.47], [-3.52, 2.58], [-3.36, 2.64], [-3.28, 2.63], [-3.5, 2.52], [-3.6, 2.4], [-3.67, 2.31]];
+    const stations = Array.from({ length: 17 }, (_, i) => i / 8 - 1);
+    loft(b, stations.map((s) => visor.map(([x, y]) => [x + 0.13 * s ** 6, y - 0.03 * s ** 2 - (y - 2.31) * 0.3 * s ** 6, s * (CAB - 0.03)])), DARK);
+    b.merge(b.empty().decal(0.3, 0.115, lettering('59/1', PRINT, '800'), [0, 0, 0], facing), [-3.695, 2.4, -0.68], [0, 0, -30]);
     // Blaulicht, Arbeitsscheinwerfer und vier Fernscheinwerfer
     for (const z of [-1, 1]) {
-      b.box(0.34, 0.05, 0.56, DARK, [-3.24, 2.69, z * 0.88]).box(0.28, 0.12, 0.54, BLUE, [-3.24, 2.775, z * 0.88]).box(0.3, 0.02, 0.3, COLORS.arrow, [-3.24, 2.845, z * 0.88]);
-      for (const q of [0.72, 0.88, 1.04]) b.line([-3.383, 2.72, z * q], [-3.383, 2.83, z * q]);
-      b.box(0.02, 0.035, 0.18, COLORS.arrow, [-3.725, 2.35, z * 1.0]);
+      b.box(0.34, 0.05, 0.56, DARK, [-3.2, 2.625, z * 0.88]).box(0.28, 0.12, 0.54, BLUE, [-3.2, 2.71, z * 0.88]).box(0.3, 0.02, 0.3, COLORS.arrow, [-3.2, 2.78, z * 0.88]);
+      for (const q of [0.72, 0.88, 1.04]) b.line([-3.343, 2.655, z * q], [-3.343, 2.765, z * q]);
+      b.box(0.02, 0.03, 0.13, COLORS.arrow, [-3.57, 2.48, z * 0.98], [0, 0, -45]);
     }
     for (const z of [-0.36, 0.5]) {
       b.box(0.07, 0.16, 0.15, DARK, [-3.5, 2.77, z]).box(0.02, 0.12, 0.11, LAMP, [-3.54, 2.77, z]).box(0.03, 0.1, 0.03, DARK, [-3.48, 2.66, z]);
@@ -322,8 +356,10 @@
     for (const z of [-0.16, 0, 0.16, 0.32]) {
       b.cyl(0.072, 0.07, COLORS.steel, [-3.42, 2.78, z], facing).cyl(0.058, 0.08, LAMP, [-3.425, 2.78, z], facing).box(0.02, 0.08, 0.02, DARK, [-3.4, 2.68, z]);
     }
-    // Rampenspiegel vorn an der Beifahrerseite
-    b.cyl(0.13, 0.09, DARK, [-3.76, 2.36, -1.3], [90, 0, 0], { front: 0.09 }).box(0.22, 0.04, 0.05, DARK, [-3.66, 2.4, -1.2], [0, 30, 0]);
+    // Rampenspiegel vorn an der Beifahrerseite: flaches ovales Gehäuse am kurzen Arm
+    const pod = [[-0.17, 0.25], [-0.15, 0.6], [-0.08, 0.95], [0, 1], [0.08, 0.85], [0.14, 0.5], [0.16, 0.2]];
+    loft(b, pod.map(([q, w]) => Array.from({ length: 16 }, (_, i) => [-3.84 + 0.085 * w * Math.cos(i * Math.PI / 8), 2.29 + 0.06 * w * Math.sin(i * Math.PI / 8), -1.13 + q])), DARK);
+    b.tube([[-3.82, 2.31, -1.1], [-3.72, 2.35, -1.13], [-3.58, 2.33, -1.16]], 0.022, DARK);
   }
 
   // Weißer Unterbau der Kabine mit Radlauf und Einstiegen

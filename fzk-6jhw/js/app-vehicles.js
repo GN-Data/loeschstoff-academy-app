@@ -85,7 +85,7 @@ const VehicleQuiz = {
 if (typeof window !== 'undefined') window.VehicleQuiz = VehicleQuiz;
 
 // Vollbild der Fahrzeugkunde: hält Modus, Frage und 3D-Bühne zusammen.
-// from: Fahrzeug und Bereich, aus denen man kommt ({ vehicleId, areaId }); dann führt „←“ dorthin zurück
+// from: Kennung des Fahrzeugs, aus dem man kommt; dann führt der Zurückpfeil zur Auswahl in diesem Fahrzeug
 class VehicleTrainer {
   constructor(app, unit, from = null) {
     this.app = app;
@@ -117,7 +117,7 @@ class VehicleTrainer {
     this.root.setAttribute('aria-label', `Fahrzeugkunde: ${this.unit.title}`);
     this.root.innerHTML = `
       <header class="vehicle-head">
-        ${this.from ? '<button type="button" class="theme-pill-btn" data-act="back" aria-label="Zurück zum Fahrzeug">←</button>' : ''}
+        ${this.from ? '<button type="button" class="theme-pill-btn" data-act="back" aria-label="Zurück zur Auswahl"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H5M12 5l-7 7 7 7"/></svg></button>' : ''}
         <div class="vehicle-title">${this.app.escapeHtml(this.unit.title)}</div>
         <button type="button" class="theme-pill-btn" data-act="theme"></button>
         <button type="button" class="theme-pill-btn" data-act="close" aria-label="Schließen">✕</button>
@@ -237,7 +237,7 @@ class VehicleTrainer {
       back: () => {
         if (!this.confirmLeaveExam()) return;
         this.close();
-        this.app.openVehicle(this.from.vehicleId, this.from.areaId, this.unit.id);
+        this.app.openVehicle(this.from);
       },
       mode: () => {
         // Den aktiven Modus antippen ändert nichts; nach der Auswertung führt er zurück zur Auswahl
@@ -293,8 +293,8 @@ class VehicleTrainer {
   // Offene Ebenen für die Zurück-Taste, von unten nach oben (siehe getBackSteps in js/app.js)
   getBackSteps() {
     const steps = [];
-    // Aus dem Fahrzeug geöffnet: Fahrzeug und Bereich liegen noch darunter, „←“ öffnet sie wieder
-    if (this.from) steps.push(() => {}, () => {}, () => this.act('back'));
+    // Aus dem Fahrzeug geöffnet: es liegt noch darunter, der Zurückpfeil öffnet es wieder
+    if (this.from) steps.push(() => {}, () => this.act('back'));
     else steps.push(() => this.act('close'));
     if (this.mode !== 'view') steps.push(() => this.act('mode', 'view'));
     if (this.quiz) {
@@ -479,8 +479,15 @@ class VehicleTrainer {
     this.stage?.focus(id);
   }
 
-  // Am 3D-Modell angetippt: herausgezogenes Gerät oder Fach
+  // Am 3D-Modell angetippt: herausgezogenes Gerät oder Fach; ein Tipp ins Freie legt beim Erkunden alles zurück
   pickOnStage(id, index) {
+    if (id === null) {
+      if (this.mode !== 'view' || !(this.exploded || this.selected)) return;
+      this.exploded = false;
+      this.shutCompartment();
+      this.draw();
+      return;
+    }
     if (this.mode !== 'view' || index === undefined) {
       this.pickCompartment(id);
       return;
@@ -914,12 +921,11 @@ class VehicleTrainer {
 
 // Vollbild eines ganzen Fahrzeugs: Bereich antippen, von dort weiter zum Rollcontainer oder Gerätefach
 class VehicleOverview extends VehicleTrainer {
-  constructor(app, vehicle, areaId = null, containerId = null) {
+  constructor(app, vehicle) {
     const withUnit = (place) => ({ ...place, unit: vehicleUnit(place.id) });
     const areas = vehicle.areas.map((area) => ({ ...area, bay: area.bay && withUnit(area.bay), units: (area.units || []).map(withUnit) }));
     super(app, { ...vehicle, areas, compartments: [] });
-    this.selected = areaId;
-    this.container = containerId; // markierter Rollcontainer im GR
+    this.container = null; // markierter Rollcontainer im GR
   }
 
   // Beim ganzen Fahrzeug gibt es nur das Erkunden
@@ -929,13 +935,6 @@ class VehicleOverview extends VehicleTrainer {
 
   get area() {
     return this.unit.areas.find((area) => area.id === this.selected);
-  }
-
-  async loadStage() {
-    await super.loadStage();
-    this.ghost = Boolean(this.container);
-    if (this.selected) this.stage?.look(this.selected, this.ghost ? this.area.ghostView : {});
-    this.draw();
   }
 
   // Zusätzlich zu den gemeinsamen Knöpfen: Bereich wählen, Rollcontainer wählen und öffnen
@@ -978,15 +977,17 @@ class VehicleOverview extends VehicleTrainer {
     if (this.area?.ghostView) this.stage?.look(this.selected, this.ghost ? this.area.ghostView : {});
   }
 
-  // Wechselt zum Rollcontainer oder Gerätefach; von dort führt „←“ in diesen Bereich zurück
+  // Wechselt zum Rollcontainer oder Gerätefach; von dort führt der Zurückpfeil zur Auswahl im Fahrzeug
   enterContainer(id) {
     this.close();
-    this.app.openVehicleTrainer(id, { vehicleId: this.unit.id, areaId: this.selected });
+    this.app.openVehicleTrainer(id, this.unit.id);
   }
 
-  // Am 3D-Modell angetippt: Rollcontainer oder Bereich; ein offenes Gerätefach öffnet sich ganz
+  // Am 3D-Modell angetippt: Rollcontainer oder Bereich; ein offenes Gerätefach öffnet sich ganz.
+  // Ein Tipp ins Freie schließt den offenen Bereich.
   pickOnStage(id) {
-    if (this.area?.units.some((place) => place.id === id)) this.pickContainer(id);
+    if (id === null) { if (this.selected) this.pickArea(null); }
+    else if (this.area?.units.some((place) => place.id === id)) this.pickContainer(id);
     else if (id !== this.selected) this.pickArea(id);
     else if (this.area.bay) this.enterContainer(this.area.bay.id);
   }
@@ -1006,8 +1007,24 @@ class VehicleOverview extends VehicleTrainer {
       <h2 class="vehicle-question">Bereiche</h2>
       <p class="vehicle-hint">Tippe einen Bereich in der Liste oder am Fahrzeug an.</p>
       <div class="vehicle-list">
-        ${this.unit.areas.map((area) => `<section class="vehicle-group" aria-label="${area.id}">${this.areaHead(area)}</section>`).join('')}
+        ${this.unit.areas.map((area) => `<section class="vehicle-group" aria-label="${area.id}">${this.areaHead(area)}${this.containerLinks(area)}</section>`).join('')}
       </div>
+    `;
+  }
+
+  // Rollcontainer eines Bereichs in der Liste, nach Kennung geordnet; ein Tipp öffnet ihn gleich
+  containerLinks(area) {
+    if (area.units.length === 0) return '';
+    const units = area.units.map((place) => place.unit).sort((a, b) => a.id.localeCompare(b.id));
+    return `<div class="vehicle-entry"><div class="vehicle-places">${units.map((unit) => this.containerButton(unit, 'enter')).join('')}</div></div>`;
+  }
+
+  // Kachel eines Rollcontainers mit Kennung und Thema
+  containerButton(unit, act, extra = '') {
+    return `
+      <button type="button" data-act="${act}" data-value="${unit.id}" ${extra}>
+        <strong>${unit.id}</strong><span>${this.app.escapeHtml(unit.title.replace(`${unit.id} `, ''))}</span>
+      </button>
     `;
   }
 
@@ -1059,11 +1076,8 @@ class VehicleOverview extends VehicleTrainer {
       <div class="vehicle-entry">
         <p class="vehicle-hint">Plätze von hinten gesehen. Oben steht die vordere Reihe zur Kabine, unten die hintere an der Ladebordwand.</p>
         <div class="vehicle-places">
-          ${area.units.map(({ id, place, unit }) => `
-            <button type="button" data-act="container" data-value="${id}" aria-pressed="${id === this.container}" aria-label="${this.app.escapeHtml(unit.title)}, ${place}">
-              <strong>${id}</strong><span>${this.app.escapeHtml(unit.title.replace(`${id} `, ''))}</span>
-            </button>
-          `).join('')}
+          ${area.units.map(({ id, place, unit }) => this.containerButton(unit, 'container',
+            `aria-pressed="${id === this.container}" aria-label="${this.app.escapeHtml(unit.title)}, ${place}"`)).join('')}
         </div>
         ${chosen ? this.enterButton(chosen.unit) : ''}
       </div>
@@ -1078,47 +1092,28 @@ function vehicleUnit(id) {
 
 // Nur erweitern, wenn js/app.js schon geladen ist (Reihenfolge in index.html)
 if (typeof FeuerwehrApp !== 'undefined') {
-  // Reiter „🚒 Fahrzeuge“: je Fahrzeug eine Karte, darunter seine Gerätefächer und Rollcontainer (#10)
+  // Reiter „🚒 Fahrzeuge“: je Fahrzeug eine Karte; Rollcontainer und Gerätefächer stehen darin (#10)
   FeuerwehrApp.prototype.renderVehiclesView = function() {
-    const image = (model) => `<span>${VehicleTrainer.prototype.deviceImage({ model })}</span>`;
-    const card = (unit) => {
-      const items = unit.compartments.flatMap((c) => c.items);
-      const models = items.length > 0 ? [...new Set(items.map((item) => item.model))].slice(0, 4) : [unit.body].filter(Boolean);
-      const count = unit.compartments.length;
-      const content = count > 0
-        ? `${count} ${count === 1 ? 'Fach' : 'Fächer'} · ${VehicleQuiz.itemPlaces([unit]).size} verschiedene Geräte` : 'Ohne feste Beladung';
-      return `
-        <button type="button" class="card vehicle-unit" onclick="app.openVehicleTrainer('${unit.id}')">
-          <span class="vehicle-unit-images" aria-hidden="true">${models.map(image).join('')}</span>
-          <strong>${this.escapeHtml(unit.title)}</strong>
-          <span>${content}</span>
-        </button>
-      `;
-    };
     return `
       <h2 class="vehicle-select-title">🚒 Fahrzeuge</h2>
       ${(window.DEFAULT_VEHICLES || []).map((vehicle) => {
-        const units = (window.DEFAULT_VEHICLE_UNITS || []).filter((unit) => unit.vehicle === vehicle.name);
+        const containers = vehicle.areas.flatMap((area) => area.units || []).length;
         return `
           <button type="button" class="card vehicle-unit" onclick="app.openVehicle('${vehicle.id}')">
-            <span class="vehicle-unit-images whole" aria-hidden="true">${image(`vehicle-${vehicle.body}`)}</span>
+            <span class="vehicle-unit-images" aria-hidden="true"><span>${VehicleTrainer.prototype.deviceImage({ model: `vehicle-${vehicle.body}` })}</span></span>
             <strong>${this.escapeHtml(vehicle.title)}</strong>
-            <span>Ganzes Fahrzeug in 3D: ${vehicle.areas.map((area) => area.id).join(' · ')}</span>
+            <span>${containers} Rollcontainer · ${vehicle.areas.filter((area) => area.bay).length} Gerätefächer</span>
           </button>
-          ${[['Gerätefächer', units.filter((unit) => unit.bay)], ['Rollcontainer', units.filter((unit) => !unit.bay)]].filter(([, list]) => list.length > 0).map(([title, list]) => `
-            <h3 class="vehicle-select-title">${title} im ${this.escapeHtml(vehicle.title)}</h3>
-            ${list.map(card).join('')}
-          `).join('')}
         `;
       }).join('')}
     `;
   };
 
-  // Öffnet ein ganzes Fahrzeug im Vollbild, auf Wunsch gleich in einem Bereich
-  FeuerwehrApp.prototype.openVehicle = function(vehicleId, areaId, containerId) {
+  // Öffnet ein ganzes Fahrzeug im Vollbild
+  FeuerwehrApp.prototype.openVehicle = function(vehicleId) {
     const vehicle = (window.DEFAULT_VEHICLES || []).find((v) => v.id === vehicleId);
     if (!vehicle || this.vehicleTrainer) return;
-    this.vehicleTrainer = new VehicleOverview(this, vehicle, areaId, containerId);
+    this.vehicleTrainer = new VehicleOverview(this, vehicle);
     this.vehicleTrainer.open();
   };
 

@@ -40,16 +40,21 @@
       ]
     },
     {
-      id: 'G2_3', name: 'Oben rechts', face: 'A', opening: [0.82, 1.25, 1.06, 1.69],
+      id: 'G2_3', name: 'Oben rechts', face: 'A', opening: [0.82, 1.25, 1.06, 1.46],
       items: [
         { name: 'Kabeltrommel 20 m mit Deltabox', count: 1, model: 'fixed-reel',
           info: 'Fest eingebaute Kabeltrommel. Das Kabel wird aus dem Fahrzeug herausgezogen, am Ende sitzt eine Verteilerdose mit Steckdosen.',
           rest: [0.99, 1.27, 0.14, 0, 0, 0], out: [0.72, 1.2, -0.5, 0, 0, 0] },
         { name: 'Kabeltrommel Kunststoff 50 m', count: 1, model: 'yellow-reel',
           info: 'Bringt Strom vom Stromerzeuger zum Gerät. Das Kabel immer ganz abrollen, sonst kann es zu heiß werden.',
-          rest: [1.04, 1.21, 0.5, 0, 0, 0], out: [1.32, 1.2, -0.45, 0, -20, 0] },
+          rest: [1.04, 1.21, 0.5, 0, 0, 0], out: [1.32, 1.2, -0.45, 0, -20, 0] }
+      ]
+    },
+    {
+      id: 'G2_7', name: 'Ganz oben rechts', face: 'A', opening: [0.82, 1.25, 1.48, 1.72],
+      items: [
         { name: 'Blaue Kiste (leer)', count: 1, model: 'blue-crate',
-          rest: [1.04, 1.59, 0.42, 0, 0, 0], out: [1.05, 1.68, -0.5, 10, -18, 0] }
+          rest: [1.04, 1.59, 0.42, 0, 0, 0], out: [1.05, 1.62, -0.5, 10, -18, 0] }
       ]
     },
     {

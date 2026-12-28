@@ -654,7 +654,8 @@
     }
   }
 
-  // Eine 3D-Bühne mit einem Rollcontainer. onPick(fachId, geräteNr) meldet ein angetipptes Fach oder herausgezogenes Gerät.
+  // Eine 3D-Bühne mit einem Rollcontainer. onPick(fachId, geräteNr) meldet ein angetipptes Fach oder herausgezogenes Gerät,
+  // ohne Angaben einen kurzen Tipp ins Freie.
   class VehicleStage extends UnitDrawing {
     constructor(T, host, unit, onPick) {
       super(T, unit, createStyle(T));
@@ -965,6 +966,7 @@
     bindInput() {
       const pointers = new Map();
       let moved = 0;
+      let pressed = 0; // Zeitpunkt des Aufsetzens
       let pinch = 0;
       const spread = () => {
         const [a, b] = [...pointers.values()];
@@ -977,7 +979,7 @@
       this.canvas.addEventListener('pointerdown', (e) => {
         this.canvas.setPointerCapture(e.pointerId);
         pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-        if (pointers.size === 1) moved = 0;
+        if (pointers.size === 1) { moved = 0; pressed = e.timeStamp; }
         if (pointers.size === 2) { pinch = spread(); moved = 99; }
       });
       this.canvas.addEventListener('pointermove', (e) => {
@@ -1001,7 +1003,10 @@
       const release = (e) => {
         const tapped = pointers.size === 1 && moved <= 6 && e.type === 'pointerup';
         pointers.delete(e.pointerId);
-        if (tapped) this.pick(e.clientX, e.clientY);
+        if (!tapped) return;
+        const hit = this.pick(e.clientX, e.clientY);
+        if (hit) this.onPick(hit.id, hit.index);
+        else if (e.timeStamp - pressed < 400) this.onPick(null); // kurzer Tipp ins Freie, kein Festhalten
       };
       this.canvas.addEventListener('pointerup', release);
       this.canvas.addEventListener('pointercancel', release);
@@ -1011,13 +1016,12 @@
       }, { passive: false });
     }
 
-    // Sucht das Gerät oder Fach unter dem Finger; Geräte zählen nur, wenn sie herausgezogen sind
+    // Gerät oder Fach unter dem Finger als { id, index }; Geräte zählen nur, wenn sie herausgezogen sind
     pick(clientX, clientY) {
       const parts = [...this.parts.values()];
       const items = parts.filter((part) => part.open && !this.covers[part.comp.id])
         .flatMap((part) => part.items.filter((entry) => entry.t > 0.5).map((entry) => entry.object.fill));
-      const hit = this.hit(clientX, clientY, [...items, ...parts.flatMap((part) => part.planes)]);
-      if (hit) this.onPick(hit.object.userData.id, hit.object.userData.index);
+      return this.hit(clientX, clientY, [...items, ...parts.flatMap((part) => part.planes)])?.object.userData;
     }
 
     // Vorderster Treffer unter dem Finger
@@ -1192,7 +1196,7 @@
     }
   }
 
-  // Bühne mit einem ganzen Fahrzeug aus data/fahrzeug-*.js. onPick(id) meldet einen Bereich oder einen Rollcontainer.
+  // Bühne mit einem ganzen Fahrzeug aus data/fahrzeug-*.js. onPick(id) meldet einen Bereich oder einen Rollcontainer, ohne Angabe einen Tipp ins Freie.
   class WholeVehicleStage extends VehicleStage {
     // Zeichnet die festen und beweglichen Teile, Schilder und Tippflächen
     buildBody() {
@@ -1236,36 +1240,53 @@
       }));
       this.containers = new Map();
       this.addShadow(unit.size.width + 1.6, unit.size.depth + 1.6);
+      this.buildAhead();
     }
 
-    // Stellt die Rollcontainer an ihren Platz; erst beim ersten Öffnen, damit das Fahrzeug früher zu sehen ist
-    buildContainers() {
-      if (this.containers.size > 0) return;
+    // Baut die Beladung nach und nach, sobald das Fahrzeug steht: Es ist früher zu sehen und die Bereiche öffnen ohne Wartezeit
+    buildAhead() {
+      const { areas } = this.unit;
+      const jobs = areas.flatMap((area) => [
+        ...area.units.map((place) => () => this.buildContainer(place)),
+        ...(area.bay ? [() => this.buildBay(area)] : [])
+      ]);
+      const next = () => {
+        if (this.disposed || jobs.length === 0) return;
+        if (!this.frame) jobs.shift()();
+        setTimeout(next, 50);
+      };
+      setTimeout(next, 50);
+    }
+
+    // Stellt einen Rollcontainer an seinen Platz, falls er noch fehlt
+    buildContainer({ id, x, z, unit }) {
+      if (this.containers.has(id)) return;
       const { floor } = VEHICLES[this.unit.body];
-      this.unit.areas.flatMap((area) => area.units || []).forEach(({ id, x, z, unit }) => {
-        const object = new UnitDrawing(this.T, unit, this.style).closedBuilder().build();
-        object.halo = new this.T.Mesh(object.fill.geometry, this.style.halo);
-        object.halo.visible = false;
-        object.add(object.halo);
-        object.fill.userData.id = id;
-        object.position.set(x, floor + 0.2, z); // 0,2 m hohe Rollen
-        object.callout = document.createElement('div');
-        object.callout.className = 'vehicle-callout';
-        object.callout.hidden = true;
-        object.callout.textContent = id;
-        object.callout.at = new this.T.Vector3(x, floor + 0.2 + unit.size.height, z);
-        this.labelLayer.append(object.callout);
-        this.inside.add(object);
-        this.containers.set(id, object);
-      });
+      const object = new UnitDrawing(this.T, unit, this.style).closedBuilder().build();
+      object.halo = new this.T.Mesh(object.fill.geometry, this.style.halo);
+      object.halo.visible = false;
+      object.add(object.halo);
+      object.fill.userData.id = id;
+      object.position.set(x, floor + 0.2, z); // 0,2 m hohe Rollen
+      object.callout = document.createElement('div');
+      object.callout.className = 'vehicle-callout';
+      object.callout.hidden = true;
+      object.callout.textContent = id;
+      object.callout.at = new this.T.Vector3(x, floor + 0.2 + unit.size.height, z);
+      this.labelLayer.append(object.callout);
+      this.inside.add(object);
+      this.containers.set(id, object);
     }
 
-    // Setzt ein beladenes Gerätefach hinter seinen Rollladen oder seine Klappe; erst beim ersten Öffnen
-    buildBay(door, { x, y, z, turn, unit }) {
+    // Setzt ein beladenes Gerätefach hinter seinen Rollladen oder seine Klappe, falls es noch fehlt
+    buildBay(area) {
+      const door = this.doors.get(area.id);
       if (door.bay) return;
+      const { x, y, z, turn, unit } = area.bay;
       door.bay = new UnitDrawing(this.T, unit, this.style).closedBuilder().build();
       door.bay.position.set(x, y, z);
       door.bay.rotation.y = turn * DEG;
+      door.bay.visible = false;
       this.root.add(door.bay);
     }
 
@@ -1273,10 +1294,10 @@
     show(areaId, containerId, ghost) {
       const area = this.unit.areas.find((a) => a.id === areaId);
       this.lift.open = Boolean(area?.lift);
-      if (this.lift.open || ghost) this.buildContainers();
+      if (this.lift.open || ghost) this.unit.areas.forEach((a) => a.units.forEach((place) => this.buildContainer(place)));
       this.doors.forEach((door, id) => {
         door.open = Boolean(area?.bay) && id === areaId;
-        if (door.open) this.buildBay(door, area.bay);
+        if (door.open) this.buildBay(area);
       });
       this.containers.forEach((object, id) => {
         object.halo.visible = id === containerId;
@@ -1331,9 +1352,8 @@
     // Rollcontainer zählen, sobald man sie sieht: durch das offene Heck oder die durchsichtigen Wände
     pick(clientX, clientY) {
       const visible = this.lift.open && (this.ghostGoal || Math.sin(this.view.yaw) > 0.3);
-      const hit = (visible && this.hit(clientX, clientY, [...this.containers.values()].map((object) => object.fill)))
-        || this.hit(clientX, clientY, this.planes);
-      if (hit) this.onPick(hit.object.userData.id);
+      return ((visible && this.hit(clientX, clientY, [...this.containers.values()].map((object) => object.fill)))
+        || this.hit(clientX, clientY, this.planes))?.object.userData;
     }
 
     ghostGroups() {
