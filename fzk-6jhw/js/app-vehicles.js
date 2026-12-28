@@ -114,10 +114,7 @@ class VehicleTrainer {
     this.root.setAttribute('aria-label', `Fahrzeugkunde: ${this.unit.title}`);
     this.root.innerHTML = `
       <header class="vehicle-head">
-        <div class="vehicle-heading">
-          <div class="vehicle-title">${this.app.escapeHtml(this.unit.title)}</div>
-          <div class="vehicle-sub"></div>
-        </div>
+        <div class="vehicle-title">${this.app.escapeHtml(this.unit.title)}</div>
         <button type="button" class="theme-pill-btn" data-act="theme"></button>
         <button type="button" class="theme-pill-btn" data-act="close" aria-label="Schließen">✕</button>
       </header>
@@ -489,7 +486,6 @@ class VehicleTrainer {
 
   // Kopfzeile, Modus-Leiste, vergrößertes Bild und die Werkzeuge am rechten Rand des Modells
   drawFrame() {
-    this.root.querySelector('.vehicle-sub').textContent = `${this.unit.vehicle} · ${this.unit.subject}`;
     const theme = this.root.querySelector('[data-act="theme"]');
     theme.textContent = this.isDark() ? '☀️' : '🌙';
     theme.setAttribute('aria-label', this.isDark() ? 'Helle Ansicht' : 'Dunkle Ansicht');
@@ -879,7 +875,6 @@ if (typeof FeuerwehrApp !== 'undefined') {
               ${models.map((model) => `<span>${VehicleTrainer.prototype.deviceImage({ model })}</span>`).join('')}
             </span>
             <strong>${this.escapeHtml(unit.title)}</strong>
-            <span>${this.escapeHtml(unit.vehicle)} · ${this.escapeHtml(unit.subject)}</span>
             <span>${content}</span>
           </button>
         `;

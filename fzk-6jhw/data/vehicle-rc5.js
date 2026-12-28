@@ -2,9 +2,8 @@
 // Maße aus Fotos geschätzt.
 (window.DEFAULT_VEHICLE_UNITS = window.DEFAULT_VEHICLE_UNITS || []).push({
   id: 'RC5',
-  title: 'Rollcontainer RC5',
+  title: 'RC5 Beleuchtung',
   vehicle: 'Gerätewagen',
-  subject: 'Beleuchtung',
   infosUnverified: true,
   size: { width: 1.2, height: 1.65, depth: 0.8 },
   // Keine umlaufenden Querprofile: Die Stirnseite C ist für Stative und Beleuchtung über die ganze Höhe offen

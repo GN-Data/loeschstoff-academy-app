@@ -2,9 +2,8 @@
 // Maße aus Fotos geschätzt.
 (window.DEFAULT_VEHICLE_UNITS = window.DEFAULT_VEHICLE_UNITS || []).push({
   id: 'RC6',
-  title: 'Rollcontainer RC6',
+  title: 'RC6 Chemie',
   vehicle: 'Gerätewagen',
-  subject: 'Chemie',
   infosUnverified: true,
   size: { width: 1.2, height: 1, depth: 0.8 },
   handle: 0.86,

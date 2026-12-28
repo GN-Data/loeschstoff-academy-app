@@ -21,9 +21,8 @@
 // Container ohne feste Beladung: compartments: [] und eine Erklärung als info beim Rollcontainer.
 (window.DEFAULT_VEHICLE_UNITS = window.DEFAULT_VEHICLE_UNITS || []).push({
   id: 'RC4',
-  title: 'Rollcontainer RC4',
+  title: 'RC4 Be- und Entlüftung',
   vehicle: 'Gerätewagen',
-  subject: 'Be- und Entlüftung',
   size: { width: 1.2, height: 1.65, depth: 0.8 },
   rails: [0.67, 1.005],
   panels: [

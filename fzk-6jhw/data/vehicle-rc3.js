@@ -2,9 +2,8 @@
 // Maße aus Fotos geschätzt. Das Ende mit Kehrmaschine und Streuwagen (Seite C) ist niedriger und oben offen.
 (window.DEFAULT_VEHICLE_UNITS = window.DEFAULT_VEHICLE_UNITS || []).push({
   id: 'RC3',
-  title: 'Rollcontainer RC3',
+  title: 'RC3 Ölschaden',
   vehicle: 'Gerätewagen',
-  subject: 'Ölschaden',
   infosUnverified: true,
   size: { width: 1.2, height: 1.42, depth: 0.8 },
   low: { width: 0.535, height: 1, roof: 0.66 },

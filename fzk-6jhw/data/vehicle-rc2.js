@@ -2,9 +2,8 @@
 // Maße aus Fotos geschätzt.
 (window.DEFAULT_VEHICLE_UNITS = window.DEFAULT_VEHICLE_UNITS || []).push({
   id: 'RC2',
-  title: 'Rollcontainer RC2',
+  title: 'RC2 Wasserschaden',
   vehicle: 'Gerätewagen',
-  subject: 'Wasserschaden',
   infosUnverified: true,
   size: { width: 1.2, height: 1.65, depth: 0.8 },
   rails: [0.99],

@@ -1725,10 +1725,7 @@ body.vehicle-open { overflow: hidden; }
 
 .vehicle-head .theme-pill-btn { flex: none; justify-content: center; width: 40px; height: 36px; padding: 0; font-size: 1rem; }
 .vehicle-head .theme-pill-btn:focus-visible { outline: 2px solid #FFFFFF; }
-.vehicle-heading { flex: 1; min-width: 0; line-height: 1.2; }
-.vehicle-title { font-weight: 800; font-size: 0.95rem; letter-spacing: 0.04em; }
-.vehicle-sub { font-size: 0.7rem; font-weight: 600; }
-.vehicle-title, .vehicle-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vehicle-title { flex: 1; min-width: 0; overflow: hidden; font-weight: 800; font-size: 0.95rem; line-height: 1.2; letter-spacing: 0.04em; text-overflow: ellipsis; white-space: nowrap; }
 
 /* Werkzeuge schweben als schmale Leiste über dem Modell; feste Farben, weil der Grund immer hell bleibt */
 .vehicle-toolbar {
