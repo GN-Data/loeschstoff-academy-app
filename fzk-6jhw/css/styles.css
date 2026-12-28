@@ -1856,6 +1856,12 @@ body.vehicle-open { overflow: hidden; }
 .vehicle-thumb:focus-visible, .vehicle-name:focus-visible { outline-offset: -3px; }
 .vehicle-list .explanation-box { margin: 6px 0 0; }
 .vehicle-count { flex: none; padding: 2px 9px; border: 1px solid var(--border-color); border-radius: 99px; background: var(--bg-card); font-size: 0.8rem; font-weight: 800; }
+.vehicle-area-title { flex: 1; color: var(--text-main); font-size: 0.9rem; font-weight: 700; }
+.vehicle-places { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 8px; }
+.vehicle-places button { display: grid; align-content: center; gap: 2px; min-height: 58px; padding: 6px 4px; border: 1px solid var(--vehicle-line); border-radius: 10px; background: var(--bg-card); color: var(--text-main); font: inherit; font-size: 0.74rem; line-height: 1.2; text-align: center; hyphens: auto; overflow-wrap: anywhere; cursor: pointer; touch-action: manipulation; }
+.vehicle-places strong { font-size: 0.92rem; }
+.vehicle-places button[aria-pressed="true"] { background: var(--fw-red); border-color: var(--fw-red); color: #FFFFFF; }
+.vehicle-enter { min-height: 44px; margin-top: 6px; }
 .vehicle-card-nav { display: flex; justify-content: space-between; gap: 8px; padding: 2px 8px 10px; }
 .vehicle-card-nav button { min-height: 44px; padding: 0 12px; border: 1px solid var(--border-color); border-radius: 10px; background: var(--bg-card); color: var(--text-main); font: inherit; font-size: 0.86rem; font-weight: 700; white-space: nowrap; cursor: pointer; touch-action: manipulation; }
 .vehicle-entry.active .vehicle-count { background: var(--fw-red); border-color: var(--fw-red); color: #FFFFFF; }
@@ -1873,6 +1879,9 @@ body.vehicle-open { overflow: hidden; }
 .vehicle-unit strong { color: var(--text-main); font-size: 1.05rem; }
 .vehicle-unit-images { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 8px; }
 .vehicle-unit-images img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: contain; border: 1px solid var(--border-color); border-radius: 10px; background: #FFFFFF; }
+.vehicle-unit-images.whole { grid-template-columns: 1fr; }
+.vehicle-unit-images.whole img { aspect-ratio: 2 / 1; object-fit: cover; }
+h3.vehicle-select-title { margin-top: 18px; font-size: 1rem; }
 
 /* Übung und Prüfung: eine Karte je Schritt (Auswahl, Frage, Auswertung) */
 .vehicle-card { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 14px; border: 1px solid var(--vehicle-line); border-radius: 16px; background: var(--bg-card); }

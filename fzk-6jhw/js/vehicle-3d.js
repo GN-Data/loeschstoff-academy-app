@@ -1,7 +1,8 @@
 /**
  * 3D-Ansicht der Fahrzeugkunde (Issue #10): zeichnet einen Rollcontainer aus data/vehicle-*.js
- * im Zeichenstil, lässt ihn drehen und zoomen und fährt die Geräte aus den Fächern.
- * Gemeinsamer Teil für alle Rollcontainer; die Geräte stehen in js/vehicle-models-*.js.
+ * oder ein ganzes Fahrzeug aus data/fahrzeug-*.js im Zeichenstil, lässt ihn drehen und zoomen und fährt die Geräte aus den Fächern.
+ * Gemeinsamer Teil für alle Rollcontainer; die Geräte stehen in js/vehicle-models-*.js,
+ * die Fahrzeuge in js/vehicle-body-*.js.
  * Three.js (js/lib/) wird erst beim ersten Öffnen geladen, damit der App-Start nicht langsamer wird.
  */
 (function() {
@@ -87,13 +88,14 @@
             gl_FragColor = vec4(c, opacity);
           }`
       }),
-      // Außenumriss: Rückseiten, die mit dem Abstand zur Kamera leicht aufgeblasen werden, mit wechselnder Strichstärke
+      // Außenumriss: Rückseiten, die mit dem Abstand zur Kamera leicht aufgeblasen werden, mit wechselnder Strichstärke.
+      // Bei steady = 1 bleibt der Strich gleich stark, sonst wirken große Rundungen eckig.
       hull: new T.ShaderMaterial({
         side: T.BackSide,
         uniforms: { ink: { value: inkColor(T, INK) } },
-        vertexShader: `void main() {
+        vertexShader: `attribute float steady; void main() {
           vec4 p = modelViewMatrix * vec4(position, 1.0);
-          float pen = 0.0030 + 0.0010 * sin(position.x * 23.0 + position.y * 31.0 + position.z * 19.0);
+          float pen = 0.0030 + 0.0010 * (1.0 - steady) * sin(position.x * 23.0 + position.y * 31.0 + position.z * 19.0);
           p.xyz += normalize(normalMatrix * normal) * pen * -p.z;
           gl_Position = projectionMatrix * p;
         }`,
@@ -145,11 +147,11 @@
   // Sammelt Grundkörper und verschmilzt sie zu wenigen Netzen, damit auch schwächere Handys flüssig zeichnen
   class ModelBuilder {
     constructor(T, style) {
-      Object.assign(this, { T, style, pos: [], nor: [], col: [], linePos: [], lineCol: [] });
+      Object.assign(this, { T, style, pos: [], nor: [], col: [], steady: [], linePos: [], lineCol: [], decals: [] });
     }
 
-    // Fügt eine Form an Position p mit Drehung r (Grad) hinzu
-    add(geometry, color, p = [0, 0, 0], r = [0, 0, 0], edges = true) {
+    // Fügt eine Form an Position p mit Drehung r (Grad) hinzu; steady zeichnet den Umriss gleichmäßig stark
+    add(geometry, color, p = [0, 0, 0], r = [0, 0, 0], edges = true, steady = false) {
       const { T } = this;
       const matrix = new T.Matrix4().compose(
         new T.Vector3(...p),
@@ -160,7 +162,10 @@
       const c = inkColor(T, color);
       for (const v of flat.attributes.position.array) this.pos.push(v);
       for (const v of flat.attributes.normal.array) this.nor.push(v);
-      for (let i = 0; i < flat.attributes.position.count; i++) this.col.push(c.r, c.g, c.b);
+      for (let i = 0; i < flat.attributes.position.count; i++) {
+        this.col.push(c.r, c.g, c.b);
+        this.steady.push(steady ? 1 : 0);
+      }
       if (edges) {
         const edge = new T.EdgesGeometry(geometry, 40).applyMatrix4(matrix);
         const ink = inkColor(T, INK);
@@ -249,23 +254,73 @@
       return this;
     }
 
-    // Baut Fläche, Umriss und Kanten als eine Gruppe
-    build({ outline = true } = {}) {
+    // Aufkleber: paint zeichnet auf eine durchsichtige Fläche von w × h Metern mit der Mitte p
+    decal(w, h, paint, p, r = [0, 0, 0]) {
+      const { T } = this;
+      const matrix = new T.Matrix4().compose(new T.Vector3(...p),
+        new T.Quaternion().setFromEuler(new T.Euler(...r.map((v) => v * DEG))), new T.Vector3(1, 1, 1));
+      this.decals.push({ w, h, paint, matrix });
+      return this;
+    }
+
+    // Netz eines Aufklebers mit 500 Bildpunkten je Meter, bei kleinen Flächen feiner
+    decalMesh({ w, h, paint, matrix }) {
+      const { T } = this;
+      const scale = Math.max(500, 256 / w);
+      const c = document.createElement('canvas');
+      c.width = Math.round(w * scale);
+      c.height = Math.round(h * scale);
+      paint(c.getContext('2d'), c.width, c.height);
+      const texture = new T.CanvasTexture(c);
+      texture.colorSpace = T.SRGBColorSpace;
+      texture.anisotropy = 8;
+      const mesh = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false }));
+      mesh.applyMatrix4(matrix);
+      return mesh;
+    }
+
+    // Umriss ohne Lücken an den Ecken: gemittelte Richtung aller Flächen, die sich an einem Punkt treffen
+    closedHull(geometry) {
+      const { T, pos, nor } = this;
+      const sums = new Map();
+      const keys = [];
+      for (let i = 0; i < pos.length; i += 3) {
+        const key = `${Math.round(pos[i] * 2000)},${Math.round(pos[i + 1] * 2000)},${Math.round(pos[i + 2] * 2000)}`;
+        keys.push(key);
+        const sum = sums.get(key) || [0, 0, 0];
+        for (let k = 0; k < 3; k++) sum[k] += nor[i + k];
+        sums.set(key, sum);
+      }
+      const hull = new T.BufferGeometry();
+      hull.setAttribute('position', geometry.attributes.position);
+      hull.setAttribute('steady', geometry.attributes.steady);
+      hull.setAttribute('normal', new T.Float32BufferAttribute(keys.flatMap((key, i) => {
+        const sum = sums.get(key);
+        return Math.hypot(...sum) > 0.01 ? sum : nor.slice(i * 3, i * 3 + 3);
+      }), 3));
+      return hull;
+    }
+
+    // Baut Fläche, Umriss, Kanten und Aufkleber als eine Gruppe; closed schließt den Umriss an den Ecken
+    build({ outline = true, closed = false } = {}) {
       const { T, style } = this;
       const group = new T.Group();
       const geometry = new T.BufferGeometry();
       geometry.setAttribute('position', new T.Float32BufferAttribute(this.pos, 3));
       geometry.setAttribute('normal', new T.Float32BufferAttribute(this.nor, 3));
       geometry.setAttribute('color', new T.Float32BufferAttribute(this.col, 3));
+      geometry.setAttribute('steady', new T.Uint8BufferAttribute(this.steady, 1));
       group.fill = new T.Mesh(geometry, style.toon());
       group.add(group.fill);
       if (outline) {
-        group.hull = new T.Mesh(geometry, style.hull);
+        group.hull = new T.Mesh(closed ? this.closedHull(geometry) : geometry, style.hull);
         group.add(group.hull);
       }
       group.lines = new T.Mesh(this.strokeGeometry(), style.lines());
       group.lines.frustumCulled = false;
       group.add(group.lines);
+      group.decals = this.decals.map((decal) => this.decalMesh(decal));
+      group.decals.forEach((mesh) => group.add(mesh));
       return group;
     }
   }
@@ -290,6 +345,14 @@
 
   // Gemeinsame Gerätesammlung: Name -> Zeichenfunktion, gefüllt von js/vehicle-models-*.js
   const MODELS = {};
+
+  // Ganze Fahrzeuge: Name -> Teile, gefüllt von js/vehicle-body-*.js
+  const VEHICLES = {};
+
+  // Nimmt die Zeichnung eines ganzen Fahrzeugs auf
+  function addVehicle(name, parts) {
+    VEHICLES[name] = parts;
+  }
 
   // Nimmt Geräte in die Sammlung auf; jeder Name darf nur einmal vorkommen
   function addModels(models) {
@@ -323,8 +386,10 @@
     append(this.pos, transform(other.pos, false));
     append(this.nor, transform(other.nor, true));
     append(this.col, other.col);
+    append(this.steady, other.steady);
     append(this.linePos, transform(other.linePos, false));
     append(this.lineCol, other.lineCol);
+    other.decals.forEach((decal) => this.decals.push({ ...decal, matrix: matrix.clone().multiply(decal.matrix) }));
     return this;
   };
 
@@ -383,47 +448,10 @@
     return c;
   }
 
-  // Eine 3D-Bühne mit einem Rollcontainer. onPick(fachId, geräteNr) meldet ein angetipptes Fach oder herausgezogenes Gerät.
-  class VehicleStage {
-    constructor(T, host, unit, onPick) {
-      Object.assign(this, { T, host, unit, onPick });
-      this.parts = new Map(); // Fach-ID -> { flap, crate, strap, planes, items, open }
-      this.onlyItem = null; // Nummer des Geräts, das allein herausfährt
-      this.reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      this.covers = {}; // Fach-ID -> 'plain' | 'asked': Fach ist mit einem Fragezeichen verdeckt
-      this.ghost = 0;
-      this.ghostGoal = 0;
-
-      // Zeichenfläche, Kamera und Licht
-      this.renderer = new T.WebGLRenderer({ antialias: true, alpha: true });
-      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-      this.canvas = this.renderer.domElement;
-      this.canvas.className = 'vehicle-canvas';
-      this.canvas.setAttribute('role', 'img');
-      this.canvas.setAttribute('aria-label', `3D-Ansicht ${unit.title}.${unit.compartments.length > 0 ? ' Die Fächer lassen sich auch über die Knöpfe darunter wählen.' : ''}`);
-      this.labelLayer = document.createElement('div');
-      this.labelLayer.className = 'vehicle-callouts';
-      host.append(this.canvas, this.labelLayer);
-      this.scene = new T.Scene();
-      this.camera = new T.PerspectiveCamera(30, 1, 0.4, 25);
-      this.root = new T.Group();
-      this.root.position.y = 0.2;
-      this.scene.add(this.root);
-      this.style = createStyle(T);
-      this.buildBody();
-      unit.compartments.forEach((c) => this.buildCompartment(c));
-      // Höchster Punkt über dem Fahrgestell, auch von Geräten, die oben herausragen
-      this.top = Math.max(unit.size.height, ...[...this.parts.values()].flatMap((part) => part.items.map((entry) => entry.top)));
-
-      this.view = { yaw: 0.6, pitch: 0.2, dist: 6, x: 0, y: 1, z: 0 };
-      this.goal = { ...this.view };
-      this.bindInput();
-      this.resizeObserver = new ResizeObserver(() => this.resize());
-      this.resizeObserver.observe(host);
-      this.resize();
-      this.resetView();
-      Object.assign(this.view, this.goal, { yaw: this.goal.yaw - (this.reduceMotion ? 0 : 1.1) });
-      this.wake();
+  // Zeichnet die Teile eines Rollcontainers; Grundlage der Bühne und der geschlossenen Rollcontainer im Fahrzeug
+  class UnitDrawing {
+    constructor(T, unit, style) {
+      Object.assign(this, { T, unit, style });
     }
 
     // Rechnet Seiten-Koordinaten (u, v, Tiefe) in Containerkoordinaten um
@@ -486,27 +514,205 @@
       frame.cyl(0.016, 0.34, COLORS.black, [w / 2 + 0.09, -0.02, 0]).box(0.12, 0.012, 0.08, COLORS.steel, [w / 2 + 0.03, -0.01, 0]);
     }
 
+    // Gestell mit Rollen und Griffen oder eigene Bauform
+    frameBuilder() {
+      const frame = new ModelBuilder(this.T, this.style);
+      if (this.unit.body) MODELS[this.unit.body](frame);
+      else this.buildFrame(frame);
+      return frame;
+    }
+
+    // Seitenplatten mit Glanzstreifen
+    panelBuilder() {
+      const panels = new ModelBuilder(this.T, this.style);
+      this.unit.panels.forEach(([face, u0, u1, v0, v1, d = 0.03]) => this.faceBox(panels, face, [u0, u1, v0, v1], 0.012, d, COLORS.panel));
+      this.unit.panels.forEach(([face, u0, u1, v0, v1, d = 0.03]) => panels.sheen(u1 - u0, v1 - v0,
+        this.toLocal(face, (u0 + u1) / 2, (v0 + v1) / 2, d - 0.009).toArray(), [0, FACE_YAW[face] / DEG, 0]));
+      return panels;
+    }
+
+    // Zwischenböden
+    shelfBuilder() {
+      const shelves = new ModelBuilder(this.T, this.style);
+      this.unit.shelves.forEach(([x0, x1, y, z0, z1]) => shelves.box(x1 - x0, 0.012, z1 - z0, COLORS.floor, [(x0 + x1) / 2, y, (z0 + z1) / 2]));
+      return shelves;
+    }
+
+    // Klappe mit zwei roten Verschlüssen; Ursprung am Scharnier unten in der Mitte
+    flapBuilder(comp) {
+      const b = new ModelBuilder(this.T, this.style);
+      const [u0, u1, v0, v1] = comp.opening;
+      const w = u1 - u0;
+      const h = v1 - v0;
+      b.box(w - 0.008, h - 0.008, 0.014, COLORS.panel, [0, h / 2, 0]).sheen(w * 0.8, h, [0, h / 2, 0.01], [0, 0, 0]);
+      for (const x of [-1, 1]) {
+        b.box(0.1, 0.04, 0.012, COLORS.black, [x * (w / 2 - 0.055), h - 0.07, 0.013]);
+        b.box(0.03, 0.026, 0.012, COLORS.red, [x * (w / 2 - 0.055), h - 0.07, 0.021]);
+        b.box(0.07, 0.016, 0.01, COLORS.steel, [x * w * 0.3, 0.008, 0.012]);
+      }
+      return b;
+    }
+
+    // Tiefe einer Kiste, ohne eigene Angabe bis zur Mitte des Containers
+    crateDepth(comp) {
+      return comp.box === true ? this.unit.size.depth / 2 - 0.05 : comp.box;
+    }
+
+    // Platz der geschlossenen Kiste
+    crateHome(comp) {
+      const [u0, u1, v0] = comp.opening;
+      return this.toLocal(comp.face, (u0 + u1) / 2, v0 + 0.004, 0.026 + this.crateDepth(comp) / 2);
+    }
+
+    // Kiste, oben offen, vorn mit Griffloch
+    crateBuilder(comp) {
+      const b = new ModelBuilder(this.T, this.style);
+      const [u0, u1, v0, v1] = comp.opening;
+      const w = u1 - u0 - 0.02;
+      const h = v1 - v0 - 0.04;
+      const depth = this.crateDepth(comp);
+      b.box(w, 0.012, depth, COLORS.crate, [0, 0.006, 0]);
+      for (const x of [-1, 1]) {
+        b.box(0.012, h, depth, COLORS.crate, [x * (w / 2 - 0.006), h / 2, 0]);
+        b.box(0.022, h - 0.03, 0.01, COLORS.crate, [x * (w / 2 - 0.05), h / 2 - 0.01, depth / 2 + 0.004]);
+      }
+      b.box(w, h, 0.012, COLORS.crate, [0, h / 2, 0.006 - depth / 2]);
+      const hole = 0.14;
+      const side = (w - hole) / 2;
+      b.box(w, h - 0.08, 0.012, COLORS.crate, [0, (h - 0.08) / 2, depth / 2 - 0.006]);
+      for (const x of [-1, 1]) b.box(side, 0.05, 0.012, COLORS.crate, [x * (hole + side) / 2, h - 0.055, depth / 2 - 0.006]);
+      b.box(w + 0.012, 0.03, 0.022, COLORS.crate, [0, h - 0.015, depth / 2 - 0.004]);
+      return b;
+    }
+
+    // Rotes Sicherungsband vor einem Fach
+    strapBuilder(comp) {
+      const b = new ModelBuilder(this.T, this.style);
+      const [u0, u1, v0, v1] = comp.opening;
+      const vm = v0 + (v1 - v0) * 0.55;
+      const um = (u0 + u1) / 2;
+      this.faceBox(b, comp.face, comp.strap === 'upright' ? [um - 0.022, um + 0.022, v0, v0 + 0.36] : [u0 - 0.02, u1 + 0.02, vm - 0.022, vm + 0.022], 0.006, -0.002, COLORS.red);
+      this.faceBox(b, comp.face, comp.strap === 'upright' ? [um - 0.028, um + 0.028, v0 + 0.2, v0 + 0.23] : [um - 0.09, um - 0.06, vm - 0.028, vm + 0.028], 0.01, -0.005, COLORS.steel);
+      return b;
+    }
+
+    // Weißes Schild mit einer Kennung, größer als am Original; scale vergrößert es weiter
+    sign(text, face, u, v, scale = 1) {
+      const { T } = this;
+      const c = document.createElement('canvas');
+      c.width = 256;
+      c.height = 72;
+      const g = c.getContext('2d');
+      g.fillStyle = '#FFFFFF';
+      g.fillRect(0, 0, 256, 72);
+      g.strokeStyle = '#1B2430';
+      g.lineWidth = 6;
+      g.strokeRect(3, 3, 250, 66);
+      g.fillStyle = '#1B2430';
+      g.font = '800 50px system-ui, sans-serif';
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.fillText(text, 128, 39, 232); // lange Kennungen werden schmaler
+      const texture = new T.CanvasTexture(c);
+      texture.colorSpace = T.SRGBColorSpace;
+      texture.anisotropy = 4;
+      const label = new T.Mesh(new T.PlaneGeometry(0.2 * scale, 0.056 * scale), new T.MeshBasicMaterial({ map: texture }));
+      label.position.copy(this.toLocal(face, u, v, -0.014));
+      label.rotation.y = FACE_YAW[face];
+      return label;
+    }
+
+    // Lage eines Geräts aus [u, v, d, rx, ry, rz]
+    pose(face, [u, v, d, rx, ry, rz]) {
+      const { T } = this;
+      return {
+        p: this.toLocal(face, u, v, d),
+        q: new T.Quaternion().setFromEuler(new T.Euler(0, FACE_YAW[face], 0))
+          .multiply(new T.Quaternion().setFromEuler(new T.Euler(rx * DEG, ry * DEG, rz * DEG, 'YXZ')))
+      };
+    }
+
+    // Geschlossener Rollcontainer mit Beladung als ein einziges Netz
+    closedBuilder() {
+      const { T, unit } = this;
+      const b = this.frameBuilder();
+      const none = [0, 0, 0];
+      b.merge(this.panelBuilder(), none, none).merge(this.shelfBuilder(), none, none);
+      for (const comp of unit.compartments) {
+        const [u0, u1, v0] = comp.opening;
+        const turn = [0, FACE_YAW[comp.face] / DEG, 0];
+        if (comp.flap) b.merge(this.flapBuilder(comp), this.toLocal(comp.face, (u0 + u1) / 2, v0, 0.012).toArray(), turn);
+        if (comp.box) b.merge(this.crateBuilder(comp), this.crateHome(comp).toArray(), turn);
+        if (comp.strap) b.merge(this.strapBuilder(comp), none, none);
+        for (const item of comp.items) {
+          const { p, q } = this.pose(comp.face, item.rest);
+          const r = new T.Euler().setFromQuaternion(q);
+          b.model(item.model, p.toArray(), [r.x / DEG, r.y / DEG, r.z / DEG]);
+        }
+      }
+      return b;
+    }
+  }
+
+  // Eine 3D-Bühne mit einem Rollcontainer. onPick(fachId, geräteNr) meldet ein angetipptes Fach oder herausgezogenes Gerät.
+  class VehicleStage extends UnitDrawing {
+    constructor(T, host, unit, onPick) {
+      super(T, unit, createStyle(T));
+      Object.assign(this, { host, onPick });
+      this.parts = new Map(); // Fach-ID -> { flap, crate, strap, planes, items, open }
+      this.onlyItem = null; // Nummer des Geräts, das allein herausfährt
+      this.reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      this.covers = {}; // Fach-ID -> 'plain' | 'asked': Fach ist mit einem Fragezeichen verdeckt
+      this.ghost = 0;
+      this.ghostGoal = 0;
+
+      // Zeichenfläche, Kamera und Licht
+      this.renderer = new T.WebGLRenderer({ antialias: true, alpha: true });
+      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      this.canvas = this.renderer.domElement;
+      this.canvas.className = 'vehicle-canvas';
+      this.canvas.setAttribute('role', 'img');
+      this.canvas.setAttribute('aria-label', `3D-Ansicht ${unit.title}.${unit.compartments.length > 0 ? ' Die Fächer lassen sich auch über die Knöpfe darunter wählen.' : ''}`);
+      this.labelLayer = document.createElement('div');
+      this.labelLayer.className = 'vehicle-callouts';
+      host.append(this.canvas, this.labelLayer);
+      this.scene = new T.Scene();
+      this.camera = new T.PerspectiveCamera(30, 1, 0.4, 25);
+      this.root = new T.Group();
+      this.root.position.y = 0.2;
+      this.scene.add(this.root);
+      this.buildBody();
+      unit.compartments.forEach((c) => this.buildCompartment(c));
+      // Höchster Punkt über dem Fahrgestell, auch von Geräten, die oben herausragen
+      this.top = Math.max(unit.size.height, ...[...this.parts.values()].flatMap((part) => part.items.map((entry) => entry.top)));
+
+      this.view = { yaw: 0.6, pitch: 0.2, dist: 6, x: 0, y: 1, z: 0 };
+      this.goal = { ...this.view };
+      this.bindInput();
+      this.resizeObserver = new ResizeObserver(() => this.resize());
+      this.resizeObserver.observe(host);
+      this.resize();
+      this.resetView();
+      Object.assign(this.view, this.goal, { yaw: this.goal.yaw - (this.reduceMotion ? 0 : 1.1) });
+      this.wake();
+    }
+
     // Gestell mit Rollen und Griffen oder eigene Bauform, dazu Platten, Böden und Bodenschatten
     buildBody() {
-      const { T, unit, style } = this;
-      const { width: w, depth: t } = unit.size;
-      const frame = new ModelBuilder(T, style);
-      if (unit.body) MODELS[unit.body](frame);
-      else this.buildFrame(frame);
-      this.root.add(frame.build());
+      const { width: w, depth: t } = this.unit.size;
+      this.root.add(this.frameBuilder().build());
 
       // Platten und Böden getrennt, damit „Durchblick“ sie durchsichtig machen kann
-      const panels = new ModelBuilder(T, style);
-      unit.panels.forEach(([face, u0, u1, v0, v1, d = 0.03]) => this.faceBox(panels, face, [u0, u1, v0, v1], 0.012, d, COLORS.panel));
-      unit.panels.forEach(([face, u0, u1, v0, v1, d = 0.03]) => panels.sheen(u1 - u0, v1 - v0,
-        this.toLocal(face, (u0 + u1) / 2, (v0 + v1) / 2, d - 0.009).toArray(), [0, FACE_YAW[face] / DEG, 0]));
-      this.panels = panels.build({ outline: false });
-      const shelves = new ModelBuilder(T, style);
-      unit.shelves.forEach(([x0, x1, y, z0, z1]) => shelves.box(x1 - x0, 0.012, z1 - z0, COLORS.floor, [(x0 + x1) / 2, y, (z0 + z1) / 2]));
-      this.shelves = shelves.build({ outline: false });
+      this.panels = this.panelBuilder().build({ outline: false });
+      this.shelves = this.shelfBuilder().build({ outline: false });
       this.root.add(this.panels, this.shelves);
 
-      // Weicher Bodenschatten
+      this.addShadow(w + 1.1, t + 1);
+    }
+
+    // Weicher Bodenschatten
+    addShadow(width, depth) {
+      const { T } = this;
       const c = document.createElement('canvas');
       c.width = c.height = 128;
       const g = c.getContext('2d');
@@ -515,7 +721,7 @@
       grad.addColorStop(1, 'rgba(15,23,42,0)');
       g.fillStyle = grad;
       g.fillRect(0, 0, 128, 128);
-      const shadow = new T.Mesh(new T.PlaneGeometry(w + 1.1, t + 1),
+      const shadow = new T.Mesh(new T.PlaneGeometry(width, depth),
         new T.MeshBasicMaterial({ map: new T.CanvasTexture(c), transparent: true, depthWrite: false }));
       shadow.rotation.x = -Math.PI / 2;
       shadow.position.y = 0.001;
@@ -531,16 +737,7 @@
 
       // Klappe mit Scharnier unten und zwei roten Verschlüssen
       if (comp.flap) {
-        const b = new ModelBuilder(T, style);
-        const w = u1 - u0;
-        const h = v1 - v0;
-        b.box(w - 0.008, h - 0.008, 0.014, COLORS.panel, [0, h / 2, 0]).sheen(w * 0.8, h, [0, h / 2, 0.01], [0, 0, 0]);
-        for (const x of [-1, 1]) {
-          b.box(0.1, 0.04, 0.012, COLORS.black, [x * (w / 2 - 0.055), h - 0.07, 0.013]);
-          b.box(0.03, 0.026, 0.012, COLORS.red, [x * (w / 2 - 0.055), h - 0.07, 0.021]);
-          b.box(0.07, 0.016, 0.01, COLORS.steel, [x * w * 0.3, 0.008, 0.012]);
-        }
-        const flap = b.build({ outline: false });
+        const flap = this.flapBuilder(comp).build({ outline: false });
         part.flap = new T.Group();
         part.flap.position.copy(this.toLocal(comp.face, (u0 + u1) / 2, v0, 0.012));
         part.flap.rotation.y = yaw;
@@ -551,24 +748,8 @@
 
       // Kiste, oben offen, ohne eigene Tiefe bis zur Mitte des Containers; beim Öffnen fährt sie ein Stück heraus
       if (comp.box) {
-        const b = new ModelBuilder(T, style);
-        const w = u1 - u0 - 0.02;
-        const h = v1 - v0 - 0.04;
-        const depth = comp.box === true ? this.unit.size.depth / 2 - 0.05 : comp.box;
-        b.box(w, 0.012, depth, COLORS.crate, [0, 0.006, 0]);
-        for (const x of [-1, 1]) {
-          b.box(0.012, h, depth, COLORS.crate, [x * (w / 2 - 0.006), h / 2, 0]);
-          b.box(0.022, h - 0.03, 0.01, COLORS.crate, [x * (w / 2 - 0.05), h / 2 - 0.01, depth / 2 + 0.004]);
-        }
-        b.box(w, h, 0.012, COLORS.crate, [0, h / 2, 0.006 - depth / 2]);
-        // Vorderwand mit Griffloch
-        const hole = 0.14;
-        const side = (w - hole) / 2;
-        b.box(w, h - 0.08, 0.012, COLORS.crate, [0, (h - 0.08) / 2, depth / 2 - 0.006]);
-        for (const x of [-1, 1]) b.box(side, 0.05, 0.012, COLORS.crate, [x * (hole + side) / 2, h - 0.055, depth / 2 - 0.006]);
-        b.box(w + 0.012, 0.03, 0.022, COLORS.crate, [0, h - 0.015, depth / 2 - 0.004]);
-        part.crate = b.build({ outline: false });
-        part.crate.home = this.toLocal(comp.face, (u0 + u1) / 2, v0 + 0.004, 0.026 + depth / 2);
+        part.crate = this.crateBuilder(comp).build({ outline: false });
+        part.crate.home = this.crateHome(comp);
         part.crate.pull = this.toLocal(comp.face, 0, 0, -0.24).sub(this.toLocal(comp.face, 0, 0, 0));
         part.crate.position.copy(part.crate.home);
         part.crate.rotation.y = yaw;
@@ -577,36 +758,12 @@
 
       // Rotes Sicherungsband
       if (comp.strap) {
-        const b = new ModelBuilder(T, style);
-        const vm = v0 + (v1 - v0) * 0.55;
-        const um = (u0 + u1) / 2;
-        this.faceBox(b, comp.face, comp.strap === 'upright' ? [um - 0.022, um + 0.022, v0, v0 + 0.36] : [u0 - 0.02, u1 + 0.02, vm - 0.022, vm + 0.022], 0.006, -0.002, COLORS.red);
-        this.faceBox(b, comp.face, comp.strap === 'upright' ? [um - 0.028, um + 0.028, v0 + 0.2, v0 + 0.23] : [um - 0.09, um - 0.06, vm - 0.028, vm + 0.028], 0.01, -0.005, COLORS.steel);
-        part.strap = b.build({ outline: false });
+        part.strap = this.strapBuilder(comp).build({ outline: false });
         root.add(part.strap);
       }
 
       // Beschriftung wie am echten Container, nur größer
-      const c = document.createElement('canvas');
-      c.width = 256;
-      c.height = 72;
-      const g = c.getContext('2d');
-      g.fillStyle = '#FFFFFF';
-      g.fillRect(0, 0, 256, 72);
-      g.strokeStyle = '#1B2430';
-      g.lineWidth = 6;
-      g.strokeRect(3, 3, 250, 66);
-      g.fillStyle = '#1B2430';
-      g.font = '800 50px system-ui, sans-serif';
-      g.textAlign = 'center';
-      g.textBaseline = 'middle';
-      g.fillText(comp.id, 128, 39, 232); // lange Kennungen werden schmaler
-      const texture = new T.CanvasTexture(c);
-      texture.colorSpace = T.SRGBColorSpace;
-      texture.anisotropy = 4;
-      const label = new T.Mesh(new T.PlaneGeometry(0.2, 0.056), new T.MeshBasicMaterial({ map: texture }));
-      label.position.copy(this.toLocal(comp.face, ...comp.label, -0.014));
-      label.rotation.y = yaw;
+      const label = this.sign(comp.id, comp.face, ...comp.label);
       root.add(label);
 
       // Tippflächen; sichtbar nur als Markierung
@@ -622,11 +779,6 @@
       }
 
       // Geräte mit Ruhelage und herausgezogener Lage
-      const pose = ([u, v, d, rx, ry, rz]) => ({
-        p: this.toLocal(comp.face, u, v, d),
-        q: new T.Quaternion().setFromEuler(new T.Euler(0, yaw, 0))
-          .multiply(new T.Quaternion().setFromEuler(new T.Euler(rx * DEG, ry * DEG, rz * DEG, 'YXZ')))
-      });
       comp.items.forEach((item, index) => {
         const b = new ModelBuilder(T, style);
         MODELS[item.model](b);
@@ -641,7 +793,7 @@
         root.add(object);
         const text = item.count > 1 ? `${item.count}× ${item.name}` : item.name;
         object.fill.userData = { id: comp.id, index };
-        const entry = { item, text, object, callout, rest: pose(item.rest), out: pose(item.out), t: 0, v: 0 };
+        const entry = { item, text, object, callout, rest: this.pose(comp.face, item.rest), out: this.pose(comp.face, item.out), t: 0, v: 0 };
         // Halbe Höhe im herausgezogenen Zustand, damit der Name darunter statt auf dem Gerät steht
         object.quaternion.copy(entry.out.q);
         object.updateWorldMatrix(true, true);
@@ -801,6 +953,11 @@
       return radius / Math.sin(Math.min(half, side * 1.18));
     }
 
+    // Größter Abstand beim Zoomen
+    maxDistance() {
+      return this.fitDistance(1.9);
+    }
+
     // ---------- Eingabe ----------
 
     // Ein Finger dreht, zwei Finger zoomen, kurzes Tippen wählt ein Fach
@@ -813,7 +970,7 @@
         return Math.hypot(a.x - b.x, a.y - b.y);
       };
       const zoom = (factor) => {
-        this.goal.dist = Math.max(1.3, Math.min(this.fitDistance(1.9), this.goal.dist * factor));
+        this.goal.dist = Math.max(1.3, Math.min(this.maxDistance(), this.goal.dist * factor));
         this.wake();
       };
       this.canvas.addEventListener('pointerdown', (e) => {
@@ -855,15 +1012,20 @@
 
     // Sucht das Gerät oder Fach unter dem Finger; Geräte zählen nur, wenn sie herausgezogen sind
     pick(clientX, clientY) {
+      const parts = [...this.parts.values()];
+      const items = parts.filter((part) => part.open && !this.covers[part.comp.id])
+        .flatMap((part) => part.items.filter((entry) => entry.t > 0.5).map((entry) => entry.object.fill));
+      const hit = this.hit(clientX, clientY, [...items, ...parts.flatMap((part) => part.planes)]);
+      if (hit) this.onPick(hit.object.userData.id, hit.object.userData.index);
+    }
+
+    // Vorderster Treffer unter dem Finger
+    hit(clientX, clientY, objects) {
       const { T } = this;
       const box = this.canvas.getBoundingClientRect();
       const ray = new T.Raycaster();
       ray.setFromCamera(new T.Vector2(((clientX - box.left) / box.width) * 2 - 1, 1 - ((clientY - box.top) / box.height) * 2), this.camera);
-      const parts = [...this.parts.values()];
-      const items = parts.filter((part) => part.open && !this.covers[part.comp.id])
-        .flatMap((part) => part.items.filter((entry) => entry.t > 0.5).map((entry) => entry.object.fill));
-      const hit = ray.intersectObjects([...items, ...parts.flatMap((part) => part.planes)], false)[0];
-      if (hit) this.onPick(hit.object.userData.id, hit.object.userData.index);
+      return ray.intersectObjects(objects, false)[0];
     }
 
     // ---------- Zeichnen ----------
@@ -919,14 +1081,39 @@
       this.camera.position.set(x + Math.sin(yaw) * Math.cos(pitch) * dist, y + Math.sin(pitch) * dist, z + Math.cos(yaw) * Math.cos(pitch) * dist);
       this.camera.lookAt(x, y, z);
 
-      // Feder mit leichtem Überschwingen
-      const spring = (state, posKey, velKey, target) => {
+      // Feder mit leichtem Überschwingen; stiff bestimmt das Tempo
+      const spring = (state, posKey, velKey, target, stiff = 95) => {
         if (this.reduceMotion) { state[posKey] = target; return; }
-        state[velKey] += ((target - state[posKey]) * 95 - state[velKey] * 14) * dt;
+        state[velKey] += ((target - state[posKey]) * stiff - state[velKey] * Math.sqrt(stiff) * 1.436) * dt;
         state[posKey] += state[velKey] * dt;
         if (Math.abs(target - state[posKey]) < 0.001 && Math.abs(state[velKey]) < 0.01) state[posKey] = target;
         else moving = true;
       };
+      if (this.moveParts(spring)) moving = true;
+
+      // „Durchblick“: Platten, Klappen und Kisten ein- oder ausblenden
+      const ghostGap = this.ghostGoal - this.ghost;
+      if (Math.abs(ghostGap) > 0.005) moving = true;
+      this.ghost += Math.abs(ghostGap) > 0.005 ? ghostGap * ease : ghostGap;
+      this.ghostGroups().forEach((group) => {
+        const material = group.fill.material;
+        material.transparent = this.ghost > 0.01;
+        material.depthWrite = !material.transparent;
+        material.uniforms.opacity.value = 1 - this.ghost * 0.88;
+        group.lines.material.uniforms.opacity.value = 1 - this.ghost * 0.55;
+        group.decals.forEach((mesh) => { mesh.material.opacity = 1 - this.ghost * 0.88; });
+      });
+      return moving;
+    }
+
+    // Teile, die „Durchblick“ durchsichtig macht
+    ghostGroups() {
+      return [this.panels, this.shelves, ...[...this.parts.values()].flatMap((part) => [part.flap?.inner, part.crate]).filter(Boolean)];
+    }
+
+    // Bewegt Klappen, Kisten und Geräte; true, wenn noch ein Gerät auf seinen Einsatz wartet
+    moveParts(spring) {
+      let waiting = false;
       this.parts.forEach((part) => {
         const itemsHome = part.items.every((entry) => entry.t < 0.25);
         if (part.flap) {
@@ -944,7 +1131,7 @@
           const previous = part.items[i - 1];
           const wanted = part.open && (this.onlyItem === null || this.onlyItem === i);
           const go = wanted && ready && (this.onlyItem !== null || !previous || previous.t > 0.3);
-          if (wanted && !go) moving = true;
+          if (wanted && !go) waiting = true;
           spring(entry, 't', 'v', go ? 1 : 0);
           entry.object.position.lerpVectors(entry.rest.p, entry.out.p, entry.t);
           // Solange das Gerät in der Kiste liegt, fährt es mit ihr mit
@@ -955,20 +1142,7 @@
           entry.marks.visible = shown && go && entry.t > 0.85;
         });
       });
-
-      // „Durchblick“: Platten, Klappen und Kisten ein- oder ausblenden
-      const ghostGap = this.ghostGoal - this.ghost;
-      if (Math.abs(ghostGap) > 0.005) moving = true;
-      this.ghost += Math.abs(ghostGap) > 0.005 ? ghostGap * ease : ghostGap;
-      const fronts = [...this.parts.values()].flatMap((part) => [part.flap?.inner, part.crate]).filter(Boolean);
-      [this.panels, this.shelves, ...fronts].forEach((group) => {
-        const material = group.fill.material;
-        material.transparent = this.ghost > 0.01;
-        material.depthWrite = !material.transparent;
-        material.uniforms.opacity.value = 1 - this.ghost * 0.88;
-        group.lines.material.uniforms.opacity.value = 1 - this.ghost * 0.55;
-      });
-      return moving;
+      return waiting;
     }
 
     // Setzt die Namen an die ausgefahrenen Geräte
@@ -1015,6 +1189,149 @@
     }
   }
 
+  // Bühne mit einem ganzen Fahrzeug aus data/fahrzeug-*.js. onPick(id) meldet einen Bereich oder einen Rollcontainer.
+  class WholeVehicleStage extends VehicleStage {
+    // Zeichnet die festen und beweglichen Teile, Schilder und Tippflächen
+    buildBody() {
+      const { T, unit, style, root } = this;
+      const parts = VEHICLES[unit.body];
+      const group = (draw) => {
+        const b = new ModelBuilder(T, style);
+        draw(b);
+        return b.build({ closed: true });
+      };
+      root.position.y = 0;
+      this.camera.far = 60;
+      this.shell = group((b) => { parts.shell(b); parts.title(b); });
+      this.inside = group(parts.inside);
+      this.inside.visible = false;
+      this.lift = { t: 0, v: 0, open: false, object: group(parts.lift) };
+      this.lift.object.position.set(...parts.hinge);
+      root.add(group(parts.base), this.shell, this.inside, this.lift.object);
+      for (const { text, face, u, v, scale } of unit.signs) root.add(this.sign(text, face, u, v, scale).translateZ(0.02)); // vor die Rillen der Rollläden
+      this.planes = unit.areas.flatMap((area) => area.planes.map(([face, u0, u1, v0, v1]) => {
+        const plane = new T.Mesh(new T.PlaneGeometry(u1 - u0, v1 - v0), new T.MeshBasicMaterial({ visible: false }));
+        plane.position.copy(this.toLocal(face, (u0 + u1) / 2, (v0 + v1) / 2, -0.03));
+        plane.rotation.y = FACE_YAW[face];
+        plane.userData.id = area.id;
+        root.add(plane);
+        return plane;
+      }));
+      this.containers = new Map();
+      this.addShadow(unit.size.width + 1.6, unit.size.depth + 1.6);
+    }
+
+    // Stellt die Rollcontainer an ihren Platz; erst beim ersten Öffnen, damit das Fahrzeug früher zu sehen ist
+    buildContainers() {
+      if (this.containers.size > 0) return;
+      const { floor } = VEHICLES[this.unit.body];
+      this.unit.areas.flatMap((area) => area.units || []).forEach(({ id, x, z, unit }) => {
+        const object = new UnitDrawing(this.T, unit, this.style).closedBuilder().build();
+        object.halo = new this.T.Mesh(object.fill.geometry, this.style.halo);
+        object.halo.visible = false;
+        object.add(object.halo);
+        object.fill.userData.id = id;
+        object.position.set(x, floor + 0.2, z); // 0,2 m hohe Rollen
+        object.callout = document.createElement('div');
+        object.callout.className = 'vehicle-callout';
+        object.callout.hidden = true;
+        object.callout.textContent = id;
+        object.callout.at = new this.T.Vector3(x, floor + 0.2 + unit.size.height, z);
+        this.labelLayer.append(object.callout);
+        this.inside.add(object);
+        this.containers.set(id, object);
+      });
+    }
+
+    // Zeigt einen Bereich, darin markiert einen Rollcontainer; ohne Bereich ist das Fahrzeug geschlossen
+    show(areaId, containerId, ghost) {
+      const area = this.unit.areas.find((a) => a.id === areaId);
+      this.lift.open = Boolean(area?.lift);
+      if (this.lift.open || ghost) this.buildContainers();
+      this.containers.forEach((object, id) => {
+        object.halo.visible = id === containerId;
+        object.fill.material.uniforms.marked.value = id === containerId ? 1 : 0;
+        object.callout.classList.toggle('marked', id === containerId);
+      });
+      this.setGhost(ghost);
+    }
+
+    // Kamera auf einen Bereich oder das ganze Fahrzeug; yaw und pitch überschreiben den Blick des Bereichs
+    look(areaId, view = {}) {
+      const area = this.unit.areas.find((a) => a.id === areaId);
+      const { width, height, depth } = this.unit.size;
+      const { yaw, pitch, box } = { yaw: this.goal.yaw, pitch: 0.16, box: [-width / 2, width / 2, 0, height, -depth / 2, depth / 2], ...area?.view, ...view };
+      this.moveTo({ yaw, pitch, ...this.boxView(box, yaw, pitch) });
+      this.framed = { areaId, view: { ...view, yaw }, goal: { ...this.goal } };
+    }
+
+    // Ändert sich die Größe, passt der Ausschnitt neu, solange niemand selbst gedreht oder gezoomt hat
+    resize() {
+      const { framed, goal } = this;
+      const untouched = framed && ['yaw', 'pitch', 'dist'].every((key) => goal[key] === framed.goal[key]);
+      super.resize();
+      if (untouched) this.look(framed.areaId, framed.view);
+    }
+
+    // Mitte und Abstand, bei denen ein Quader aus dieser Richtung ganz ins Bild passt
+    boxView([x0, x1, y0, y1, z0, z1], yaw, pitch) {
+      const [x, y, z] = [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2];
+      const tall = Math.tan(this.camera.fov * DEG / 2);
+      const wide = tall * this.camera.aspect;
+      let dist = 0;
+      for (const cx of [x0, x1]) for (const cy of [y0, y1]) for (const cz of [z0, z1]) {
+        const flat = (cx - x) * Math.sin(yaw) + (cz - z) * Math.cos(yaw);
+        const near = flat * Math.cos(pitch) + (cy - y) * Math.sin(pitch);
+        const right = Math.abs((cx - x) * Math.cos(yaw) - (cz - z) * Math.sin(yaw));
+        const up = Math.abs((cy - y) * Math.cos(pitch) - flat * Math.sin(pitch));
+        dist = Math.max(dist, near + right / wide, near + up / tall);
+      }
+      return { x, y, z, dist: dist * 1.06 };
+    }
+
+    // Startansicht: Front und Fahrerseite
+    resetView() {
+      this.look(null, { yaw: -0.65 });
+    }
+
+    maxDistance() {
+      return this.fitDistance(6);
+    }
+
+    // Rollcontainer zählen, sobald man sie sieht: durch das offene Heck oder die durchsichtigen Wände
+    pick(clientX, clientY) {
+      const visible = this.lift.open && (this.ghostGoal || Math.sin(this.view.yaw) > 0.3);
+      const hit = (visible && this.hit(clientX, clientY, [...this.containers.values()].map((object) => object.fill)))
+        || this.hit(clientX, clientY, this.planes);
+      if (hit) this.onPick(hit.object.userData.id);
+    }
+
+    ghostGroups() {
+      return [this.shell];
+    }
+
+    // Klappt die Ladebordwand auf und zu; der Innenraum wird nur gezeichnet, wenn man hineinsehen kann
+    moveParts(spring) {
+      spring(this.lift, 't', 'v', this.lift.open ? 1 : 0, 22);
+      this.lift.object.rotation.z = -Math.max(0, Math.min(1.02, this.lift.t)) * 90 * DEG;
+      this.inside.visible = this.lift.t > 0.005 || this.ghost > 0.01;
+      this.shell.hull.visible = this.ghost < 0.01;
+      return false;
+    }
+
+    // Kennungen an den Rollcontainern: alle bei „Durchblick“, sonst nur am gewählten
+    placeCallouts() {
+      const { clientWidth: w, clientHeight: h } = this.host;
+      this.containers.forEach((object) => {
+        const { callout } = object;
+        callout.hidden = this.lift.t < 0.8 || !(this.ghostGoal || object.halo.visible);
+        if (callout.hidden) return;
+        const p = callout.at.clone().project(this.camera);
+        callout.style.transform = `translate(-50%, -50%) translate(${((p.x + 1) / 2 * w).toFixed(1)}px, ${((1 - p.y) / 2 * h).toFixed(1)}px)`;
+      });
+    }
+  }
+
   // Zeichnet ein Gerät allein und liefert das Bild als Daten-Adresse; genutzt von scripts/geraete-bilder.js
   async function preview(model, width, height) {
     const T = await loadThree();
@@ -1026,7 +1343,7 @@
     style.pixel.value = width / 480;
     const builder = new ModelBuilder(T, style);
     MODELS[model](builder, true);
-    const object = builder.build();
+    const object = builder.build({ closed: builder.decals.length > 0 });
     object.rotation.set(0.28, -0.5, 0);
     object.updateMatrixWorld(true);
     const scene = new T.Scene();
@@ -1049,12 +1366,14 @@
   window.Vehicle3D = {
     preview,
     addModels,
+    addVehicle,
     kit: { COLORS, DEG, coil, windings }, // Hilfen zum Zeichnen der Geräte
     get modelNames() { return Object.keys(MODELS); },
-    // Lädt Three.js bei Bedarf und baut die Bühne im Element host auf
+    get vehicleNames() { return Object.keys(VEHICLES); },
+    // Lädt Three.js bei Bedarf und baut die Bühne im Element host auf; unit ist ein Rollcontainer oder ein ganzes Fahrzeug
     async create(host, unit, onPick) {
       const T = await loadThree();
-      return new VehicleStage(T, host, unit, onPick);
+      return unit.areas ? new WholeVehicleStage(T, host, unit, onPick) : new VehicleStage(T, host, unit, onPick);
     }
   };
 })();
