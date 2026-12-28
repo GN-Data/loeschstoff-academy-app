@@ -290,6 +290,25 @@ class VehicleTrainer {
     }
   }
 
+  // Offene Ebenen für die Zurück-Taste, von unten nach oben (siehe getBackSteps in js/app.js)
+  getBackSteps() {
+    const steps = [];
+    // Aus dem Fahrzeug geöffnet: Fahrzeug und Bereich liegen noch darunter, „←“ öffnet sie wieder
+    if (this.from) steps.push(() => {}, () => {}, () => this.act('back'));
+    else steps.push(() => this.act('close'));
+    if (this.mode !== 'view') steps.push(() => this.act('mode', 'view'));
+    if (this.quiz) {
+      steps.push(() => {
+        // In der Prüfung fragt schon die Aktion selbst nach
+        if (this.mode === 'practice' && this.question && !confirm('Möchtest du die laufende Übung wirklich beenden?')) return;
+        this.act('setup');
+      });
+    }
+    if (this.selected) steps.push(() => this.act('shut'));
+    if (this.zoom) steps.push(() => this.act('zoom'));
+    return steps;
+  }
+
   // Fragt nach, wenn eine Prüfung läuft; false, wenn sie weitergehen soll
   confirmLeaveExam() {
     if (this.mode !== 'exam' || !this.question) return true;

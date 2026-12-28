@@ -120,6 +120,12 @@ class FeuerwehrApp {
     this.deferredInstallPrompt = null;
     this.timerInterval = null;
 
+    // Zurück-Taste und Zurück-Geste (#267): eigene Schritte im Browser-Verlauf, siehe setupBackNavigation
+    this.backPosition = 0; // so viele eigene Schritte liegen vor dem aktuellen
+    this.backTouched = false; // seit dem letzten Zurück wurde die App bedient
+    this.backCorrecting = false; // ein selbst ausgelöstes history.go läuft noch
+    this.cleanAddress = ''; // Adresse ohne Einladungs-Schlüssel, falls einer entfernt wurde
+
     this.init();
   }
 
@@ -182,6 +188,7 @@ class FeuerwehrApp {
         }
       });
       this.setupAccessibilityObservers();
+      this.setupBackNavigation();
       document.addEventListener('focusin', (e) => {
         const mr = document.getElementById('modal-root');
         if (mr && mr.contains(e.target) && e.target.id) this.modalFocusId = e.target.id;
@@ -211,6 +218,7 @@ class FeuerwehrApp {
     }
 
     this.render();
+    this.syncBackSteps(); // nach dem Neuladen überzählige Schritte abbauen
     this.finishExpiredRunningExam();
     this.refreshAppLockInBackground();
   }
@@ -490,6 +498,113 @@ class FeuerwehrApp {
     this.render();
   }
 
+  // ==================== ZURÜCK-TASTE UND ZURÜCK-GESTE (#267) ====================
+
+  // Meldet die Zurück-Taste an. Für jede offene Ebene liegt ein Schritt im Verlauf des Browsers.
+  // Neue Schritte entstehen nur nach einer Bedienung: Chrome überspringt sonst alle Schritte der App.
+  setupBackNavigation() {
+    if (!window.history || !window.history.pushState) return;
+    // Beim Schließen eines Fensters soll die Seite nicht springen
+    window.history.scrollRestoration = 'manual';
+    this.backPosition = this.readBackPosition(window.history.state);
+    window.addEventListener('popstate', (e) => this.onHistoryMoved(e.state));
+    // Erst nach den Reaktionen der App abgleichen, daher setTimeout
+    const onUse = (e) => {
+      if (e.key !== 'Escape') this.backTouched = true;
+      setTimeout(() => this.syncBackSteps(), 0);
+    };
+    ['pointerup', 'click', 'keydown'].forEach(type => window.addEventListener(type, onUse, true));
+    // Nach dem Verlassen soll die Nachfrage beim nächsten Öffnen nicht mehr dastehen
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden && this.isExitPromptOpen()) this.closeModal();
+    });
+  }
+
+  // Liest aus einem Verlaufseintrag, der wievielte Schritt der App er ist
+  readBackPosition(state) {
+    return (state && Number(state.backPosition)) || 0;
+  }
+
+  // Der Browser hat sich im Verlauf bewegt: bei Zurück die oberste Ebene schließen
+  onHistoryMoved(state) {
+    const before = this.backPosition;
+    this.backPosition = this.readBackPosition(state);
+    if (this.cleanAddress && window.location.href !== this.cleanAddress) this.replaceAddress(this.cleanAddress);
+    if (this.backCorrecting) {
+      this.backCorrecting = false;
+    } else if (this.backPosition < before) {
+      this.backTouched = false;
+      this.getBackSteps().pop()?.();
+    }
+    this.syncBackSteps();
+  }
+
+  // Offene Ebenen von unten nach oben; jeder Eintrag schließt seine Ebene
+  getBackSteps() {
+    // Auf der Startseite mit offener Nachfrage verlässt das nächste Zurück die App
+    if (this.isExitPromptOpen()) return [];
+    const steps = [];
+    // Sperrbildschirm, App-Sperre und Einrichtung haben kein Grundgerüst; dort verlässt Zurück die App
+    if (document.querySelector('.app-shell')) {
+      steps.push(() => this.openExitPrompt());
+      if (this.currentTab !== 'home') steps.push(() => this.switchTab('home'));
+      if (this.session) {
+        steps.push(() => { if (this.confirmEndRunningSession()) this.render(); });
+      } else if (this.lastResult) {
+        steps.push(() => { this.lastResult = null; this.render(); });
+      }
+      if (this.vehicleTrainer) steps.push(...this.vehicleTrainer.getBackSteps());
+    }
+    const modalRoot = document.getElementById('modal-root');
+    if (modalRoot && modalRoot.innerHTML.trim()) {
+      steps.push(() => { if (!modalRoot.querySelector('[data-lock-modal="1"]')) this.closeModal(); });
+    }
+    return steps;
+  }
+
+  // Gleicht den Verlauf mit den offenen Ebenen ab: fehlende Schritte anlegen, überzählige zurückgehen
+  syncBackSteps() {
+    if (this.backCorrecting || !window.history || !window.history.pushState) return;
+    const wanted = this.getBackSteps().length;
+    if (wanted < this.backPosition) {
+      this.backCorrecting = true;
+      window.history.go(wanted - this.backPosition);
+    } else if (this.backTouched) {
+      while (this.backPosition < wanted) {
+        this.backPosition++;
+        window.history.pushState({ backPosition: this.backPosition }, '');
+      }
+    }
+  }
+
+  // Ersetzt die Adresse, ohne den gemerkten Schritt zu verlieren
+  replaceAddress(url) {
+    this.cleanAddress = url;
+    window.history.replaceState(window.history.state || {}, '', url);
+  }
+
+  // Nachfrage vor dem Verlassen. Eine Web-App darf sich nicht selbst schließen, deshalb verlässt erst das nächste Zurück die App.
+  openExitPrompt() {
+    const modalRoot = document.getElementById('modal-root');
+    if (!modalRoot) return;
+    modalRoot.innerHTML = `
+      <div class="modal-backdrop" data-exit-prompt="1" onclick="if(event.target===this) app.closeModal()">
+        <div class="modal-box" style="max-width:380px; text-align:center;">
+          <h3 style="margin:0 0 8px 0;">App beenden?</h3>
+          <p style="margin:0 0 16px 0; font-size:0.92rem; line-height:1.45;">
+            Möchtest du die App wirklich beenden? Dann geh noch einmal zurück.
+          </p>
+          <button type="button" class="btn btn-primary btn-block" onclick="app.closeModal()">Bleiben</button>
+        </div>
+      </div>
+    `;
+  }
+
+  // Steht gerade die Nachfrage vor dem Verlassen offen?
+  isExitPromptOpen() {
+    return Boolean(document.querySelector('[data-exit-prompt]'));
+  }
+
   // Fragt bei laufender Übung oder Prüfung nach und beendet sie; false, wenn abgebrochen wurde
   confirmEndRunningSession() {
     if (!this.session || this.session.finished) return true;
@@ -736,7 +851,7 @@ class FeuerwehrApp {
       u.searchParams.delete('invite');
       u.searchParams.delete('brand');
       if (/^#(token|invite)=/.test(u.hash)) u.hash = '';
-      window.history.replaceState({}, '', u.toString());
+      this.replaceAddress(u.toString());
     } catch (_) {}
   }
 
@@ -2750,6 +2865,7 @@ class FeuerwehrApp {
 
   // Fenster geöffnet, neu gezeichnet oder geschlossen
   onModalChanged(modalRoot) {
+    this.syncBackSteps();
     const box = modalRoot.querySelector('.modal-box');
     if (!box) {
       this.restoreModalFocus();
@@ -5066,7 +5182,7 @@ class FeuerwehrApp {
         const u = new URL(window.location.href);
         u.searchParams.delete('unlock');
         u.searchParams.delete('ctoken');
-        window.history.replaceState({}, '', u.toString());
+        this.replaceAddress(u.toString());
       } catch (_) {}
       alert(`🔓 Fragebogen „${res.catalog.title}“ erfolgreich freigeschaltet! Ab sofort steht er dir auf diesem Gerät auch offline zur Verfügung.`);
       this.render();
@@ -5082,7 +5198,7 @@ class FeuerwehrApp {
       const u = new URL(window.location.href);
       u.searchParams.delete('unlock');
       u.searchParams.delete('ctoken');
-      window.history.replaceState({}, '', u.toString());
+      this.replaceAddress(u.toString());
     } catch (_) {}
     this.render();
   }
