@@ -29,7 +29,7 @@
       alsoOn: [['A', 0.16, 1.14, 1.3825, 1.6], ['B', 0.06, 1.04, 1.3825, 1.6]],
       items: [
         { name: 'Wasserschlucker', count: 1, model: 'water-ramp',
-          info: 'Faltbare Auspumphilfe für flaches Wasser auf dem Boden. Die Tauchpumpe steht in der Mitte. Das Wasser wird über die Rampe hineingeschoben und staut sich dort. So kann die Pumpe es absaugen.',
+          info: 'Faltbare Auspumphilfe für flaches Wasser auf dem Boden. Die Tauchpumpe steht in der Mitte. Beim Hineinschieben des Wassers klappt die Rampe vorn herunter. Drückt das Wasser von innen dagegen, stellt sie sich etwas auf. So staut sich das Wasser und die Pumpe kann es absaugen.',
           rest: [0.32, 1.52, 0.26, 0, 90, 0], out: [0.4, 1.9, -0.42, 25, 20, 0] },
         { name: 'Druckschlauch B', count: 2, model: 'pressure-hoses-b',
           info: 'Leitet das Wasser nach draußen. Den Schlauch ohne Knicke verlegen, sonst fließt weniger Wasser ab.',

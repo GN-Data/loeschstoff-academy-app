@@ -101,11 +101,11 @@
     b.box(0.1, 0.004, 0.1, COLORS.red, [-0.08, 0.03, 0.02], [0, 20, 0]);
   }
 
-  // Aufgestellter Wasserschlucker, nur für das Vorschaubild: zwei Wände über Eck, vorn die Rampe, dazwischen das Pumpenfeld
+  // Aufgestellter Wasserschlucker, nur für das Vorschaubild: durchgehend gelbe Plane mit zwei Wänden über Eck, vorn die heruntergeklappte Rampe
   function openRamp(b) {
     // Wandstück von a nach c (Grundriss x, z)
-    const wall = (a, c, color) => b.box(Math.hypot(c[0] - a[0], c[1] - a[1]), 0.24, 0.008, color,
-      [(a[0] + c[0]) / 2, 0.12, (a[1] + c[1]) / 2], [0, -Math.atan2(c[1] - a[1], c[0] - a[0]) / DEG, 0]);
+    const wall = (a, c, color) => b.box(Math.hypot(c[0] - a[0], c[1] - a[1]), 0.3, 0.008, color,
+      [(a[0] + c[0]) / 2, 0.15, (a[1] + c[1]) / 2], [0, -Math.atan2(c[1] - a[1], c[0] - a[0]) / DEG, 0]);
     // Liegende Fläche aus Grundrisspunkten
     const floor = (points, y, color) => {
       const shape = new b.T.Shape();
@@ -117,8 +117,16 @@
       wall([side * 0.36, -0.06], [side * 0.72, 0.3], TARP);
     }
     floor([[-0.36, -0.06], [-0.72, 0.3], [0.72, 0.3], [0.36, -0.06]], 0.012, TARP);
-    floor([[0, -0.42], [-0.36, -0.06], [0.36, -0.06]], 0, COLORS.white);
-    b.box(0.72, 0.03, 0.012, TARP_DARK, [0, 0.02, -0.06]).box(0.14, 0.13, 0.004, COLORS.red, [-0.17, 0.13, -0.243], [0, 45, 0]);
+    floor([[0, -0.42], [-0.36, -0.06], [0.36, -0.06]], 0.006, TARP);
+    // Knick, an dem die Rampe klappt
+    b.box(0.72, 0.004, 0.006, TARP_DARK, [0, 0.018, -0.06]);
+    // Aufkleber an der rechten Wand: gelb, die obere linke Hälfte rot
+    const red = new b.T.Shape();
+    red.moveTo(-0.065, -0.06);
+    red.lineTo(-0.065, 0.06);
+    red.lineTo(0.065, 0.06);
+    b.box(0.14, 0.13, 0.004, 0xffe11a, [0.17, 0.17, -0.243], [0, -45, 0]);
+    b.add(new b.T.ExtrudeGeometry(red, { depth: 0.003, bevelEnabled: false }), COLORS.red, [0.168, 0.17, -0.241], [0, -45, 0]);
   }
 
   // Gerippter Saugschlauch entlang der Punkte: Rohr mit eng gesetzten Ringen
@@ -136,8 +144,14 @@
   window.Vehicle3D.addModels({
     // Wasserschlucker: gelbe Plane, im Fach zusammengelegt
     'water-ramp'(b, preview = false) {
-      if (preview) openRamp(b);
-      else foldedRamp(b);
+      if (!preview) {
+        foldedRamp(b);
+        return;
+      }
+      // Das Bild zeigt Geräte fast von der Seite. Flach am Boden wirkt die Rampe so umgedreht, deshalb ist sie zum Betrachter gekippt.
+      const ramp = b.empty();
+      openRamp(ramp);
+      b.merge(ramp, [0, 0, 0], [37, 49, -19]);
     },
 
     // Zwei B-Schläuche als Rollen nebeneinander, die Kupplungen vorn
