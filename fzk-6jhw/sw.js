@@ -1,0 +1,352 @@
+// Service Worker: hält die App offline verfügbar (Network-First, Cache als Rückfall)
+// und liefert manuell offline gespeicherte PDFs aus.
+
+// Für die dev-Vorschau ersetzt .github/workflows/pages.yml die Cache-Namen durch eine Fassung mit "-dev",
+// damit sich Produktiv-App und Vorschau auf derselben Domain nicht gegenseitig die Caches löschen.
+const CACHE_PREFIX = 'loeschstoff-academy-fzk-v';
+// Nach jeder Änderung an Skripten, Styles oder Daten hochzählen, damit installierte Apps die neue Version laden
+const CACHE_NAME = 'loeschstoff-academy-fzk-v151';
+// Eigener Cache für PDFs ("Offline speichern" in js/app.js); passt nicht zum Präfix und bleibt bei Updates erhalten
+const PDF_CACHE_NAME = 'loeschstoff-academy-fzk-pdfs-v1';
+// Dateien, die beim Installieren vorab gespeichert werden (neue Dateien hier ergänzen).
+// Skripte und Styles mit genau denselben Adressen (inkl. ?v=) wie in index.html; npm test prüft das.
+// Dazu gehören alle Bilder der Anleitung (assets/hilfe, js/app-help.js); npm test prüft, dass keins fehlt.
+const ASSETS_TO_CACHE = [
+  './',
+  './index.html',
+  './manifest.json',
+  './css/styles.css?v=45',
+  './data/defaultConfig.js?v=10',
+  './data/defaultDocuments.js?v=9',
+  './data/defaultCatalogs.js?v=16',
+  './data/vehicle-rc1.js?v=1',
+  './data/vehicle-rc2.js?v=1',
+  './data/vehicle-rc3.js?v=1',
+  './data/vehicle-rc4.js?v=8',
+  './data/vehicle-rc5.js?v=3',
+  './data/vehicle-rc6.js?v=1',
+  './js/storage-validator.js?v=1',
+  './js/storage.js?v=51',
+  './js/app.js?v=101',
+  './js/app-exports.js?v=15',
+  './js/app-help.js?v=13',
+  './js/vehicle-3d.js?v=15',
+  './js/vehicle-models-rc1.js?v=1',
+  './js/vehicle-models-rc2.js?v=1',
+  './js/vehicle-models-rc3.js?v=1',
+  './js/vehicle-models-rc4.js?v=2',
+  './js/vehicle-models-rc5.js?v=1',
+  './js/vehicle-models-rc6.js?v=1',
+  './js/app-vehicles.js?v=22',
+  './js/lib/three-0.159.0.min.js',
+  './assets/geraete/alu-rings.webp',
+  './assets/geraete/area-light.webp',
+  './assets/geraete/ball-valve.webp',
+  './assets/geraete/barrier-stakes.webp',
+  './assets/geraete/barrier-tape.webp',
+  './assets/geraete/battery-fan.webp',
+  './assets/geraete/bin-bags.webp',
+  './assets/geraete/binder-cans-row.webp',
+  './assets/geraete/binder-cans-stack.webp',
+  './assets/geraete/binder-cans.webp',
+  './assets/geraete/binder-fleece.webp',
+  './assets/geraete/black-reel.webp',
+  './assets/geraete/buckets.webp',
+  './assets/geraete/cable-ties.webp',
+  './assets/geraete/chemical-gloves.webp',
+  './assets/geraete/chemical-suit-set.webp',
+  './assets/geraete/chemical-tape.webp',
+  './assets/geraete/club-hammer.webp',
+  './assets/geraete/dish-soap-bottle.webp',
+  './assets/geraete/dish-soap.webp',
+  './assets/geraete/disposable-gloves.webp',
+  './assets/geraete/drain-covers.webp',
+  './assets/geraete/drip-trays.webp',
+  './assets/geraete/duct-fan.webp',
+  './assets/geraete/duct-tape.webp',
+  './assets/geraete/ducts.webp',
+  './assets/geraete/dustpan-set.webp',
+  './assets/geraete/dustpan-sets.webp',
+  './assets/geraete/foam-head.webp',
+  './assets/geraete/foil-ducts.webp',
+  './assets/geraete/folding-basin.webp',
+  './assets/geraete/folding-signs.webp',
+  './assets/geraete/fuel-can.webp',
+  './assets/geraete/generator.webp',
+  './assets/geraete/guy-sets.webp',
+  './assets/geraete/hammer.webp',
+  './assets/geraete/light-bridge.webp',
+  './assets/geraete/light-control.webp',
+  './assets/geraete/manhole-hooks.webp',
+  './assets/geraete/mast-light.webp',
+  './assets/geraete/orange-cable.webp',
+  './assets/geraete/phase-changer.webp',
+  './assets/geraete/placeholder.webp',
+  './assets/geraete/plastic-sheet.webp',
+  './assets/geraete/pressure-hoses-b.webp',
+  './assets/geraete/pressure-hoses-c.webp',
+  './assets/geraete/rope-bags.webp',
+  './assets/geraete/rubber-boots.webp',
+  './assets/geraete/scrub-brush.webp',
+  './assets/geraete/shoe-covers.webp',
+  './assets/geraete/side-brushes.webp',
+  './assets/geraete/snow-shovel.webp',
+  './assets/geraete/spreader.webp',
+  './assets/geraete/squeegees.webp',
+  './assets/geraete/straps.webp',
+  './assets/geraete/street-brooms.webp',
+  './assets/geraete/submersible-pump-large.webp',
+  './assets/geraete/submersible-pump-small.webp',
+  './assets/geraete/sweeper.webp',
+  './assets/geraete/tripods.webp',
+  './assets/geraete/tub-trolley.webp',
+  './assets/geraete/turbo-fan.webp',
+  './assets/geraete/vacuum-kit.webp',
+  './assets/geraete/waders.webp',
+  './assets/geraete/water-ramp.webp',
+  './assets/geraete/wet-vacuum.webp',
+  './assets/geraete/yellow-reel.webp',
+  './assets/geraete/yellow-reels.webp',
+  './assets/app-logo.jpg',
+  './assets/icon-192.png',
+  './assets/icon-512.png',
+  './assets/apple-touch-icon.png',
+  './assets/hilfe/start.jpg',
+  './assets/hilfe/ueben-start.jpg',
+  './assets/hilfe/ueben-frage.jpg',
+  './assets/hilfe/gezielt-ueben.jpg',
+  './assets/hilfe/pruefung.jpg',
+  './assets/hilfe/auswertung.jpg',
+  './assets/hilfe/statistik.jpg',
+  './assets/hilfe/lernmaterial.jpg',
+  './assets/hilfe/profile.jpg',
+  './assets/hilfe/admin-einladungslink.jpg',
+  './assets/hilfe/admin-freischaltlinks.jpg',
+  './assets/hilfe/admin-fehler-melden.jpg',
+  './assets/hilfe/admin-gemeldete-fehler.jpg',
+  './assets/hilfe/dev-exporte.jpg',
+  './assets/hilfe/dev-wappen-name.jpg',
+  './assets/hilfe/dev-fragebogen.jpg',
+  './assets/hilfe/dev-pruefungsbedingungen.jpg',
+  './assets/hilfe/dev-fragenliste.jpg',
+  './assets/hilfe/dev-frage-bearbeiten.jpg',
+  './assets/hilfe/dev-zugangs-pins.jpg',
+  './assets/hilfe/dev-dokument.jpg'
+];
+
+// Prüft, ob ein Cache veraltet ist: nur frühere App-Caches mit eigenem Präfix, nie der aktuelle oder der PDF-Cache.
+function shouldDeleteCacheKey(key) {
+  return typeof key === 'string' && key.startsWith(CACHE_PREFIX) && key !== CACHE_NAME;
+}
+
+// Prüft, ob eine Datei zum Start nötig ist (Seite, Skripte, Styles, Standarddaten); Bilder und Icons nicht.
+function isCoreAsset(asset) {
+  return asset === './' || asset === './index.html' || /\.(js|css)(\?|$)/.test(asset);
+}
+
+// Speichert alle Dateien vorab. Scheitert eine Kerndatei, scheitert die ganze Installation:
+// Dann bleibt die bisherige Version mit ihrem Cache aktiv und offline nutzbar. Bilder und Icons dürfen fehlen.
+// cache: 'reload' umgeht den HTTP-Cache des Browsers, damit keine ältere Fassung gespeichert wird.
+async function precacheAssets() {
+  const cache = await caches.open(CACHE_NAME);
+  const load = (asset) => cache.add(new Request(asset, { cache: 'reload' }));
+  await Promise.all(
+    ASSETS_TO_CACHE.map((asset) => (isCoreAsset(asset) ? load(asset) : load(asset).catch(() => {})))
+  );
+}
+
+// Installieren: erst nach vollständig gespeicherten Kerndateien übernehmen. skipWaiting lässt die neue
+// Version aktiv werden, ohne dass alle Tabs geschlossen werden müssen.
+self.addEventListener('install', (event) => {
+  event.waitUntil(precacheAssets().then(() => self.skipWaiting()));
+});
+
+// Aktivieren: veraltete App-Caches löschen und bereits offene Seiten übernehmen.
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    caches.keys()
+      .then((keys) => Promise.all(keys.filter(shouldDeleteCacheKey).map((key) => caches.delete(key))))
+      .then(() => self.clients.claim())
+  );
+});
+
+// Prüft, ob eine Anfrage ein PDF unter docs/ der eigenen Seite betrifft.
+function isLocalPdfRequest(requestUrl, baseOrigin) {
+  try {
+    const parsed = new URL(requestUrl);
+    if (baseOrigin && parsed.origin !== baseOrigin) return false;
+    const pathLower = parsed.pathname.toLowerCase();
+    return pathLower.includes('/docs/') && pathLower.endsWith('.pdf');
+  } catch (e) {
+    return false;
+  }
+}
+
+// Wertet einen Range-Header wie "bytes=0-1023" aus. PDF-Betrachter laden große Dateien stückweise.
+function parseByteRange(rangeHeader, totalLength) {
+  if (!rangeHeader || typeof rangeHeader !== 'string' || !Number.isFinite(totalLength) || totalLength <= 0) {
+    return { valid: false };
+  }
+  const match = /^bytes=(\d*)-(\d*)$/i.exec(rangeHeader.trim());
+  if (!match) return { valid: false };
+
+  const startStr = match[1];
+  const endStr = match[2];
+  if (startStr === '' && endStr === '') return { valid: false };
+
+  let start;
+  let end;
+
+  // Form "bytes=-500" bedeutet: die letzten 500 Bytes der Datei
+  if (startStr === '') {
+    const suffixLength = parseInt(endStr, 10);
+    if (!Number.isFinite(suffixLength) || suffixLength <= 0) return { valid: false };
+    start = Math.max(0, totalLength - suffixLength);
+    end = totalLength - 1;
+  } else {
+    start = parseInt(startStr, 10);
+    end = endStr === '' ? totalLength - 1 : parseInt(endStr, 10);
+  }
+
+  if (!Number.isFinite(start) || !Number.isFinite(end) || start < 0 || start > end || start >= totalLength) {
+    return { valid: false };
+  }
+
+  return {
+    valid: true,
+    start,
+    end: Math.min(end, totalLength - 1)
+  };
+}
+
+// Liefert den angefragten Ausschnitt eines gespeicherten PDFs (206) oder 416 bei ungültigem Bereich.
+// Nötig, weil der Cache nur ganze Dateien zurückgibt.
+async function createRangeResponse(cachedResponse, rangeHeader) {
+  const buffer = await cachedResponse.arrayBuffer();
+  const total = buffer.byteLength;
+  const parsed = parseByteRange(rangeHeader, total);
+
+  if (!parsed.valid) {
+    return new Response(null, {
+      status: 416,
+      statusText: 'Range Not Satisfiable',
+      headers: {
+        'Content-Range': `bytes */${total}`,
+        'Accept-Ranges': 'bytes'
+      }
+    });
+  }
+
+  const sliced = buffer.slice(parsed.start, parsed.end + 1);
+  const headers = new Headers(cachedResponse.headers);
+  if (!headers.has('Content-Type')) {
+    headers.set('Content-Type', 'application/pdf');
+  }
+  headers.set('Content-Range', `bytes ${parsed.start}-${parsed.end}/${total}`);
+  headers.set('Content-Length', String(sliced.byteLength));
+  headers.set('Accept-Ranges', 'bytes');
+
+  return new Response(sliced, {
+    status: 206,
+    statusText: 'Partial Content',
+    headers
+  });
+}
+
+// Lokale PDFs: mit Netz immer die aktuelle Datei vom Server (Network-First),
+// ohne Netz die offline gespeicherte Fassung aus dem PDF-Cache.
+async function handleLocalPdfFetch(request) {
+  try {
+    return await fetch(request);
+  } catch (_) {
+    // Netz nicht erreichbar -> Offline-Fassung aus dem PDF-Cache
+  }
+  const pdfCache = await caches.open(PDF_CACHE_NAME);
+  const cachedPdf = await pdfCache.match(request.url);
+  if (cachedPdf) {
+    const rangeHeader = request.headers.get('range');
+    if (rangeHeader) {
+      return createRangeResponse(cachedPdf, rangeHeader);
+    }
+    return cachedPdf;
+  }
+  return new Response(
+    'Dieses PDF ist aktuell nicht offline gespeichert. Bitte verbinde dich mit dem Internet und tippe bei dem Dokument auf „Offline speichern“.',
+    { status: 503, statusText: 'Service Unavailable', headers: { 'Content-Type': 'text/plain; charset=utf-8' } }
+  );
+}
+
+// Prüft, ob ein Abruf die Sperr-Datei data/sperre.json betrifft (App-Sperre)
+function isAppLockRequest(requestUrl) {
+  try {
+    return /\/data\/sperre\.json$/.test(new URL(requestUrl).pathname);
+  } catch (e) {
+    return false;
+  }
+}
+
+// Prüft, ob eine Antwort im App-Cache landen darf: nur erfolgreiche eigene Dateien,
+// keine API-Aufrufe und keine Adressen mit Token, Einladung oder Freischaltung.
+function shouldCacheNetworkResponse(requestUrl, baseOrigin, response) {
+  if (!response || response.status !== 200) return false;
+  try {
+    const parsed = new URL(requestUrl);
+    if (baseOrigin && parsed.origin !== baseOrigin) return false;
+    if (parsed.pathname.includes('/api/')) return false;
+    const sensitiveParams = ['token', 'invite', 'ctoken', 'unlock'];
+    if (sensitiveParams.some((key) => parsed.searchParams.has(key))) return false;
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+// Sucht ohne Netz eine passende Antwort im App-Cache: erst genau, dann ohne Cache-Buster (?v=...),
+// bei Seitenaufrufen zuletzt index.html.
+async function matchCachedFallback(request) {
+  const cache = await caches.open(CACHE_NAME);
+  const exact = await cache.match(request);
+  if (exact) return exact;
+
+  const ignoreSearchMatch = await cache.match(request, { ignoreSearch: true });
+  if (ignoreSearchMatch) return ignoreSearchMatch;
+
+  if (request.mode === 'navigate') {
+    const indexFallback = await cache.match('./index.html');
+    if (indexFallback) return indexFallback;
+  }
+  return undefined;
+}
+
+// Alle Abrufe: PDFs gesondert, sonst Network-First. Erfolgreiche Antworten aktualisieren den Cache,
+// ohne Netz greift der Cache. Das Speichern läuft in waitUntil, damit der Browser den Service Worker
+// nicht vorher beendet; scheitert es (z. B. Speicher voll), bleibt die Antwort trotzdem gültig.
+self.addEventListener('fetch', (event) => {
+  if (event.request.method !== 'GET') return;
+
+  const baseOrigin = self.location && self.location.origin;
+  // App-Sperre nie aus dem Cache und nie hineinlegen: der Browser fragt direkt das Netz,
+  // ohne Netz scheitert der Abruf und die App nutzt den gemerkten Zustand.
+  if (isAppLockRequest(event.request.url)) return;
+
+  if (isLocalPdfRequest(event.request.url, baseOrigin)) {
+    event.respondWith(handleLocalPdfFetch(event.request));
+    return;
+  }
+
+  event.respondWith(
+    fetch(event.request)
+      .then((networkResponse) => {
+        if (shouldCacheNetworkResponse(event.request.url, baseOrigin, networkResponse)) {
+          const responseClone = networkResponse.clone();
+          event.waitUntil(
+            caches.open(CACHE_NAME)
+              .then((cache) => cache.put(event.request, responseClone))
+              .catch(() => {})
+          );
+        }
+        return networkResponse;
+      })
+      .catch(() => matchCachedFallback(event.request))
+  );
+});
