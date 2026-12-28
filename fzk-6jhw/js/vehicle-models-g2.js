@@ -3,7 +3,7 @@
  * Aufbau und Regeln: siehe Kopf von js/vehicle-models-rc4.js.
  */
 (function() {
-  const { COLORS, DEG } = window.Vehicle3D.kit;
+  const { COLORS, DEG, plate, chequer } = window.Vehicle3D.kit;
   const EXTINGUISHER = 0xd8281f;
   const CASE = 0xf2c81b; // Gelb des Stromerzeugers
   const BLUE = 0x1f6fe0;
@@ -13,14 +13,7 @@
   const GREEN = 0x4f8a3c;
   const OLIVE = 0x4c5b3a;
   const PAINT = 0xd62b20; // Rot des Fahrzeugs
-
-  // Platte aus Punkten in der Ebene x/y mit Löchern, Dicke depth um z = 0
-  function plate(b, points, depth, color, p, r, holes = []) {
-    const { T } = b;
-    const shape = new T.Shape(points.map(([x, y]) => new T.Vector2(x, y)));
-    for (const [x, y, rx, ry] of holes) shape.holes.push(new T.Path().absellipse(x, y, rx, ry, 0, Math.PI * 2, true));
-    return b.add(new T.ExtrudeGeometry(shape, { depth, bevelEnabled: false }).translate(0, 0, -depth / 2), color, p, r);
-  }
+  const DARK = 0x3a424c;
 
   // Feuerlöscher mit gewölbtem Kopf, Armatur, Aufkleber und blauem Gurt; Höhe der Flasche h
   function extinguisher(b, radius, h) {
@@ -98,15 +91,6 @@
     for (const side of [-1, 1]) b.box(0.12, 0.04, 0.03, COLORS.black, [x + side * 0.085, y, z + 0.02]);
   }
 
-  // Geriffeltes Blech: kurze schräge Striche auf einer Fläche; at rechnet (s, t) in einen Punkt um
-  function chequer(b, w, h, at, step = 0.055) {
-    for (let i = 0; i * step < w - step / 2; i++) for (let j = 0; j * step < h - step / 2; j++) {
-      const [s, t] = [(i + 0.5) * step, (j + 0.5) * step];
-      const d = (i + j) % 2 ? 0.013 : -0.013;
-      b.line(at(s - 0.013, t - d), at(s + 0.013, t + d), COLORS.aluDark);
-    }
-  }
-
   // Aufgeklappte Trittklappe, Rollladenkasten und Griffstange; nur in der eigenen Ansicht des G2, am Fahrzeug gehören sie zur Karosserie
   function bayFront(b) {
     b.box(1.27, 0.03, 0.46, PAINT, [0, -0.02, 0.84]).box(1.17, 0.006, 0.4, COLORS.steel, [0, -0.002, 0.85]);
@@ -117,18 +101,25 @@
     for (const x of [-0.58, -0.2, 0.2, 0.58]) b.box(0.05, 0.07, 0.05, COLORS.black, [x, 2.11, 0.63]).box(0.028, 0.02, 0.01, AMBER, [x, 2.13, 0.66]);
   }
 
+  // Eckprofile und Boden von G1 und G2; front zeichnet Trittklappe, Rollladenkasten und Griffstange dazu
+  function bayFrame(b, front) {
+    for (const x of [-0.625, 0.625]) b.box(0.05, 2.13, 0.06, COLORS.alu, [x, 1.065, 0.57]).box(0.04, 1.6, 0.04, COLORS.alu, [x, 1.33, -0.4]);
+    // Unten ist das Fach flacher, dahinter liegt der Fahrzeugrahmen
+    b.box(1.28, 0.02, 0.76, COLORS.steel, [0, 0.01, 0.21]).box(1.28, 0.02, 0.44, COLORS.alu, [0, 0.51, -0.38]).box(1.28, 0.51, 0.02, COLORS.alu, [0, 0.255, -0.17]);
+    chequer(b, 0.88, 0.2, (s, t) => [s - 0.6, 0.022, t + 0.36]);
+    if (front) bayFront(b);
+  }
+  window.Vehicle3D.kit.bayFrame = bayFrame; // auch für js/vehicle-models-g1.js
+
   window.Vehicle3D.addModels({
     // Innenausbau des G2: Profile, Böden, Auszüge und die rote Verkleidung unten rechts; front zeichnet Trittklappe und Rollladenkasten dazu
     'bay-g2'(b, front = false) {
       const z = 0.57;
-      for (const x of [-0.625, 0.625]) b.box(0.05, 2.13, 0.06, COLORS.alu, [x, 1.065, z]).box(0.04, 1.6, 0.04, COLORS.alu, [x, 1.33, -0.4]);
+      bayFrame(b, front);
       for (const y of [0.64, 1.02]) {
         b.box(1.2, 0.05, 0.05, COLORS.alu, [0, y, z]).line([-0.6, y, z + 0.026], [0.6, y, z + 0.026], COLORS.aluDark);
         for (const x of [-0.6, 0.27, 0.6]) b.box(0.035, 0.04, 1.1, COLORS.alu, [x, y, 0]);
       }
-      // Unten ist das Fach flacher, dahinter liegt der Fahrzeugrahmen
-      b.box(1.28, 0.02, 0.76, COLORS.steel, [0, 0.01, 0.21]).box(1.28, 0.02, 0.44, COLORS.alu, [0, 0.51, -0.38]).box(1.28, 0.51, 0.02, COLORS.alu, [0, 0.255, -0.17]);
-      chequer(b, 0.88, 0.2, (s, t) => [s - 0.6, 0.022, t + 0.36]);
       // Unten: Schiene des Stromerzeugers und rote Verkleidung mit Knopf
       b.box(0.62, 0.05, 0.7, COLORS.steel, [-0.03, 0.05, 0.18]);
       pullBar(b, -0.03, 0.055, 0.54);
@@ -146,7 +137,6 @@
       // Ladehalterungen der Warnblitzleuchten und Bedienung des Lichtmasts, fest verbaut
       for (let i = 0; i < 4; i++) b.box(0.03, 0.09, 0.09, COLORS.black, [-0.462, 1.155 + i * 0.125, 0.4]);
       b.box(0.03, 0.16, 0.07, COLORS.black, [0.605, 1.56, 0.5]).box(0.02, 0.05, 0.05, COLORS.red, [0.6, 1.42, 0.57]);
-      if (front) bayFront(b);
     },
 
     // Klappfach hinter dem rechten Hinterrad: dunkler Rahmen, Rohr für die Leitkegel, Halter für die Keile
@@ -352,6 +342,29 @@
       const stack = b.empty();
       for (let i = 0; i < (preview ? 1 : 5); i++) cone(stack, i * 0.034);
       b.merge(stack, [0, preview ? -0.24 : -0.31, 0], [0, 0, 0]);
+    },
+
+    // Steuerung der Ladebordwand: gewölbter schwarzer Kasten mit blauer Bildtafel, vier Hebeln und Schutzhaube
+    'lift-control'(b) {
+      b.box(0.3, 0.2, 0.12, COLORS.black, [0, -0.02, 0]).box(0.28, 0.23, 0.1, COLORS.black, [0, -0.02, 0]);
+      b.box(0.25, 0.185, 0.012, 0x1f7fd0, [0, -0.02, 0.06]);
+      for (const x of [-0.07, 0.07]) b.box(0.05, 0.05, 0.12, COLORS.black, [x, -0.15, -0.01]);
+      for (const x of [-1, 1]) for (const y of [0.035, -0.055]) b.cyl(0.016, 0.05, COLORS.black, [x * 0.16, y, 0.02], [0, 90, 0]).box(0.022, 0.034, 0.07, COLORS.steel, [x * 0.185, y, 0.045]);
+      // Vier Bilder: Schaltkasten und Ladebordwand in vier Stellungen, darüber der Aufbau der Wand
+      const line = (from, to) => b.line([...from, 0.067], [...to, 0.067], COLORS.white);
+      const frame = (x, y, w, h) => [[x, y], [x + w, y], [x + w, y + h], [x, y + h]].forEach((p, i, all) => line(p, all[(i + 1) % 4]));
+      [[-0.11, -0.035, 40], [0.015, -0.035, 0], [-0.11, -0.085, -25], [0.015, -0.085, 90]].forEach(([x, y, turn]) => {
+        frame(x, y, 0.038, 0.02);
+        const [px, py] = [x + 0.055, y + 0.004];
+        line([px, py], [px + 0.034 * Math.cos(turn * DEG), py + 0.034 * Math.sin(turn * DEG)]);
+        line([px, py], [px + 0.045, py]);
+      });
+      frame(0.01, 0.015, 0.045, 0.045);
+      line([0.01, 0.015], [0.055, 0.06]);
+      for (const y of [-0.098, -0.104]) line([-0.1, y], [0.1, y]);
+      // Schutzhaube
+      b.box(0.48, 0.02, 0.17, DARK, [0, 0.13, 0.03]);
+      for (const s of [-1, 1]) b.box(0.07, 0.02, 0.17, DARK, [s * 0.262, 0.108, 0.03], [0, 0, s * -40]).box(0.02, 0.09, 0.17, DARK, [s * 0.285, 0.045, 0.03]);
     },
 
     // Zwei gelbe Unterlegkeile übereinander; im Vorschaubild einer schräg

@@ -343,6 +343,23 @@
     for (let i = 0; i < count; i++) b.ring(radius, wire, color, [x, 0, (i + 0.5) * (length / count) - length / 2]);
   }
 
+  // Platte aus Punkten in der Ebene x/y mit Löchern, Dicke depth um z = 0
+  function plate(b, points, depth, color, p, r, holes = []) {
+    const { T } = b;
+    const shape = new T.Shape(points.map(([x, y]) => new T.Vector2(x, y)));
+    for (const [x, y, rx, ry] of holes) shape.holes.push(new T.Path().absellipse(x, y, rx, ry, 0, Math.PI * 2, true));
+    return b.add(new T.ExtrudeGeometry(shape, { depth, bevelEnabled: false }).translate(0, 0, -depth / 2), color, p, r);
+  }
+
+  // Geriffeltes Blech: kurze schräge Striche auf einer Fläche; at rechnet (s, t) in einen Punkt um
+  function chequer(b, w, h, at, step = 0.055) {
+    for (let i = 0; i * step < w - step / 2; i++) for (let j = 0; j * step < h - step / 2; j++) {
+      const [s, t] = [(i + 0.5) * step, (j + 0.5) * step];
+      const d = (i + j) % 2 ? 0.013 : -0.013;
+      b.line(at(s - 0.013, t - d), at(s + 0.013, t + d), COLORS.aluDark);
+    }
+  }
+
   // Gemeinsame Gerätesammlung: Name -> Zeichenfunktion, gefüllt von js/vehicle-models-*.js
   const MODELS = {};
 
@@ -519,6 +536,7 @@
       const frame = new ModelBuilder(this.T, this.style);
       if (this.unit.body) MODELS[this.unit.body](frame, alone);
       else this.buildFrame(frame);
+      if (alone && this.unit.swing) MODELS[this.unit.swing.body](frame);
       return frame;
     }
 
@@ -561,7 +579,7 @@
     // Platz der geschlossenen Kiste
     crateHome(comp) {
       const [u0, u1, v0] = comp.opening;
-      return this.toLocal(comp.face, (u0 + u1) / 2, v0 + 0.004, 0.026 + this.crateDepth(comp) / 2);
+      return this.toLocal(comp.face, (u0 + u1) / 2, v0 + 0.004, 0.026 + this.crateDepth(comp) / 2 + (comp.at || 0));
     }
 
     // Kiste, oben offen, vorn mit Griffloch
@@ -632,13 +650,14 @@
       };
     }
 
-    // Geschlossener Rollcontainer mit Beladung als ein einziges Netz
-    closedBuilder() {
+    // Geschlossener Rollcontainer mit Beladung als ein einziges Netz; swing liefert nur die Schwenkwand, sonst fehlt sie
+    closedBuilder(swing = false) {
       const { T, unit } = this;
-      const b = this.frameBuilder();
       const none = [0, 0, 0];
-      b.merge(this.panelBuilder(), none, none).merge(this.shelfBuilder(), none, none);
-      for (const comp of unit.compartments) {
+      const b = swing ? new ModelBuilder(T, this.style) : this.frameBuilder();
+      if (swing) MODELS[unit.swing.body](b);
+      else b.merge(this.panelBuilder(), none, none).merge(this.shelfBuilder(), none, none);
+      for (const comp of unit.compartments.filter((c) => Boolean(c.swing) === swing)) {
         const [u0, u1, v0] = comp.opening;
         const turn = [0, FACE_YAW[comp.face] / DEG, 0];
         if (comp.flap) b.merge(this.flapBuilder(comp), this.toLocal(comp.face, (u0 + u1) / 2, v0, 0.012).toArray(), turn);
@@ -770,7 +789,7 @@
       for (const [face, a0, a1, b0, b1] of [[comp.face, ...comp.opening], ...(comp.alsoOn || [])]) {
         const plane = new T.Mesh(new T.PlaneGeometry(a1 - a0, b1 - b0),
           new T.MeshBasicMaterial({ transparent: true, opacity: 0.45, depthWrite: false, visible: false }));
-        plane.position.copy(this.toLocal(face, (a0 + a1) / 2, (b0 + b1) / 2, -0.03));
+        plane.position.copy(this.toLocal(face, (a0 + a1) / 2, (b0 + b1) / 2, (comp.at || 0) - 0.03));
         plane.rotation.y = FACE_YAW[face];
         plane.userData.id = comp.id;
         plane.renderOrder = 5;
@@ -821,7 +840,7 @@
       const b = new ModelBuilder(T, style);
       const midU = Math.max(u0 + 0.05, Math.min(u1 - 0.05, entry.item.rest[0]));
       for (const [sx, sy] of [[-1, -1], [-1, 1], [1, -1], [1, 1]]) {
-        const from = this.toLocal(comp.face, Math.max(u0, Math.min(u1, midU + sx * wide)), sy < 0 ? v0 + 0.02 : v1 - 0.02, 0);
+        const from = this.toLocal(comp.face, Math.max(u0, Math.min(u1, midU + sx * wide)), sy < 0 ? v0 + 0.02 : v1 - 0.02, comp.at);
         const to = entry.out.p.clone().addScaledVector(right, sx * wide).add(new T.Vector3(0, sy * high, 0));
         const steps = Math.max(4, Math.round(from.distanceTo(to) / 0.045));
         for (let i = 0; i < steps; i++) {
@@ -833,7 +852,7 @@
       const shape = new T.Shape();
       [[0, -0.016], [0.2, -0.02], [0.2, -0.05], [0.32, 0], [0.2, 0.05], [0.2, 0.02], [0, 0.016]]
         .forEach(([x, y], i) => (i ? shape.lineTo(x, y) : shape.moveTo(x, y)));
-      const base = this.toLocal(comp.face, midU, v1, -0.06);
+      const base = this.toLocal(comp.face, midU, v1, (comp.at || 0) - 0.06);
       base.y = entry.out.p.y + size.y / 2 + 0.07;
       b.add(new T.ExtrudeGeometry(shape, { depth: 0.012, bevelEnabled: false }), COLORS.arrow, base.toArray(), [0, yaw / DEG - 90, 0]);
       entry.marks = b.build();
@@ -911,28 +930,30 @@
       const { comp } = this.parts.get(id);
       const [u0, u1, v0, v1] = comp.opening;
       if (front) {
-        const c = this.toLocal(comp.face, (u0 + u1) / 2, (v0 + v1) / 2, 0);
+        const c = this.toLocal(comp.face, (u0 + u1) / 2, (v0 + v1) / 2, comp.at);
         this.moveTo({ yaw: FACE_YAW[comp.face] + 0.18, pitch: 0.1, x: c.x, y: c.y, z: c.z, dist: Math.max(2.6, this.fitDistance(0.5)) });
         return;
       }
       // Ausschnitt aus der Größe des Fachs, bei langen oder vielen Geräten aus den Daten
-      const [u, v, radius] = comp.view || [(u0 + u1) / 2, (v0 + v1) / 2 + 0.2, 0.32 + (u1 - u0) * 0.55];
-      const p = this.toLocal(comp.face, u, v, -0.28);
-      this.moveTo({ yaw: FACE_YAW[comp.face] + (this.unit.bay ? 0.3 : 0.5), pitch: 0.16, x: p.x, y: p.y, z: p.z, dist: this.fitDistance(radius) });
+      const [u, v, radius, turn = 0.5 / DEG] = comp.view || [(u0 + u1) / 2, (v0 + v1) / 2 + 0.2, 0.32 + (u1 - u0) * 0.55];
+      const p = this.toLocal(comp.face, u, v, (comp.at || 0) - 0.28);
+      this.moveTo({ yaw: FACE_YAW[comp.face] + turn * DEG, pitch: 0.16, x: p.x, y: p.y, z: p.z, dist: this.fitDistance(radius) });
     }
 
     // Ganzer Container von schräg vorn, ein Gerätefach im Fahrzeug fast gerade
     resetView() {
-      this.moveTo({ yaw: this.unit.bay ? 0.25 : 0.6, pitch: 0.2, ...this.wholeView(this.unit.bay ? 1.2 : 1.08) });
+      this.moveTo({ yaw: this.unit.yaw ?? 0.6, pitch: 0.2, ...this.wholeView(this.unit.bay ? 1.2 : 1.08) });
     }
 
     // Mitte und Abstand für den ganzen Container; radius gilt für die Maße des RC4 und wächst mit der Größe
     wholeView(radius) {
-      const { width, depth } = this.unit.size;
+      const { width } = this.unit.size;
+      const reach = this.unit.swing ? 0.5 : 0; // Platz für die Schwenkwand vor dem Fach
+      const depth = this.unit.size.depth + reach;
       const height = this.top;
       // Flache Container füllen im Hochformat die Breite, deshalb zählt auch die Grundfläche allein
       const scale = Math.max(Math.hypot(width, height, depth) / Math.hypot(1.2, 1.65, 0.8), Math.hypot(width, depth) / Math.hypot(1.2, 0.8));
-      return { x: 0, y: 0.93 * height / 1.65, z: 0, dist: this.fitDistance(radius * scale) };
+      return { x: 0, y: 0.93 * height / 1.65, z: reach / 2, dist: this.fitDistance(radius * scale) };
     }
 
     // Ganzer Container von der Seite, auf der man gerade steht; wide lässt Platz für ausgefahrene Geräte
@@ -1283,10 +1304,20 @@
       const door = this.doors.get(area.id);
       if (door.bay) return;
       const { x, y, z, turn, unit } = area.bay;
-      door.bay = new UnitDrawing(this.T, unit, this.style).closedBuilder().build();
+      const drawing = new UnitDrawing(this.T, unit, this.style);
+      door.bay = drawing.closedBuilder().build();
       door.bay.position.set(x, y, z);
       door.bay.rotation.y = turn * DEG;
       door.bay.visible = false;
+      if (unit.swing) {
+        // Schwenkwand dreht sich um ihre Säule bei x, z
+        door.swing = new this.T.Group();
+        door.swing.position.set(unit.swing.x, 0, unit.swing.z);
+        const wall = drawing.closedBuilder(true).build();
+        wall.position.set(-unit.swing.x, 0, -unit.swing.z);
+        door.swing.add(wall);
+        door.bay.add(door.swing);
+      }
       this.root.add(door.bay);
     }
 
@@ -1371,6 +1402,8 @@
         const t = Math.max(0, Math.min(1, door.t));
         door.leaves.forEach(({ object, move }) => move(object, t));
         if (door.bay) door.bay.visible = t > 0.005;
+        // Die Schwenkwand folgt erst, wenn der Rollladen halb offen ist
+        if (door.swing) door.swing.rotation.y = (Math.max(0, t * 2 - 1) - 1) * 90 * DEG;
       });
       return false;
     }
@@ -1423,7 +1456,7 @@
     preview,
     addModels,
     addVehicle,
-    kit: { COLORS, DEG, coil, windings }, // Hilfen zum Zeichnen der Geräte
+    kit: { COLORS, DEG, coil, windings, plate, chequer }, // Hilfen zum Zeichnen der Geräte
     get modelNames() { return Object.keys(MODELS); },
     get vehicleNames() { return Object.keys(VEHICLES); },
     // Lädt Three.js bei Bedarf und baut die Bühne im Element host auf; unit ist ein Rollcontainer oder ein ganzes Fahrzeug

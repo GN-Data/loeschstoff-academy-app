@@ -5,6 +5,7 @@
   title: 'G2 Beifahrerseite',
   vehicle: 'Gerätewagen',
   bay: true,
+  yaw: 0.25,
   infosUnverified: true,
   size: { width: 1.3, height: 2.15, depth: 1.2 },
   body: 'bay-g2',
@@ -15,7 +16,7 @@
   shelves: [[-0.65, 0.65, 2.15, -0.6, 0.6]],
   compartments: [
     {
-      id: 'G2_1', name: 'Auszug oben links', face: 'A', opening: [0.05, 0.49, 1.1, 1.66], view: [0.55, 1.42, 0.86],
+      id: 'G2_1', name: 'Auszug oben links', face: 'A', opening: [0.05, 0.49, 1.1, 1.66], view: [0.55, 1.42, 0.86, 17],
       items: [
         { name: 'Feuerlöscher AB Schaum 6 l', count: 1, model: 'extinguisher-foam',
           info: 'Für brennbare feste Stoffe wie Holz und Papier (Brandklasse A) und für brennbare Flüssigkeiten (Brandklasse B).',
@@ -58,7 +59,7 @@
       ]
     },
     {
-      id: 'G2_4', name: 'Schublade Mitte', face: 'A', opening: [0.05, 0.95, 0.68, 0.92], box: 1.08, view: [0.4, 1.0, 1.08],
+      id: 'G2_4', name: 'Schublade Mitte', face: 'A', opening: [0.05, 0.95, 0.68, 0.92], box: 1.08, view: [0.4, 1.0, 1.08, 17],
       items: [
         { name: 'Stab-Fast-System', count: 1, model: 'support-bag',
           info: 'Stützen zum Stabilisieren, zum Beispiel für ein verunfalltes Fahrzeug. Sie liegen in der gelben Tasche.',
@@ -93,7 +94,7 @@
       ]
     },
     {
-      id: 'G2_5', name: 'Rechts', face: 'A', opening: [0.97, 1.24, 0.56, 1.0], view: [1.1, 0.9, 0.78],
+      id: 'G2_5', name: 'Rechts', face: 'A', opening: [0.97, 1.24, 0.56, 1.0], view: [1.1, 0.9, 0.78, 17],
       items: [
         { name: 'Teleskop-Dreibeinstativ 4,7 m', count: 1, model: 'tripod-single',
           info: 'Standfuß für Beleuchtung. Die drei Beine ganz spreizen, die Mitte lässt sich nach oben ausziehen. So leuchtet das Licht von oben und blendet weniger. Das Stativ wird immer abgespannt.',

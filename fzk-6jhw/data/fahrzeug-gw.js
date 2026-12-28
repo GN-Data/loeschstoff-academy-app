@@ -29,7 +29,7 @@
       title: 'Heck mit Rollcontainern',
       ready: true,
       lift: true,
-      info: 'Vorn oben über den Rollcontainern liegt der Alkoven, er ist leer. Die Ladebordwand wird mit der roten Kabelfernbedienung bewegt, die rechts über dem RC3 hängt, oder von außen an der Klappe hinter dem rechten Hinterrad.',
+      info: 'Vorn oben über den Rollcontainern liegt der Alkoven, er ist leer. Die Ladebordwand wird mit der roten Kabelfernbedienung bewegt, die rechts über dem RC3 hängt, oder von außen im Klappfach hinter dem rechten Hinterrad. Vorher muss sie im Fahrerhaus freigegeben werden.',
       view: { yaw: 1.32, pitch: 0.2, box: [1.3, 4.5, 0.9, 3.3, -1.25, 1.25] },
       ghostView: { yaw: 1.2, pitch: 0.72, box: [0.7, 3.9, 1, 3.2, -1.25, 1.25] },
       planes: [['D', 0.02, 2.48, 1.05, 3.3], ['A', 4.5, 7.25, 1, 3.3], ['B', 0.15, 2.9, 1, 3.3]],
@@ -45,9 +45,11 @@
     {
       id: 'G1',
       title: 'Gerätefach Fahrerseite',
-      ready: false,
-      view: { yaw: -0.25, pitch: 0.1, box: [-0.8, 0.9, 0.35, 3.3, 0.6, 1.25] },
-      planes: [['A', 3, 4.48, 0.4, 3.3]]
+      ready: true,
+      info: 'Der Rollladen läuft nach oben. Die Klappe darunter wird als Tritt heruntergeklappt. Danach lässt sich die Schwenkwand mit den Werkzeugen nach außen drehen.',
+      view: { yaw: -0.45, pitch: 0.12, box: [-0.75, 1.1, 0.3, 2.8, 0.9, 2.2] },
+      planes: [['A', 3, 4.48, 0.4, 3.3]],
+      bay: { id: 'G1', x: 0.085, y: 0.47, z: 0.64, turn: 0 }
     },
     {
       id: 'G2',
@@ -62,7 +64,7 @@
       id: 'Klappfach',
       title: 'Rechts hinter dem Hinterrad',
       ready: true,
-      info: 'Klappe hinter dem rechten Hinterrad, sie geht nach oben auf. Von hier aus lässt sich auch die Ladebordwand bedienen.',
+      info: 'Klappe hinter dem rechten Hinterrad, sie geht nach oben auf. Links im Fach sitzt die Steuerung der Ladebordwand. Sie muss vorher im Fahrerhaus freigegeben werden.',
       view: { yaw: 3.39, pitch: 0.05, box: [1.8, 3.5, 0.2, 1.5, -1.7, -0.9] },
       planes: [['B', 0.35, 1.8, 0.4, 0.98]],
       bay: { id: 'Klappfach', x: 2.64, y: 0.43, z: -0.94, turn: 180 }

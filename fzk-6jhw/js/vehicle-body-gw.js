@@ -3,7 +3,7 @@
  * Maße in Metern: Länge 7,40, Breite 2,50, Höhe 3,35; alles andere ist nach Fotos geschätzt.
  * x von der Front (-3,7) zum Heck (+3,7), y ab Straße, z zur Fahrerseite (+) und Beifahrerseite (-).
  * Getrennte Teile, damit die Bühne sie getrennt bewegen oder durchsichtig machen kann:
- * base (Kabine, Fahrgestell, Vorderteil mit G1), doors (Rollladen und Klappen, die aufgehen), shell (Wände und Dach des GR), title (Schriftzug über beiden), inside (Innenraum des GR), lift (Ladebordwand).
+ * base (Kabine, Fahrgestell, Vorderteil), doors (Rollladen und Klappen, die aufgehen), shell (Wände und Dach des GR), title (Schriftzug über beiden), inside (Innenraum des GR), lift (Ladebordwand).
  */
 (function() {
   const { COLORS, DEG } = window.Vehicle3D.kit;
@@ -491,8 +491,9 @@
       b.box(0.36, 0.1, 0.05, DARK, [3.42, 0.74, side * 0.64], [0, 0, 35]).cyl(0.05, 0.09, COLORS.black, [3.55, 0.9, side * 0.82]);
       b.box(0.05, 0.2, 0.03, RED, [3.58, 0.97, side * 0.72]).box(0.05, 0.2, 0.03, RED, [3.58, 0.97, side * 0.58]).cyl(0.02, 0.2, COLORS.steel, [3.58, 0.91, side * 0.65]);
     }
-    // Bodenplatte des Aufbaus mit Aussparung für G2
-    b.box(REAR - BOX, 0.08, 1.62, DARK, [(REAR + BOX) / 2, 0.93, 0.39]).box(REAR - 0.75, 0.08, 0.78, DARK, [(REAR + 0.75) / 2, 0.93, -0.81]).box(0.12, 0.08, 0.78, DARK, [-0.64, 0.93, -0.81]);
+    // Bodenplatte des Aufbaus mit Aussparungen für G1 und G2
+    b.box(REAR - BOX, 0.08, 0.84, DARK, [(REAR + BOX) / 2, 0.93, 0]);
+    for (const z of [-0.81, 0.81]) b.box(REAR - 0.75, 0.08, 0.78, DARK, [(REAR + 0.75) / 2, 0.93, z]).box(0.12, 0.08, 0.78, DARK, [-0.64, 0.93, z]);
     b.box(0.03, 0.11, 2.46, RED, [REAR, 0.985, 0]).box(0.034, 0.05, 2.42, YELLOW, [REAR + 0.002, 0.965, 0]);
   }
 
@@ -503,23 +504,26 @@
     drawCabSteps(b);
     drawMast(b);
     drawChassis(b);
-    // Vorderer Teil des Aufbaus: Kern mit Aussparung für G2, oben für den Alkoven kürzer
+    // Vorderer Teil des Aufbaus: Kern mit Aussparungen für G1 und G2, oben für den Alkoven kürzer
     const mid = (GR + BOX) / 2;
     const [bay0, bay1, bayTop] = [-0.57, 0.74, 2.64];
     const inner = HALF - 0.04;
     const core = (x0, x1, y0, y1, z0, z1) => b.box(x1 - x0, y1 - y0, z1 - z0, RED, [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2]);
-    core(BOX + 0.01, GR - 0.01, 1, 2.42, -0.04, inner);
-    core(BOX + 0.01, bay0, 1, 2.42, -inner, -0.04);
-    core(bay1, GR - 0.01, 1, 2.42, -inner, -0.04);
-    core(BOX + 0.01, 0.31, 2.42, TOP - 0.02, -0.04, inner);
-    core(BOX + 0.01, 0.31, bayTop, TOP - 0.02, -inner, -0.04);
-    // Glatte Außenwände ohne Fuge zur Wand des GR, auf der Beifahrerseite mit Öffnung für G2; nur unter dem Schriftzug sitzt eine Naht
+    core(BOX + 0.01, GR - 0.01, 1, 2.42, -0.04, 0.04);
+    core(BOX + 0.01, 0.31, 2.42, TOP - 0.02, -0.04, 0.04);
+    for (const [z0, z1] of [[-inner, -0.04], [0.04, inner]]) {
+      core(BOX + 0.01, bay0, 1, 2.42, z0, z1);
+      core(bay1, GR - 0.01, 1, 2.42, z0, z1);
+      core(BOX + 0.01, 0.31, bayTop, TOP - 0.02, z0, z1);
+    }
+    // Glatte Außenwände ohne Fuge zur Wand des GR, mit Öffnungen für G1 und G2; nur unter dem Schriftzug sitzt eine Naht
     const wall = (x0, x1, y0, y1, z) => b.add(new b.T.BoxGeometry(x1 - x0, y1 - y0, 0.04), RED, [(x0 + x1) / 2, (y0 + y1) / 2, z * (HALF - 0.02)], undefined, false);
-    wall(BOX, GR, 0.9, TOP, 1);
-    wall(BOX, bay0, 0.9, bayTop, -1);
-    wall(bay1, GR, 0.9, bayTop, -1);
-    wall(BOX, GR, bayTop, TOP, -1);
-    for (const z of [-1, 1]) b.line([GR, SILL, z * (HALF + 0.001)], [GR, 2.72, z * (HALF + 0.001)]);
+    for (const z of [-1, 1]) {
+      wall(BOX, bay0, 0.9, bayTop, z);
+      wall(bay1, GR, 0.9, bayTop, z);
+      wall(BOX, GR, bayTop, TOP, z);
+      b.line([GR, SILL, z * (HALF + 0.001)], [GR, 2.72, z * (HALF + 0.001)]);
+    }
     strips(b, BOX, -0.55, 0.4, 0.9, RED, HALF - 0.02, 0.04);
     strips(b, 0.72, 0.99, 0.44, 0.9, RED, HALF - 0.02, 0.04);
     b.box(GR - BOX, 0.03, HALF * 2, RED, [mid, TOP - 0.015, 0]);
@@ -527,9 +531,6 @@
     reflex(b, BOX + 0.075, GR, TOP - 0.08, TOP - 0.02, HALF + 0.004);
     strips(b, 0.36, 0.6, TOP - 0.135, TOP - 0.095, DARK, HALF + 0.01, 0.03);
     drawShutterFrames(b);
-    drawShutter(b, 1);
-    drawShutterBar(b, 1);
-    drawStep(b, 1);
     drawRearFlap(b, 1);
     // Ladedose vorn am Aufbau, Fahrerseite
     b.box(0.03, 0.2, 0.14, COLORS.steel, [BOX - 0.015, 1.3, 1.12]).box(0.05, 0.07, 0.07, BLUE, [BOX - 0.04, 1.27, 1.12]).box(0.03, 0.02, 0.02, 0x37d67a, [BOX - 0.03, 1.36, 1.09]);
@@ -642,12 +643,14 @@
   }
 
   // Teile, die beim Öffnen eines Bereichs aufgehen, mit Scharnier und Bewegung (t von 0 bis 1)
+  const bayDoors = (side) => [
+    { draw: (b) => drawShutter(b, side, SHUTTER_TOP), hinge: [0, SHUTTER_TOP, 0], move: (object, t) => { object.scale.y = 1 - 0.97 * t; } },
+    { draw: (b) => drawShutterBar(b, side), hinge: [0, 0, 0], move: (object, t) => { object.position.y = t * 1.62; } },
+    { draw: (b) => drawStep(b, side, STEP_HINGE, side * HALF), hinge: [0, STEP_HINGE, side * HALF], move: (object, t) => { object.rotation.x = side * t * 90 * DEG; } }
+  ];
   const DOORS = {
-    G2: [
-      { draw: (b) => drawShutter(b, -1, SHUTTER_TOP), hinge: [0, SHUTTER_TOP, 0], move: (object, t) => { object.scale.y = 1 - 0.97 * t; } },
-      { draw: (b) => drawShutterBar(b, -1), hinge: [0, 0, 0], move: (object, t) => { object.position.y = t * 1.62; } },
-      { draw: (b) => drawStep(b, -1, STEP_HINGE, -HALF), hinge: [0, STEP_HINGE, -HALF], move: (object, t) => { object.rotation.x = -t * 90 * DEG; } }
-    ],
+    G1: bayDoors(1),
+    G2: bayDoors(-1),
     Klappfach: [
       { draw: (b) => drawRearFlap(b, -1, 0.95, -HALF), hinge: [0, 0.95, -HALF], move: (object, t) => { object.rotation.x = t * 115 * DEG; } }
     ]
