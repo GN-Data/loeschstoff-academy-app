@@ -4,7 +4,6 @@
  */
 (function() {
   const { COLORS, DEG, plate, chequer, bayFrame, windings, coil, cloth } = window.Vehicle3D.kit;
-  const PAINT = 0xd62b20; // Rot des Fahrzeugs
   const LIME = 0xb9d532;
   const SAW = 0xf26a1b; // Orange der Motorsäge und ihres Zubehörs
   const NAVY = 0x24408f; // Dunkelblau des Rettungssatzes
@@ -49,8 +48,8 @@
   function sling(b, x, y, z, color, length = 0.36) {
     const loop = (half, wide, r, dy) => {
       const points = [];
-      for (let i = 0; i <= 32; i++) {
-        const t = i / 32 * Math.PI * 2;
+      for (let i = 0; i <= 16; i++) {
+        const t = i / 16 * Math.PI * 2;
         const side = Math.abs(Math.cos(t)) ** 0.45 * Math.sign(Math.cos(t));
         points.push([x + side * half, y + dy, z + Math.sin(t) * wide]);
       }

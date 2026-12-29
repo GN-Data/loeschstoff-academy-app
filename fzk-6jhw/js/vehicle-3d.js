@@ -17,6 +17,9 @@
     ochre: 0xe0b03c, crate: 0x9aa5af, foil: 0xeef4f8, tire: 0x8c98a4, arrow: 0x5cb8ff
   };
 
+  const SHARP = Math.min(window.devicePixelRatio || 1, 2); // Bildpunkte je CSS-Pixel im Stillstand
+  let motionRatio = SHARP; // in Bewegung; sinkt, wenn das Gerät nicht flüssig zeichnet
+
   let threePromise = null;
 
   // Lädt Three.js genau einmal; nach einem Fehler ist ein neuer Versuch möglich
@@ -58,13 +61,8 @@
         fragmentShader: `
           uniform float opacity; uniform float marked;
           varying vec3 vColor; varying vec3 vNormal; varying vec3 vPos; varying vec3 vView;
-          float hash(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
-          float noise(vec3 p) {
-            vec3 i = floor(p), f = fract(p);
-            f = f * f * (3.0 - 2.0 * f);
-            return mix(mix(mix(hash(i), hash(i + vec3(1,0,0)), f.x), mix(hash(i + vec3(0,1,0)), hash(i + vec3(1,1,0)), f.x), f.y),
-                       mix(mix(hash(i + vec3(0,0,1)), hash(i + vec3(1,0,1)), f.x), mix(hash(i + vec3(0,1,1)), hash(i + vec3(1,1,1)), f.x), f.y), f.z);
-          }
+          // Wolken aus drei Wellen; echtes Rauschen wäre auf Handys zu langsam
+          float cloud(vec3 p) { return 0.5 + 0.5 * sin(p.x + 1.7 * sin(p.y)) * sin(p.y + 1.7 * sin(p.z)) * sin(p.z + 1.7 * sin(p.x)); }
           void main() {
             vec3 n = normalize(vNormal) * (gl_FrontFacing ? 1.0 : -1.0);
             vec3 light = normalize(vec3(-0.55, 0.72, 0.62));
@@ -72,7 +70,7 @@
             float lit = smoothstep(0.52, 0.60, d);
             float dark = 1.0 - smoothstep(0.16, 0.26, d);
             // Aquarell: leicht wolkiger Farbauftrag
-            vec3 c = vColor * (0.95 + 0.10 * noise(vPos * 9.0));
+            vec3 c = vColor * (0.95 + 0.10 * cloud(vPos * 14.0));
             vec3 shade = c * vec3(0.60, 0.64, 0.76);
             c = mix(c * 0.92, min(c * 1.06 + 0.05, 1.0), lit);
             c = mix(c, shade, dark);
@@ -116,21 +114,22 @@
       lines: () => new T.ShaderMaterial({
         side: T.DoubleSide,
         transparent: true,
-        vertexColors: true,
         uniforms: { opacity: { value: 1 }, screen, pixel },
         vertexShader: `
           uniform vec2 screen; uniform float pixel;
-          attribute vec3 other; attribute vec2 pen;
+          attribute vec3 from; attribute vec3 to; attribute vec3 ink;
           varying vec3 vColor;
           void main() {
-            vColor = color;
-            // Ein Tausendstel näher an der Kamera, damit der Strich vor seiner eigenen Fläche liegt
-            vec4 a = projectionMatrix * vec4((modelViewMatrix * vec4(position, 1.0)).xyz * 0.999, 1.0);
-            vec4 b = projectionMatrix * vec4((modelViewMatrix * vec4(other, 1.0)).xyz * 0.999, 1.0);
+            vColor = ink;
+            // position.x: Ende des Strichs, position.y: Seite. Ein Tausendstel näher an der Kamera, damit der Strich vor seiner eigenen Fläche liegt
+            vec3 here = mix(from, to, position.x), there = mix(to, from, position.x);
+            vec4 a = projectionMatrix * vec4((modelViewMatrix * vec4(here, 1.0)).xyz * 0.999, 1.0);
+            vec4 b = projectionMatrix * vec4((modelViewMatrix * vec4(there, 1.0)).xyz * 0.999, 1.0);
+            float weight = ink.r < 0.11 ? 0.85 : 0.6; // Tusche ist kräftiger als farbige Hilfslinien
             vec2 dir = (b.xy / b.w - a.xy / a.w) * screen;
             dir = length(dir) > 0.0001 ? normalize(dir) : vec2(1.0, 0.0);
-            float press = 0.85 + 0.35 * sin(position.x * 41.0 + position.y * 37.0 + position.z * 29.0);
-            vec2 shift = vec2(-dir.y, dir.x) * pen.x * pen.y * press - dir * 0.6;
+            float press = 0.85 + 0.35 * sin(here.x * 41.0 + here.y * 37.0 + here.z * 29.0);
+            vec2 shift = vec2(-dir.y, dir.x) * position.y * weight * press - dir * 0.6;
             a.xy += shift * pixel * 2.0 / screen * a.w;
             gl_Position = a;
           }`,
@@ -144,62 +143,88 @@
     return new T.Color().setHex(hex, T.LinearSRGBColorSpace);
   }
 
+  // Verschiebung p und Drehung r (Grad) als Matrix
+  function placed(T, p, r, scale = [1, 1, 1]) {
+    return new T.Matrix4().compose(new T.Vector3(...p),
+      new T.Quaternion().setFromEuler(new T.Euler(...r.map((v) => v * DEG))), new T.Vector3(...scale));
+  }
+
+  // Hängt Punkte oder Richtungen (w = 0) mit der Matrix umgerechnet an target an; ausgeschrieben, weil das beim Laden am meisten Zeit kostet
+  function append(target, list, { elements: e }, w = 1) {
+    for (let i = 0; i < list.length; i += 3) {
+      const x = list[i], y = list[i + 1], z = list[i + 2];
+      const a = e[0] * x + e[4] * y + e[8] * z + e[12] * w;
+      const b = e[1] * x + e[5] * y + e[9] * z + e[13] * w;
+      const c = e[2] * x + e[6] * y + e[10] * z + e[14] * w;
+      const size = w ? 1 : Math.sqrt(a * a + b * b + c * c) || 1;
+      target.push(a / size, b / size, c / size);
+    }
+  }
+
+  const SHAPES = new Map(); // Maße -> Grundkörper: Gleiche Körper werden nur einmal berechnet
+  const DRAWN = new Map(); // Gerät -> fertig gezeichneter Baukasten
+
+  // Punkte, Richtungen, Dreiecke und Kanten einer Form
+  function shapeOf(T, geometry, edges = true) {
+    const { position, normal } = geometry.attributes;
+    return {
+      pos: position.array, nor: normal.array, idx: geometry.index?.array || position.array.map((_, i) => i).subarray(0, position.count),
+      edges: edges ? new T.EdgesGeometry(geometry, 40).attributes.position.array : []
+    };
+  }
+
   // Sammelt Grundkörper und verschmilzt sie zu wenigen Netzen, damit auch schwächere Handys flüssig zeichnen
   class ModelBuilder {
     constructor(T, style) {
-      Object.assign(this, { T, style, pos: [], nor: [], col: [], steady: [], linePos: [], lineCol: [], decals: [] });
+      Object.assign(this, { T, style, pos: [], nor: [], idx: [], col: [], steady: [], linePos: [], lineCol: [], decals: [] });
     }
 
     // Fügt eine Form an Position p mit Drehung r (Grad) hinzu; steady zeichnet den Umriss gleichmäßig stark
-    add(geometry, color, p = [0, 0, 0], r = [0, 0, 0], edges = true, steady = false) {
-      const { T } = this;
-      const matrix = new T.Matrix4().compose(
-        new T.Vector3(...p),
-        new T.Quaternion().setFromEuler(new T.Euler(r[0] * DEG, r[1] * DEG, r[2] * DEG)),
-        new T.Vector3(1, 1, 1)
-      );
-      const flat = (geometry.index ? geometry.toNonIndexed() : geometry.clone()).applyMatrix4(matrix);
-      const c = inkColor(T, color);
-      for (const v of flat.attributes.position.array) this.pos.push(v);
-      for (const v of flat.attributes.normal.array) this.nor.push(v);
-      for (let i = 0; i < flat.attributes.position.count; i++) {
-        this.col.push(c.r, c.g, c.b);
-        this.steady.push(steady ? 1 : 0);
-      }
-      if (edges) {
-        const edge = new T.EdgesGeometry(geometry, 40).applyMatrix4(matrix);
-        const ink = inkColor(T, INK);
-        for (const v of edge.attributes.position.array) this.linePos.push(v);
-        for (let i = 0; i < edge.attributes.position.count; i++) this.lineCol.push(ink.r, ink.g, ink.b);
-        edge.dispose();
-      }
-      flat.dispose();
-      geometry.dispose();
+    add(geometry, color, p, r, edges = true, steady = false) {
+      return this.put(shapeOf(this.T, geometry, edges), color, p, r, undefined, steady);
+    }
+
+    // Wie add, aber mit einem gemerkten Grundkörper; make erzeugt ihn beim ersten Mal
+    addShape(key, make, color, p, r, edges, scale) {
+      if (!SHAPES.has(key)) SHAPES.set(key, shapeOf(this.T, make(), edges));
+      return this.put(SHAPES.get(key), color, p, r, scale);
+    }
+
+    put({ pos, nor, idx, edges }, color, p = [0, 0, 0], r = [0, 0, 0], scale, steady = false) {
+      const matrix = placed(this.T, p, r, scale);
+      const first = this.pos.length / 3;
+      for (const i of idx) this.idx.push(first + i);
+      append(this.pos, pos, matrix);
+      append(this.nor, nor, matrix, 0);
+      append(this.linePos, edges, matrix);
+      const c = inkColor(this.T, color);
+      const ink = inkColor(this.T, INK);
+      for (let i = 0; i < pos.length; i += 3) { this.col.push(c.r, c.g, c.b); this.steady.push(steady ? 1 : 0); }
+      for (let i = 0; i < edges.length; i += 6) this.lineCol.push(ink.r, ink.g, ink.b);
       return this;
     }
 
-    box(w, h, d, color, p, r) { return this.add(new this.T.BoxGeometry(w, h, d), color, p, r); }
+    box(w, h, d, color, p, r) { return this.addShape('box', () => new this.T.BoxGeometry(1, 1, 1), color, p, r, true, [w, h, d]); }
 
     // Zylinder oder Rohrstück entlang der z-Achse
-    cyl(radius, length, color, p, r = [0, 0, 0], opts = {}) {
-      const g = new this.T.CylinderGeometry(opts.front ?? radius, radius, length, opts.seg || 28, 1, Boolean(opts.open));
-      return this.add(g.rotateX(Math.PI / 2), color, p, r);
+    cyl(radius, length, color, p, r, { front = radius, seg = radius < 0.02 ? 14 : 28, open = false } = {}) {
+      return this.addShape(['cyl', radius, length, front, seg, open].join(), () => new this.T.CylinderGeometry(front, radius, length, seg, 1, open).rotateX(Math.PI / 2), color, p, r);
     }
 
     ring(radius, tube, color, p, r, arc = Math.PI * 2) {
-      return this.add(new this.T.TorusGeometry(radius, tube, 6, 32, arc), color, p, r, false);
+      return this.addShape(['ring', radius, tube, arc].join(), () => new this.T.TorusGeometry(radius, tube, tube < 0.012 ? 5 : 6, radius < 0.06 ? 18 : 28, arc), color, p, r, false);
     }
 
     // Rohr oder Kabel durch mehrere Punkte
     tube(points, radius, color, closed = false) {
       const curve = new this.T.CatmullRomCurve3(points.map((q) => new this.T.Vector3(...q)), closed, 'catmullrom', 0.3);
-      return this.add(new this.T.TubeGeometry(curve, points.length * 7, radius, 8, closed), color, undefined, undefined, false);
+      return this.add(new this.T.TubeGeometry(curve, Math.min(points.length * 7, 40 + points.length * 2), radius, radius < 0.012 ? 6 : 8, closed), color, undefined, undefined, false);
     }
 
     line(a, b, color = INK) {
       const c = inkColor(this.T, color);
       this.linePos.push(...a, ...b);
-      this.lineCol.push(c.r, c.g, c.b, c.r, c.g, c.b);
+      this.lineCol.push(c.r, c.g, c.b);
       return this;
     }
 
@@ -212,31 +237,16 @@
       return this;
     }
 
-    // Macht aus jeder Linie ein Viereck: pen = [Seite, halbe Breite]; Tusche ist kräftiger als farbige Hilfslinien
+    // Jede Linie ist ein Viereck, das die Grafikkarte aus Anfang, Ende und Farbe selbst aufspannt
     strokeGeometry() {
-      const { T, linePos, lineCol } = this;
-      const position = [], other = [], color = [], pen = [], index = [];
-      const ink = inkColor(T, INK);
-      for (let i = 0; i < linePos.length; i += 6) {
-        const a = linePos.slice(i, i + 3);
-        const b = linePos.slice(i + 3, i + 6);
-        const c = lineCol.slice(i, i + 3);
-        const half = Math.abs(c[0] - ink.r) < 0.01 && Math.abs(c[2] - ink.b) < 0.01 ? 0.85 : 0.6;
-        const n = position.length / 3;
-        for (const [from, to, side] of [[a, b, 1], [a, b, -1], [b, a, -1], [b, a, 1]]) {
-          position.push(...from);
-          other.push(...to);
-          color.push(...c);
-          pen.push(side, half);
-        }
-        index.push(n, n + 1, n + 2, n + 2, n + 1, n + 3);
-      }
-      const geometry = new T.BufferGeometry();
-      geometry.setAttribute('position', new T.Float32BufferAttribute(position, 3));
-      geometry.setAttribute('other', new T.Float32BufferAttribute(other, 3));
-      geometry.setAttribute('color', new T.Float32BufferAttribute(color, 3));
-      geometry.setAttribute('pen', new T.Float32BufferAttribute(pen, 2));
-      geometry.setIndex(index);
+      const { T } = this;
+      const geometry = new T.InstancedBufferGeometry();
+      geometry.setAttribute('position', new T.Float32BufferAttribute([0, 1, 0, 0, -1, 0, 1, -1, 0, 1, 1, 0], 3));
+      geometry.setIndex([0, 1, 2, 2, 1, 3]);
+      const ends = new T.InstancedInterleavedBuffer(new Float32Array(this.linePos), 6);
+      geometry.setAttribute('from', new T.InterleavedBufferAttribute(ends, 3, 0));
+      geometry.setAttribute('to', new T.InterleavedBufferAttribute(ends, 3, 3));
+      geometry.setAttribute('ink', new T.InstancedBufferAttribute(new Float32Array(this.lineCol), 3));
       return geometry;
     }
 
@@ -256,10 +266,7 @@
 
     // Aufkleber: paint zeichnet auf eine durchsichtige Fläche von w × h Metern mit der Mitte p
     decal(w, h, paint, p, r = [0, 0, 0]) {
-      const { T } = this;
-      const matrix = new T.Matrix4().compose(new T.Vector3(...p),
-        new T.Quaternion().setFromEuler(new T.Euler(...r.map((v) => v * DEG))), new T.Vector3(1, 1, 1));
-      this.decals.push({ w, h, paint, matrix });
+      this.decals.push({ w, h, paint, matrix: placed(this.T, p, r) });
       return this;
     }
 
@@ -292,6 +299,7 @@
         sums.set(key, sum);
       }
       const hull = new T.BufferGeometry();
+      hull.setIndex(geometry.index);
       hull.setAttribute('position', geometry.attributes.position);
       hull.setAttribute('steady', geometry.attributes.steady);
       hull.setAttribute('normal', new T.Float32BufferAttribute(keys.flatMap((key, i) => {
@@ -306,6 +314,7 @@
       const { T, style } = this;
       const group = new T.Group();
       const geometry = new T.BufferGeometry();
+      geometry.setIndex(this.idx);
       geometry.setAttribute('position', new T.Float32BufferAttribute(this.pos, 3));
       geometry.setAttribute('normal', new T.Float32BufferAttribute(this.nor, 3));
       geometry.setAttribute('color', new T.Float32BufferAttribute(this.col, 3));
@@ -345,8 +354,8 @@
 
   // Zusammengelegter Stoff [w, h, d] als weiches Kissen mit leichten Wellen; from und to (-1 bis 1) schneiden entlang x einen Streifen heraus
   function cloth(b, [w, h, d], color, p, { from = -1, to = 1, r } = {}) {
-    const [rings, sides, positions, index] = [26, 32, [], []];
     const band = from > -1 || to < 1;
+    const [rings, sides, positions, index] = [band ? 4 : 18, 24, [], []];
     const round = (value, power) => Math.sign(value) * Math.abs(value) ** power;
     const lift = band ? 0.0025 : 0; // Streifen liegen knapp auf dem Stoff
     for (let i = 0; i <= rings; i++) {
@@ -410,36 +419,31 @@
   };
 
   // Übernimmt den Inhalt eines anderen Baukastens, als Ganzes verschoben und gedreht
-  ModelBuilder.prototype.merge = function(other, p, r) {
-    const { T } = this;
-    const matrix = new T.Matrix4().compose(new T.Vector3(...p),
-      new T.Quaternion().setFromEuler(new T.Euler(...r.map((v) => v * DEG))), new T.Vector3(1, 1, 1));
-    const transform = (list, normal) => {
-      const v = new T.Vector3();
-      const out = [];
-      for (let i = 0; i < list.length; i += 3) {
-        v.set(list[i], list[i + 1], list[i + 2]);
-        if (normal) v.transformDirection(matrix); else v.applyMatrix4(matrix);
-        out.push(v.x, v.y, v.z);
-      }
-      return out;
-    };
-    const append = (target, list) => { for (const v of list) target.push(v); };
-    append(this.pos, transform(other.pos, false));
-    append(this.nor, transform(other.nor, true));
-    append(this.col, other.col);
-    append(this.steady, other.steady);
-    append(this.linePos, transform(other.linePos, false));
-    append(this.lineCol, other.lineCol);
+  ModelBuilder.prototype.merge = function(other, p = [0, 0, 0], r = [0, 0, 0]) {
+    const matrix = placed(this.T, p, r);
+    const first = this.pos.length / 3;
+    for (const i of other.idx) this.idx.push(first + i);
+    append(this.pos, other.pos, matrix);
+    append(this.nor, other.nor, matrix, 0);
+    append(this.linePos, other.linePos, matrix);
+    for (const key of ['col', 'steady', 'lineCol']) for (const v of other[key]) this[key].push(v);
     other.decals.forEach((decal) => this.decals.push({ ...decal, matrix: matrix.clone().multiply(decal.matrix) }));
     return this;
   };
 
-  // Setzt ein vorhandenes Gerät der Sammlung ein, z. B. für eine Gruppe aus mehreren gleichen
-  ModelBuilder.prototype.model = function(name, p, r = [0, 0, 0]) {
-    const part = this.empty();
-    MODELS[name](part);
-    return this.merge(part, p, r);
+  // Gerät der Sammlung als Baukasten; gezeichnet wird es nur beim ersten Mal
+  function drawn(T, name) {
+    if (!DRAWN.has(name)) {
+      const part = new ModelBuilder(T);
+      MODELS[name](part);
+      DRAWN.set(name, part);
+    }
+    return DRAWN.get(name);
+  }
+
+  // Setzt ein Gerät der Sammlung ein
+  ModelBuilder.prototype.model = function(name, p, r) {
+    return this.merge(drawn(this.T, name), p, r);
   };
 
   // Platzhalter für Geräte ohne Bild: grauer Karton mit gelbem Fragezeichen auf allen vier Seiten
@@ -728,7 +732,7 @@
 
       // Zeichenfläche, Kamera und Licht
       this.renderer = around ? around.stage.renderer : new T.WebGLRenderer({ antialias: true, alpha: true });
-      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      this.renderer.setPixelRatio(SHARP);
       this.canvas = this.renderer.domElement;
       this.canvas.className = 'vehicle-canvas';
       this.canvas.setAttribute('role', 'img');
@@ -898,9 +902,7 @@
 
       // Geräte mit Ruhelage und herausgezogener Lage
       comp.items.forEach((item, index) => {
-        const b = new ModelBuilder(T, style);
-        MODELS[item.model](b);
-        const object = b.build();
+        const object = new ModelBuilder(T, style).model(item.model).build();
         object.halo = new T.Mesh(object.fill.geometry, style.halo);
         object.halo.visible = false;
         object.add(object.halo);
@@ -931,9 +933,7 @@
     addContent(comp, entry) {
       const { T, root } = this;
       const { model, out } = entry.item.content;
-      const b = new ModelBuilder(T, this.style);
-      MODELS[model](b);
-      entry.content = b.build();
+      entry.content = new ModelBuilder(T, this.style).model(model).build();
       entry.content.fill.userData = entry.object.fill.userData;
       entry.contentOut = this.pose(comp.face, out);
       entry.contentT = 0;
@@ -1069,14 +1069,14 @@
       this.moveTo({ yaw: FACE_YAW[comp.face] + turn * DEG, pitch, x: p.x, y: p.y, z: p.z, dist: this.fitDistance(radius), ...clip(at - 0.28) });
     }
 
-    // Ganzer Container von schräg vorn, ein Gerätefach im Fahrzeug fast gerade
+    // Ganzer Container von schräg vorn, ein Gerätefach am Fahrzeug wie dort
     resetView() {
       if (this.around) {
         const { yaw, pitch } = this.movedView({ ...this.view, ...this.around.area.view });
         this.moveTo({ yaw, pitch, ...this.placeView(yaw, pitch) });
         return;
       }
-      this.moveTo({ yaw: this.unit.yaw ?? 0.6, pitch: this.unit.pitch ?? 0.2, ...this.wholeView(this.unit.radius ?? (this.unit.bay ? 1.2 : 1.08)) });
+      this.moveTo({ yaw: this.unit.yaw ?? 0.6, pitch: this.unit.pitch ?? 0.2, ...this.wholeView() });
     }
 
     // Mitte und Abstand für das Fach am Fahrzeug, derselbe Ausschnitt wie beim ganzen Fahrzeug
@@ -1087,7 +1087,7 @@
     }
 
     // Mitte und Abstand für den ganzen Container; radius gilt für die Maße des RC4 und wächst mit der Größe
-    wholeView(radius) {
+    wholeView(radius = this.unit.radius ?? 1.08) {
       const { width } = this.unit.size;
       const reach = this.unit.swing ? 0.5 : 0; // Platz für die Schwenkwand vor dem Fach
       const depth = this.unit.size.depth + reach;
@@ -1119,7 +1119,7 @@
         this.moveTo({ yaw: this.goal.yaw, pitch: 0.2, ...this.placeView(this.goal.yaw, 0.2) });
         return;
       }
-      this.moveTo({ yaw: this.goal.yaw, pitch: wide ? 0.3 : 0.2, ...this.wholeView(wide ? 1.55 : 1.08) });
+      this.moveTo({ yaw: this.goal.yaw, pitch: this.unit.pitch ?? (wide ? 0.3 : 0.2), ...this.wholeView(wide ? 1.55 : undefined) });
     }
 
     // Kameraziel setzen; dreht auf dem kürzeren Weg
@@ -1231,8 +1231,7 @@
       const h = Math.max(1, this.host.clientHeight);
       const before = this.fitDistance(1);
       this.renderer.setSize(w, h, false);
-      this.renderer.getDrawingBufferSize(this.style.screen.value);
-      this.style.pixel.value = this.renderer.getPixelRatio();
+      this.setRatio(SHARP);
       this.camera.aspect = w / h;
       this.camera.updateProjectionMatrix();
       // Bildausschnitt beibehalten, wenn sich die Höhe der Leiste darunter ändert
@@ -1245,17 +1244,36 @@
       this.wake();
     }
 
+    // Stellt die Auflösung ein; die Striche behalten ihre Breite
+    setRatio(ratio) {
+      if (this.renderer.getPixelRatio() !== ratio) this.renderer.setPixelRatio(ratio);
+      this.renderer.getDrawingBufferSize(this.style.screen.value);
+      this.style.pixel.value = ratio;
+    }
+
+    // Senkt die Auflösung in Bewegung, wenn zehn Bilder im Schnitt länger als 24 ms brauchen
+    checkSpeed(ms) {
+      if (ms > 250) return; // Pause, kein langsames Bild
+      this.times.push(ms);
+      if (this.times.length < 10) return;
+      if (this.times.reduce((sum, v) => sum + v) > 240) motionRatio = Math.max(1, motionRatio - 0.25);
+      this.times = [];
+    }
+
     // Startet das Zeichnen; es endet von selbst, sobald nichts mehr in Bewegung ist (schont den Akku)
     wake() {
       if (this.frame || this.disposed || this.paused) return;
       this.lastTime = 0;
+      this.times = [];
       this.frame = requestAnimationFrame((now) => this.tick(now));
     }
 
     tick(now) {
       this.frame = 0;
       const dt = this.lastTime ? Math.min(0.04, (now - this.lastTime) / 1000) : 1 / 60;
+      if (this.lastTime) this.checkSpeed(now - this.lastTime);
       const moving = this.update(dt);
+      this.setRatio(moving ? motionRatio : SHARP);
       this.renderer.render(this.scene, this.camera);
       this.placeCallouts();
       if (moving && !this.disposed) {
@@ -1446,7 +1464,7 @@
         root.add(sign);
         this.doors.get(text)?.leaves[0].object.attach(sign);
       }
-      this.planes = unit.areas.flatMap((area) => area.planes.map(([face, u0, u1, v0, v1]) => {
+      this.planes = unit.areas.flatMap((area) => (area.planes || []).map(([face, u0, u1, v0, v1]) => {
         const plane = new T.Mesh(new T.PlaneGeometry(u1 - u0, v1 - v0), new T.MeshBasicMaterial({ visible: false }));
         plane.position.copy(this.toLocal(face, (u0 + u1) / 2, (v0 + v1) / 2, -0.03));
         plane.rotation.y = FACE_YAW[face];
@@ -1454,24 +1472,43 @@
         root.add(plane);
         return plane;
       }));
+      unit.areas.filter((area) => !area.planes).forEach((area) => this.planes.push(...this.touchBoxes(area.id)));
       this.containers = new Map();
       root.add(this.shadow(unit.size.width + 1.6, unit.size.depth + 1.6));
       this.buildAhead();
     }
 
-    // Baut die Beladung nach und nach, sobald das Fahrzeug steht: Es ist früher zu sehen und die Bereiche öffnen ohne Wartezeit
+    // Unsichtbare Kästen um bewegliche Teile, etwas größer, damit man auch schmale trifft
+    touchBoxes(id) {
+      const { T } = this;
+      return this.doors.get(id).leaves.map(({ object }) => {
+        const box = new T.Box3().setFromObject(object.fill).expandByScalar(0.1);
+        const mesh = new T.Mesh(new T.BoxGeometry(...box.getSize(new T.Vector3()).toArray()), new T.MeshBasicMaterial({ visible: false }));
+        box.getCenter(mesh.position);
+        mesh.userData.id = id;
+        object.add(mesh);
+        return mesh;
+      });
+    }
+
+    // Baut die Beladung in kleinen Schritten vor, solange nichts in Bewegung ist: Das Fahrzeug ist früher zu sehen und die Bereiche öffnen ohne Wartezeit
     buildAhead() {
       const { areas } = this.unit;
-      const jobs = areas.flatMap((area) => [
-        ...area.units.map((place) => () => this.buildContainer(place)),
-        ...(area.bay ? [() => this.buildBay(area)] : [])
-      ]);
+      const units = areas.flatMap((area) => [area.bay?.unit, ...area.units.map((place) => place.unit)]).filter(Boolean);
+      const items = units.flatMap((unit) => unit.compartments.flatMap((comp) => comp.items));
+      const jobs = [
+        ...new Set(items.flatMap((item) => [item.model, item.content?.model]).filter(Boolean)),
+        ...areas.flatMap((area) => [...area.units.map((place) => () => this.buildContainer(place)), ...(area.bay ? [() => this.buildBay(area)] : [])])
+      ];
       const next = () => {
         if (this.disposed || jobs.length === 0) return;
-        if (!this.frame) jobs.shift()();
-        setTimeout(next, 50);
+        if (!this.frame) {
+          const job = jobs.shift();
+          if (typeof job === 'string') drawn(this.T, job); else job();
+        }
+        setTimeout(next, 16);
       };
-      setTimeout(next, 50);
+      next();
     }
 
     // Stellt einen Rollcontainer an seinen Platz, falls er noch fehlt
@@ -1530,8 +1567,8 @@
       this.lift.open = Boolean(area?.lift);
       if (this.lift.open || ghost) this.unit.areas.forEach((a) => a.units.forEach((place) => this.buildContainer(place)));
       this.doors.forEach((door, id) => {
-        door.open = Boolean(area?.bay) && id === areaId;
-        if (door.open) this.buildBay(area);
+        door.open = id === areaId;
+        if (door.open && area.bay) this.buildBay(area);
       });
       this.containers.forEach((object, id) => {
         for (const part of object.children) part.visible = part === object.cover ? covered.includes(id) : !covered.includes(id);

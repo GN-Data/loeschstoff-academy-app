@@ -746,21 +746,33 @@ class VehicleTrainer {
     return area ? `<div class="explanation-box">💡 ${this.app.escapeHtml(area.info)}</div>` : '';
   }
 
-  // Karte „Ausgewähltes Fach“ mit Knöpfen zum vorigen und nächsten Fach, am Ende geht es von vorn los
+  // Knöpfe zum Schließen und zum vorigen und nächsten Eintrag, am Ende geht es von vorn los
+  cardNav(list, position, word) {
+    const step = (by, text) => {
+      const { id } = list[(position + by + list.length) % list.length];
+      return list.length > 1 ? `<button type="button" data-act="pick" data-value="${id}" aria-label="${by < 0 ? 'Zurück' : 'Weiter'} zu ${word} ${this.entryName(id)}">${text(this.entryName(id))}</button>` : '';
+    };
+    return `
+      <div class="vehicle-card-nav">
+        ${step(-1, (name) => `←&nbsp;${name}`)}<button type="button" data-act="shut">Schließen</button>${step(1, (name) => `${name}&nbsp;→`)}
+      </div>
+    `;
+  }
+
+  // Name eines Eintrags in der Liste beim Erkunden
+  entryName(id) {
+    return this.placeName(id);
+  }
+
+  // Karte „Ausgewähltes Fach“
   selectedCard() {
     const list = this.unit.compartments;
     const position = list.findIndex((c) => c.id === this.selected);
-    const previous = list[(position + list.length - 1) % list.length].id;
-    const next = list[(position + 1) % list.length].id;
     return `
       <section class="vehicle-group open" aria-label="Ausgewähltes Fach ${this.placeName(this.selected)}">
         ${this.groupHead(list[position], 'Ausgewähltes Fach')}
         ${this.deviceRows(list[position])}
-        <div class="vehicle-card-nav">
-          ${list.length > 1 ? `<button type="button" data-act="pick" data-value="${previous}" aria-label="Voriges Fach ${this.placeName(previous)}">←&nbsp;${this.placeName(previous)}</button>` : ''}
-          <button type="button" data-act="shut">Schließen</button>
-          ${list.length > 1 ? `<button type="button" data-act="pick" data-value="${next}" aria-label="Nächstes Fach ${this.placeName(next)}">${this.placeName(next)}&nbsp;→</button>` : ''}
-        </div>
+        ${this.cardNav(list, position, 'Fach')}
       </section>
     `;
   }
@@ -1182,7 +1194,7 @@ class VehicleOverview extends VehicleTrainer {
 
   // Gewählt ist ein Gerätefach, das gerade aufgeht
   get opensBay() {
-    return Boolean(this.area?.bay && this.area.ready);
+    return Boolean(this.area?.bay);
   }
 
   close() {
@@ -1265,36 +1277,31 @@ class VehicleOverview extends VehicleTrainer {
     `;
   }
 
+  entryName(id) {
+    return id;
+  }
+
   // Kopf einer Bereichskarte; ein Tipp öffnet oder schließt den Bereich
   areaHead(area) {
     return `
       <button type="button" class="vehicle-group-head" data-act="pick" data-value="${area.id}" aria-expanded="${area.id === this.selected}">
-        <span class="vehicle-tag">${area.id}</span><span class="vehicle-area-title">${this.app.escapeHtml(area.title)}</span><span>${area.ready ? 'Öffnen' : 'Folgt noch'}</span>
+        <span class="vehicle-tag">${area.id}</span><span class="vehicle-area-title">${this.app.escapeHtml(area.title)}</span><span>Öffnen</span>
       </button>
     `;
   }
 
-  // Karte des gewählten Bereichs (GR oder noch nicht gebaut) mit Knöpfen zum vorigen und nächsten
+  // Karte des gewählten Bereichs (GR oder Lichtmast)
   areaCard(area) {
     const list = this.unit.areas;
     const position = list.indexOf(area);
-    const previous = list[(position + list.length - 1) % list.length].id;
-    const next = list[(position + 1) % list.length].id;
     return `
       <section class="vehicle-group open" aria-label="Ausgewählter Bereich ${area.id}">
         <button type="button" class="vehicle-group-head" data-act="shut" aria-expanded="true">
           <span class="vehicle-tag">${area.id}</span><span class="vehicle-area-title">${this.app.escapeHtml(area.title)}</span>
         </button>
         ${this.containerPlan(area)}
-        <div class="vehicle-entry">
-          ${area.ready ? `<div class="explanation-box">💡 ${this.app.escapeHtml(area.info)}</div>`
-            : '<p class="vehicle-hint">Die Beladung dieses Bereichs wird noch gebaut.</p>'}
-        </div>
-        <div class="vehicle-card-nav">
-          <button type="button" data-act="pick" data-value="${previous}" aria-label="Voriger Bereich ${previous}">← ${previous}</button>
-          <button type="button" data-act="shut">Schließen</button>
-          <button type="button" data-act="pick" data-value="${next}" aria-label="Nächster Bereich ${next}">${next} →</button>
-        </div>
+        <div class="vehicle-entry"><div class="explanation-box">💡 ${this.app.escapeHtml(area.info)}</div></div>
+        ${this.cardNav(list, position, 'Bereich')}
       </section>
     `;
   }

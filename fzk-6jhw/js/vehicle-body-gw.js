@@ -430,10 +430,24 @@
     }
   }
 
-  // Lichtmast mit zwei Scheinwerfern zwischen Kabine und Aufbau, Beifahrerseite
-  function drawMast(b) {
-    const [x, z] = [-0.8, -0.72];
+  const MAST = [-0.8, -0.72]; // Platz des Lichtmasts zwischen Kabine und Aufbau, Beifahrerseite
+  const MAST_STEP = 0.8; // so weit fährt jedes der drei Rohre aus dem vorigen; geschätzt
+
+  // Festes Rohr des Lichtmasts
+  function drawMastTube(b) {
+    const [x, z] = MAST;
     b.cyl(0.055, 1.85, COLORS.grey, [x, 1.95, z], [90, 0, 0]).cyl(0.075, 0.1, COLORS.steel, [x, 2.84, z], [90, 0, 0]).box(0.05, 0.05, 0.2, COLORS.steel, [x + 0.06, 2.72, z]);
+  }
+
+  // Ausfahrbares Rohr mit Kragen, steckt eingefahren im festen
+  function drawMastPart(b, radius) {
+    const [x, z] = MAST;
+    b.cyl(radius, 1.1, COLORS.crate, [x, 2.33, z], [90, 0, 0]).cyl(radius + 0.008, 0.05, COLORS.steel, [x, 2.86, z], [90, 0, 0]);
+  }
+
+  // Kopf des Lichtmasts mit zwei Scheinwerfern
+  function drawMastHead(b) {
+    const [x, z] = MAST;
     b.cyl(0.05, 0.1, COLORS.grey, [x, 2.93, z], [90, 0, 0]).box(0.15, 0.2, 0.17, DARK, [x, 3.07, z]);
     for (const side of [-1, 1]) {
       const lamp = z + side * 0.28;
@@ -541,7 +555,7 @@
     drawCabSides(b);
     drawFront(b);
     drawCabSteps(b);
-    drawMast(b);
+    drawMastTube(b);
     drawChassis(b);
     // Vorderer Teil des Aufbaus: Kern mit Aussparungen für G1 und G2, oben für den Alkoven kürzer
     const mid = (GR + BOX) / 2;
@@ -550,8 +564,9 @@
     const core = (x0, x1, y0, y1, z0, z1) => b.box(x1 - x0, y1 - y0, z1 - z0, RED, [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2]);
     core(BOX + 0.01, GR - 0.01, 1, 2.42, -0.04, 0.04);
     core(BOX + 0.01, 0.31, 2.42, TOP - 0.02, -0.04, 0.04);
+    core(BOX - 0.004, BOX + 0.01, 1, TOP - 0.02, -inner, inner); // glatte Stirnwand
     for (const [z0, z1] of [[-inner, -0.04], [0.04, inner]]) {
-      core(BOX + 0.01, bay0, 1, 2.42, z0, z1);
+      core(BOX + 0.01, bay0, 1, bayTop, z0, z1);
       core(bay1, GR - 0.01, 1, 2.42, z0, z1);
       core(BOX + 0.01, 0.31, bayTop, TOP - 0.02, z0, z1);
     }
@@ -682,6 +697,10 @@
       const hinge = [DOOR_FRONT, 0, z * CAB];
       return { draw: (b) => drawCabDoor(b, z, hinge), hinge, move: (object, t) => { object.rotation.y = -z * t * 90 * DEG; } };
     }),
+    Lichtmast: [
+      ...[0.045, 0.036, 0.027].map((radius, i) => ({ draw: (b) => drawMastPart(b, radius), hinge: [0, 0, 0], move: (object, t) => { object.position.y = t * MAST_STEP * (i + 1); } })),
+      { draw: drawMastHead, hinge: [0, 0, 0], move: (object, t) => { object.position.y = t * MAST_STEP * 3; } }
+    ],
     Klappfach: [
       { draw: (b) => drawRearFlap(b, -1, 0.95, -HALF), hinge: [0, 0.95, -HALF], move: (object, t) => { object.rotation.x = t * 115 * DEG; } }
     ]
@@ -703,6 +722,7 @@
         drawStep(b, side);
         drawCabDoor(b, side);
       }
+      drawMastHead(b);
       drawRearFlap(b, -1);
       const lift = b.empty();
       drawLift(lift);

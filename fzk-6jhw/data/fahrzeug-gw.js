@@ -10,13 +10,12 @@
 //   outside: true, wenn man das Fach von außen öffnet; zählt beim Üben zu „Nur außen“
 //   inText: Ortsangabe im Satz, wenn „im <Kennung>“ nicht passt
 //   view:   Blick der Kamera: yaw und pitch im Bogenmaß, box [x0, x1, y0, y1, z0, z1] ist der gezeigte Ausschnitt
-//   planes: Tippflächen [Seite, u0, u1, v0, v1]
+//   planes: Tippflächen [Seite, u0, u1, v0, v1]; ohne Angabe zählt das bewegliche Teil selbst
 //   lift:   true, wenn sich beim Auswählen die Ladebordwand öffnet
 //   ghostView: Blick von schräg oben, solange „Durchblick“ an ist
 //   units:  Rollcontainer mit Platz: { id, x, z, place }, von hinten gesehen, erst die vordere Reihe, je Reihe von links nach rechts
 //   bay:    Gerätefach hinter Rollladen oder Klappe mit Platz am Fahrzeug: { id, x, y, z, turn }, turn dreht es um die Hochachse (Grad)
 //           alone: true, wenn das Fach eine eigene Ansicht ohne das Fahrzeug braucht, weil Dach und Wände die Sicht nehmen
-//   ready:  false, solange die Beladung noch nicht gebaut ist
 (window.DEFAULT_VEHICLES = window.DEFAULT_VEHICLES || []).push({
   id: 'gw',
   title: '59/1 Gerätewagen',
@@ -32,7 +31,6 @@
       id: 'Kabine',
       title: 'Mannschaftskabine',
       inText: 'in der Kabine',
-      ready: true,
       info: 'Hinter den beiden hinteren Türen. Die Sitzfläche der Sitzbank wird hochgeklappt, darunter liegen weitere Geräte.',
       view: { yaw: 0.42, pitch: 0.14, box: [-2.5, -0.85, 0.5, 2.7, 0.9, 2.1] },
       planes: [['A', 0, 2.8, 0.4, 2.7], ['B', 4.6, 7.4, 0.4, 2.7], ['C', 0.05, 2.45, 0.4, 2.7]],
@@ -43,7 +41,6 @@
       locker: true,
       title: 'Gerätefach Fahrerseite',
       outside: true,
-      ready: true,
       info: 'Der Rollladen läuft nach oben. Die Klappe darunter wird als Tritt heruntergeklappt. Danach lässt sich die Schwenkwand mit den Werkzeugen nach außen drehen.',
       view: { yaw: -0.45, pitch: 0.12, box: [-0.75, 1.1, 0.3, 2.8, 0.9, 2.2] },
       planes: [['A', 3, 4.48, 0.4, 3.3]],
@@ -54,7 +51,6 @@
       locker: true,
       title: 'Gerätefach Beifahrerseite',
       outside: true,
-      ready: true,
       info: 'Der Rollladen läuft nach oben. Die Klappe darunter wird als Tritt heruntergeklappt.',
       view: { yaw: 3.39, pitch: 0.12, box: [-0.75, 0.9, 0.3, 2.8, -1.7, -0.9] },
       planes: [['B', 2.92, 4.4, 0.4, 3.3]],
@@ -64,7 +60,6 @@
       id: 'Klappfach',
       title: 'Rechts hinter dem Hinterrad',
       outside: true,
-      ready: true,
       info: 'Klappe hinter dem rechten Hinterrad, sie geht nach oben auf. Links im Fach sitzt die Steuerung der Ladebordwand. Sie muss vorher im Fahrerhaus mit einem Knopf freigegeben werden.',
       view: { yaw: 3.39, pitch: 0.05, box: [1.8, 3.5, 0.2, 1.5, -1.7, -0.9] },
       planes: [['B', 0.35, 1.8, 0.4, 0.98]],
@@ -74,7 +69,6 @@
       id: 'GR',
       locker: true,
       title: 'Heck mit Rollcontainern',
-      ready: true,
       lift: true,
       info: 'Vorn oben über den Rollcontainern liegt der Alkoven, er ist leer. Die Ladebordwand wird mit der roten Kabelfernbedienung bewegt, die rechts über dem RC3 hängt, oder von außen im Klappfach hinter dem rechten Hinterrad. Vorher muss sie im Fahrerhaus mit einem Knopf freigegeben werden.',
       view: { yaw: 1.32, pitch: 0.2, box: [1.3, 4.5, 0.9, 3.3, -1.25, 1.25] },
@@ -88,6 +82,12 @@
         { id: 'RC1', x: 2.77, z: 0, place: 'hinten in der Mitte' },
         { id: 'RC3', x: 2.8, z: -0.81, place: 'hinten rechts' }
       ]
+    },
+    {
+      id: 'Lichtmast',
+      title: 'Zwischen Kabine und Aufbau',
+      info: 'Fest verbaut auf der Beifahrerseite. Zum Ausleuchten der Einsatzstelle fährt er senkrecht nach oben aus.',
+      view: { yaw: -2.2, pitch: 0.1, box: [-2.2, 0.8, 1.6, 5.9, -1.25, 0] }
     }
   ]
 });
