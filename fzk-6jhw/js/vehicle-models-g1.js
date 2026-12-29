@@ -3,7 +3,7 @@
  * Aufbau und Regeln: siehe Kopf von js/vehicle-models-rc4.js.
  */
 (function() {
-  const { COLORS, DEG, plate, chequer, bayFrame, windings, coil, cloth } = window.Vehicle3D.kit;
+  const { COLORS, DEG, plate, chequer, bayFrame, windings, coil, cloth, loft } = window.Vehicle3D.kit;
   const LIME = 0xb9d532;
   const SAW = 0xf26a1b; // Orange der Motorsäge und ihres Zubehörs
   const NAVY = 0x24408f; // Dunkelblau des Rettungssatzes
@@ -289,13 +289,35 @@
       plate(b, [[-0.09, 0.035], [0.04, 0.035], [0.1, 0.012], [0.1, -0.012], [0.04, -0.035], [-0.09, -0.035]], 0.055, DARK, [0, -0.4, 0]);
     },
 
-    // Halligan-Tool: Stange, unten Klaue, oben Querkopf mit Schneide und Dorn
-    'halligan'(b) {
-      rod(b, 0.013, -0.3, 0.32, COLORS.steel, 0, 0, 8);
-      for (let i = 0; i < 9; i++) b.ring(0.014, 0.003, COLORS.grey, [0, -0.2 + i * 0.03, 0], [90, 0, 0]);
-      b.box(0.05, 0.06, 0.045, COLORS.steel, [0, 0.34, 0]).box(0.13, 0.05, 0.02, COLORS.steel, [0.07, 0.345, 0], [0, 0, -8]);
-      b.cyl(0.004, 0.13, COLORS.red, [-0.08, 0.345, 0], [0, 90, 0], { front: 0.018, seg: 12 });
-      for (const s of [-1, 1]) b.box(0.018, 0.12, 0.012, COLORS.steel, [s * 0.016, -0.35, 0.008], [8, 0, s * -4]);
+    // Halligan-Tool aus blankem Stahl: Stange mit zwei gerändelten Griffen, unten gegabelte Klaue, oben Querhaupt mit Schneide und gebogenem Dorn
+    'halligan'(target, preview = false) {
+      const b = target.empty();
+      rod(b, 0.0125, -0.26, 0.34, COLORS.steel);
+      for (const from of [-0.21, 0.15]) for (let i = 0; i < 12; i++) b.ring(0.0128, 0.0016, COLORS.grey, [0, from + i * 0.011, 0], [90, 0, 0]);
+      // Klaue: Schulter und zwei Zinken, die nach vorne gebogen und zur Spitze flacher werden
+      const block = (y, x, w, z, d) => [[x - w / 2, y, z - d / 2], [x + w / 2, y, z - d / 2], [x + w / 2, y, z + d / 2], [x - w / 2, y, z + d / 2]];
+      loft(b, [block(-0.235, 0, 0.034, 0, 0.034), block(-0.25, 0, 0.044, 0, 0.036), block(-0.29, 0, 0.056, 0, 0.032)], COLORS.steel);
+      for (const s of [-1, 1]) loft(b, [block(-0.285, s * 0.015, 0.026, 0, 0.032), block(-0.33, s * 0.021, 0.02, 0.004, 0.024), block(-0.375, s * 0.023, 0.019, 0.013, 0.014), block(-0.415, s * 0.024, 0.02, 0.028, 0.004)], COLORS.steel);
+      // Querhaupt: Block, breite Schneide zur Seite, Dorn nach vorne
+      b.box(0.042, 0.05, 0.042, COLORS.steel, [0, 0.35, 0]);
+      const blade = (x, y, h, d) => [[x, y - h / 2, -d / 2], [x, y + h / 2, -d / 2], [x, y + h / 2, d / 2], [x, y - h / 2, d / 2]];
+      loft(b, [blade(0.018, 0.355, 0.036, 0.04), blade(0.05, 0.36, 0.018, 0.05), blade(0.14, 0.375, 0.004, 0.056)], COLORS.steel);
+      const spike = [[0, 0.355, 0.015, 0.014], [0, 0.36, 0.05, 0.011], [0, 0.357, 0.09, 0.007], [0, 0.345, 0.13, 0.0015]];
+      loft(b, spike.map(([x, y, z, r]) => Array.from({ length: 10 }, (_, i) => [x + Math.cos(i * 36 * DEG) * r, y + Math.sin(i * 36 * DEG) * r, z])), COLORS.steel);
+      target.merge(b, [0, 0, 0], preview ? [30, 0, -55] : [0, 0, 0]);
+    },
+
+    // Halligan-Tool und Holzspalthammer, mit zwei Klettbändern und Tragegriff zu einem Gerät verbunden
+    'halligan-maul'(target, preview = false) {
+      const b = target.empty();
+      b.model('splitting-maul', [-0.04, 0.02, 0]).model('halligan', [0.04, -0.02, 0.03]);
+      for (const y of [-0.14, 0.16]) {
+        b.box(0.128, 0.04, 0.006, COLORS.black, [0, y, 0.05]).box(0.128, 0.04, 0.006, COLORS.black, [0, y, -0.024]);
+        for (const s of [-1, 1]) b.box(0.006, 0.04, 0.076, COLORS.black, [s * 0.064, y, 0.013]);
+        b.box(0.036, 0.034, 0.003, COLORS.grey, [0.022, y, 0.0545]);
+      }
+      b.tube([[-0.02, -0.13, 0.052], [-0.02, -0.09, 0.088], [-0.02, 0.11, 0.088], [-0.02, 0.15, 0.052]], 0.008, COLORS.black).tube([[-0.02, -0.05, 0.09], [-0.02, 0.07, 0.09]], 0.0125, DARK);
+      target.merge(b, [0, 0, 0], preview ? [28, 0, -52] : [0, 0, 0]);
     },
 
     // Langer schwarzer Rettungszylinder

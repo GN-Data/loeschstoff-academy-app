@@ -68,7 +68,7 @@
       items: [
         { name: 'Feuerwehrleine', count: 2, model: 'rescue-ropes-2',
           info: '30 m lange Leine im Beutel, zum Beispiel zum Sichern und Retten von Personen und zum Hochziehen von Geräten.',
-          rest: [1.15, 0.49, 1.21, 0, 0, 0], out: [1.15, 0.77, 0.8, 20, -40, 0] }
+          rest: [1.15, 0.49, 1.21, 0, 0, 0], out: [1.15, 0.72, 0.85, 80, 0, 8] }
       ]
     },
     {

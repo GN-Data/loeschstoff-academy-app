@@ -12,7 +12,7 @@ const VEHICLE_UNKNOWN_NAME = 'Gerät unbekannt'; // Gerät ohne Namen; erscheint
 const VEHICLE_COLORS = { chosen: '#2563EB', wrong: '#DC2626' };
 const VEHICLE_DIRECTIONS = [['mixed', 'Gemischt'], ['where', 'Wo liegt …?'], ['what', 'Was ist in Fach\u00A0…?']];
 const VEHICLE_MODES = [['view', '🔍 Erkunden'], ['practice', '🎯 Üben'], ['exam', '🎓 Prüfung']];
-const VEHICLE_SHORT_ROUND = 20; // Fragen einer kurzen Runde über das ganze Fahrzeug
+const VEHICLE_SHORT_ROUNDS = [20, 10, 4]; // Fragen einer kurzen Runde über das ganze Fahrzeug, bei weniger Geräten die nächstkleinere
 const VEHICLE_OPEN_DELAY = 800; // so lange (ms) ist der aufgehende Rollladen zu sehen, bevor die Beladung kommt
 const VEHICLE_DIVE_DELAY = 350; // Millisekunden bis zur eigenen Ansicht der Kabine, mitten in der Kamerafahrt
 const VEHICLE_PANEL_MIN = 110; // Höhe in Pixeln, die der Bereich unter dem Modell mindestens behält
@@ -1047,7 +1047,9 @@ class VehicleOverview extends VehicleTrainer {
   }
 
   lengths() {
-    return this.scopeBay ? super.lengths() : VehicleQuiz.lengths(VehicleQuiz.itemPlaces([this.unit]).size, VEHICLE_SHORT_ROUND);
+    if (this.scopeBay) return super.lengths();
+    const total = VehicleQuiz.itemPlaces([this.unit]).size;
+    return VehicleQuiz.lengths(total, VEHICLE_SHORT_ROUNDS.find((count) => total > count * 2));
   }
 
   scopePicker() {

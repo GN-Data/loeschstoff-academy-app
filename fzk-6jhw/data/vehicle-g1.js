@@ -20,12 +20,9 @@
     {
       id: 'G1_1', name: 'Schwenkwand Werkzeuge', face: 'D', swing: true, opening: [-0.87, 0.05, 0.7, 1.62], view: [-0.41, 1.15, 0.8, -18],
       items: [
-        { name: 'Holzspalthammer', count: 1, model: 'splitting-maul',
-          info: 'Schwerer Hammer mit keilförmigem Kopf zum Spalten von Holz. Gehört zum Halligan-Tool daneben.',
-          rest: [-0.8, 1.18, 0.1, 0, 0, 0], out: [-0.88, 1.3, -0.35, 0, 0, 0] },
-        { name: 'Halligan-Tool', count: 1, model: 'halligan',
-          info: 'Brechwerkzeug mit Klaue, Schneide und Dorn. Damit lassen sich Türen und Fenster öffnen. Dazu gehört der Holzspalthammer daneben.',
-          rest: [-0.71, 1.14, 0.1, 0, 0, 0], out: [-0.64, 1.02, -0.35, 0, 0, 0] },
+        { name: 'Halligan-Tool mit Holzspalthammer', count: 1, model: 'halligan-maul',
+          info: 'Zwei Werkzeuge, mit Klett und Tragehalterung verbunden, damit immer beide mitgenommen werden. Das Halligan-Tool hat Klaue, Schneide und Dorn und öffnet Türen und Fenster. Mit dem Spalthammer wird es eingeschlagen.',
+          rest: [-0.755, 1.16, 0.1, 0, 0, 0], out: [-0.76, 1.18, -0.35, 0, 0, 0] },
         { name: 'Rettungszylinder lang', count: 1, model: 'rescue-ram-long',
           info: 'Schwarz. Drückt Fahrzeugteile auseinander. Eingefahren ist er 62,5 cm lang, ausgefahren 1,50 m. Gehört zum hydraulischen Rettungssatz unten im Fach.',
           rest: [-0.57, 1.07, 0.1, 0, 0, 0], out: [-0.42, 1.34, -0.35, 0, 0, 0] },

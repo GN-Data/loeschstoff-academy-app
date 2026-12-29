@@ -665,13 +665,13 @@
     b.line([1.25, BOX_TOP + 0.003, -1.1], [1.25, BOX_TOP + 0.003, 1.1]);
   }
 
-  // Leere Gerätefächer aus Aluminium und Innenraum des Fahrerhauses
+  // Hülle der Gerätefächer aus Aluminium und Innenraum des Fahrerhauses
   function drawInside(b) {
     drawCabInside(b);
     const [x0, x1] = [BOX0 + 0.05, BOX1 - 0.05];
     b.box(x1 - x0, 0.02, 2.36, DARK, [(x0 + x1) / 2, 1.23, 0]).box(x1 - x0, 1.1, 0.02, COLORS.alu, [(x0 + x1) / 2, 1.78, 0]).box(x1 - x0, 0.02, 2.36, COLORS.alu, [(x0 + x1) / 2, 2.4, 0]);
     for (const x of [x0, x1]) b.box(0.01, 1.14, 2.36, COLORS.alu, [x, 1.8, 0]);
-    for (const z of [-1, 1]) b.box(x1 - x0, 0.03, 1.1, COLORS.steel, [(x0 + x1) / 2, 1.82, z * 0.6]);
+    b.box(x1 - x0, 0.03, 1.1, COLORS.steel, [(x0 + x1) / 2, 1.82, -0.6]);
   }
 
   // Rollladen auf der Seite z; dy verschiebt ihn zum Scharnier

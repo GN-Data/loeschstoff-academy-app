@@ -77,25 +77,107 @@
     }
   }
 
-  // Atemschutzmaske im Klarsichtbeutel, darüber der schwarze Trageriemen
-  function maskBag(b, x, turn) {
-    const part = b.empty();
-    cloth(part, [0.2, 0.13, 0.16], DARK, [0, 0, 0]);
-    // Zusammengedrehte Folie an der Seite und Falten
-    cloth(part, [0.09, 0.05, 0.1], PLASTIC, [-0.115, 0.01, -0.01], { r: [0, 0, 24] });
-    for (const [q, w] of [[-0.05, 0.03], [0.01, 0.045], [0.07, -0.02]]) part.line([q, 0.067, -0.05], [q + w, 0.066, 0.02], PLASTIC);
-    part.cyl(0.05, 0.035, 0x5b6f7d, [-0.02, 0.012, 0.075], [-14, 0, 0], { seg: 24 }).cyl(0.022, 0.04, COLORS.black, [0.05, -0.02, 0.078], undefined, { seg: 18 });
-    part.tube([[-0.09, 0.03, 0.05], [-0.04, 0.085, 0.045], [0.04, 0.08, 0.05], [0.1, 0.01, 0.07], [0.11, -0.05, 0.1]], 0.008, COLORS.black);
-    part.box(0.035, 0.028, 0.003, TAG, [0.06, 0.055, 0.07], [-40, 0, 8]);
-    b.merge(part, [x, 0, 0], [0, turn, 0]);
+  // Flaches Band der Breite w und Dicke t durch mehrere Punkte; side ist die Richtung, in der es breit ist
+  function band(b, points, w, t, color, side = [1, 0, 0]) {
+    const curve = new b.T.CatmullRomCurve3(points.map((q) => new b.T.Vector3(...q)), false, 'catmullrom', 0.4);
+    const steps = points.length * 4;
+    loft(b, Array.from({ length: steps + 1 }, (_, i) => {
+      const along = curve.getTangentAt(i / steps);
+      const across = new b.T.Vector3(...side).addScaledVector(along, -along.dot(new b.T.Vector3(...side))).normalize();
+      const up = along.clone().cross(across);
+      return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([p, q]) => curve.getPointAt(i / steps).addScaledVector(across, p * w / 2).addScaledVector(up, q * t / 2).toArray());
+    }), color);
   }
 
-  // Feuerwehrleine im dunkelblauen Beutel mit Leuchtstreifen, liegt entlang z
-  function ropeBag(b, x, y) {
-    b.cyl(0.072, 0.32, NAVY, [x, y, 0], undefined, { seg: 24 });
-    for (const z of [-0.09, 0.09]) b.cyl(0.0735, 0.034, NEON, [x, y, z], undefined, { seg: 24 }).cyl(0.0742, 0.014, COLORS.foil, [x, y, z], undefined, { seg: 24 });
-    b.cyl(0.05, 0.03, NAVY, [x, y, 0.172], undefined, { seg: 20, front: 0.03 }).ring(0.02, 0.004, COLORS.steel, [x, y - 0.01, 0.195]);
-    b.tube([[x, y + 0.072, -0.13], [x + 0.012, y + 0.095, -0.04], [x + 0.012, y + 0.095, 0.05], [x, y + 0.072, 0.13]], 0.007, COLORS.black);
+  // Atemschutzmaske: große gewölbte Scheibe, schwarzer Gummirahmen mit Kopfbändern, rote Abdeckung vor dem Anschluss
+  function mask(b) {
+    const bulge = (x) => 0.062 * (1 - (x / 0.105) ** 2);
+    const top = (x) => 0.088 - 0.012 * (x / 0.09) ** 2 - 0.02 * Math.abs(x / 0.09) ** 9;
+    const bottom = (x) => -0.05 - 0.026 * Math.sin(Math.min(Math.abs(x) / 0.075, 1) * Math.PI) + 0.02 * Math.abs(x / 0.09) ** 4;
+    // Fläche auf der Wölbung der Scheibe, begrenzt durch zwei Linien
+    const patch = (from, to, high, low, color, lift) => {
+      const [n, positions, index] = [18, [], []];
+      for (let i = 0; i <= n; i++) {
+        const x = from + (to - from) * i / n;
+        positions.push(x, low(x), bulge(x) + lift, x, high(x), bulge(x) + lift);
+        if (i < n) index.push(i * 2, i * 2 + 2, i * 2 + 1, i * 2 + 1, i * 2 + 2, i * 2 + 3);
+      }
+      const geometry = new b.T.BufferGeometry();
+      geometry.setAttribute('position', new b.T.Float32BufferAttribute(positions, 3));
+      geometry.setIndex(index);
+      geometry.computeVertexNormals();
+      b.add(geometry, color, undefined, undefined, false);
+    };
+    // Dichtrahmen aus Gummi, nach hinten schmaler
+    const xs = Array.from({ length: 13 }, (_, i) => -0.09 + i * 0.015);
+    const outline = [...xs.map((x) => [x, top(x)]), ...[...xs].reverse().map((x) => [x, bottom(x)])];
+    loft(b, [[1, 0], [1.02, -0.03], [0.86, -0.075]].map(([k, z]) => outline.map(([x, y]) => [x * k, y * k, z + (z ? 0 : bulge(x) - 0.003)])), COLORS.black);
+    b.tube(outline.filter((_, i) => i % 2 === 0).map(([x, y]) => [x, y, bulge(x)]), 0.008, COLORS.black, true);
+    // Scheibe, dahinter Innenmaske mit Ventil und Bänder, davor der Glanz
+    patch(-0.088, 0.088, top, bottom, 0xc4d8e2, 0.001);
+    for (const s of [-1, 1]) patch(s * 0.062 - 0.011, s * 0.062 + 0.011, top, bottom, 0x8fa3af, 0.002);
+    patch(-0.05, 0.05, (x) => 0.042 - 0.075 * Math.abs(x / 0.05) ** 1.4, bottom, DARK, 0.003);
+    for (const s of [-1, 1]) b.cyl(0.012, 0.003, COLORS.black, [s * 0.027, -0.024, bulge(0.027) + 0.004], [0, s * 28, 0], { seg: 18 }).ring(0.009, 0.0015, COLORS.grey, [s * 0.027, -0.024, bulge(0.027) + 0.006], [0, s * 28, 0]);
+    for (const [x, w] of [[-0.055, 0.006], [-0.04, 0.003], [0.058, 0.004]]) patch(x - w, x + w, (q) => top(q) - 0.012, (q) => bottom(q) + 0.016, COLORS.white, 0.007);
+    // Anschluss mit roter Abdeckung und Schlitzen
+    b.cyl(0.038, 0.07, COLORS.black, [0, -0.085, 0.035], [18, 0, 0], { seg: 24 }).box(0.034, 0.026, 0.03, COLORS.black, [0, -0.052, 0.068], [18, 0, 0]);
+    const cover = b.empty();
+    plate(cover, [[-0.022, 0.04], [0.022, 0.04], [0.034, 0], [0.052, -0.036], [0.03, -0.044], [-0.03, -0.044], [-0.052, -0.036], [-0.034, 0]], 0.022, COLORS.red, [0, 0, 0]);
+    for (const [x, y, h] of [[-0.036, -0.022, 0.022], [-0.024, -0.006, 0.05], [-0.012, 0, 0.06], [0, 0, 0.06], [0.012, 0, 0.06], [0.024, -0.006, 0.05], [0.036, -0.022, 0.022]]) cover.box(0.005, h, 0.002, 0x7a1510, [x, y, 0.0115], [0, 0, x * 400]);
+    b.merge(cover, [0, -0.098, 0.08], [18, 0, 0]);
+    // Stirnlappen, Kopfbänder mit Schnallen und Nackenplatte
+    plate(b, [[-0.045, 0], [0.045, 0], [0.036, 0.034], [0.018, 0.042], [-0.018, 0.042], [-0.036, 0.034]], 0.008, COLORS.black, [0, 0.082, 0.028], [-38, 0, 0]);
+    b.ring(0.014, 0.002, COLORS.grey, [0, 0.096, 0.024], [-38, 0, 0]);
+    band(b, [[0, 0.112, 0.008], [0, 0.112, -0.05], [0, 0.06, -0.11]], 0.024, 0.004, COLORS.black);
+    for (const s of [-1, 1]) {
+      band(b, [[s * 0.088, 0.06, -0.02], [s * 0.088, 0.062, -0.07], [s * 0.03, 0.045, -0.115]], 0.018, 0.004, COLORS.black, [0, 1, 0]);
+      band(b, [[s * 0.076, -0.042, -0.02], [s * 0.084, -0.03, -0.07], [s * 0.03, 0.01, -0.115]], 0.018, 0.004, COLORS.black, [0, 1, 0]);
+      b.box(0.006, 0.026, 0.02, COLORS.steel, [s * 0.092, 0.06, -0.03]).box(0.006, 0.026, 0.02, COLORS.steel, [s * 0.082, -0.04, -0.03]);
+    }
+    b.box(0.08, 0.07, 0.006, COLORS.black, [0, 0.03, -0.116]);
+  }
+
+  // Atemschutzmaske liegt halb aufgerichtet auf ihrem Klarsichtbeutel; x und turn legen Platz und Drehung fest
+  function maskBag(b, x, turn) {
+    const part = b.empty();
+    mask(part);
+    b.merge(part, [x, 0.02, 0], [-52, turn, 0]);
+    const bag = b.empty();
+    cloth(bag, [0.2, 0.03, 0.2], PLASTIC, [0, -0.055, -0.01]);
+    cloth(bag, [0.08, 0.045, 0.07], PLASTIC, [-0.07, -0.035, -0.095], { r: [0, 30, 16] });
+    for (const [q, w] of [[-0.08, 0.03], [-0.02, 0.04], [0.06, -0.02]]) bag.line([q, -0.038, 0.05], [q + w, -0.039, 0.085], COLORS.grey);
+    b.merge(bag, [x, 0, 0], [0, turn, 0]);
+  }
+
+  // Feuerwehrleine im Leinenbeutel, liegt entlang z: Leuchtstreifen, oben Karabinerhaken mit weiß-roter Leine; turn dreht den Haken zur Seite
+  function ropeBag(b, x, y, { length = 0.32, turn = 0 } = {}) {
+    const part = b.empty();
+    const [r, end] = [0.072, length / 2];
+    part.cyl(r, length - 0.03, NAVY, [0, 0, 0], undefined, { seg: 28 });
+    for (const s of [-1, 1]) part.cyl(r - 0.012, 0.016, NAVY, [0, 0, s * (end - 0.007)], s < 0 ? [0, 180, 0] : undefined, { seg: 28 }).ring(r - 0.009, 0.01, NAVY, [0, 0, s * (end - 0.015)]);
+    for (const z of [end - 0.055, 0.045 - end]) part.cyl(r + 0.0015, 0.042, NEON, [0, 0, z], undefined, { seg: 28 }).cyl(r + 0.0025, 0.014, COLORS.foil, [0, 0, z], undefined, { seg: 28 });
+    // Schwarze Schlaufe um den Beutel, darin der Karabinerhaken aus Stahl
+    const at = end - 0.12;
+    part.ring(r + 0.002, 0.003, COLORS.black, [0, 0, at - 0.012]).ring(r + 0.002, 0.003, COLORS.black, [0, 0, at]).box(0.026, 0.004, 0.024, COLORS.black, [0, r + 0.018, at - 0.006]);
+    for (const s of [-1, 1]) part.box(0.004, 0.02, 0.024, COLORS.black, [s * 0.012, r + 0.008, at - 0.006]);
+    part.tube([[0.004, r + 0.01, at + 0.045], [0.024, r + 0.012, at + 0.01], [0.026, r + 0.012, at - 0.035], [0.006, r + 0.012, at - 0.056], [-0.016, r + 0.012, at - 0.04], [-0.017, r + 0.012, at - 0.016]], 0.0065, COLORS.steel);
+    part.tube([[-0.017, r + 0.012, at - 0.018], [-0.002, r + 0.011, at + 0.042]], 0.004, COLORS.alu).ring(0.014, 0.005, COLORS.steel, [0, r + 0.011, at + 0.056], [90, 0, 0]);
+    // Weiße Leine mit roten Kennfäden, über die Stirnseite in den Beutel
+    const rope = [[0, r + 0.004, at + 0.05], [0.002, r + 0.02, at + 0.066], [0.006, r + 0.014, end - 0.03], [0.008, r + 0.002, end + 0.008], [0.008, r - 0.035, end + 0.014], [0.006, 0.012, end + 0.002]];
+    part.tube(rope, 0.0085, COLORS.white);
+    const path = new b.T.CatmullRomCurve3(rope.map((q) => new b.T.Vector3(...q)));
+    for (let i = 2; i < 11; i++) {
+      const p = path.getPointAt(i / 11);
+      const lean = path.getTangentAt(i / 11);
+      const fleck = (x, t) => [p.x + x, p.y + 0.0093 * lean.z + t * lean.y, p.z - 0.0093 * lean.y + t * lean.z];
+      for (const q of [0, 0.0012]) part.line(fleck(i % 2 ? 0.001 + q : -0.001 - q, -0.004), fleck(i % 2 ? 0.004 + q : -0.004 - q, 0.004), COLORS.red);
+    }
+    // Gelbe Steckschnallen mit Gurt an beiden Seiten, Druckknöpfe vorne
+    for (const s of [-1, 1]) {
+      part.box(0.005, 0.018, 0.12, DARK, [s * (r + 0.004), 0, end - 0.075]).box(0.012, 0.026, 0.038, NEON, [s * (r + 0.007), 0, end - 0.085]).box(0.014, 0.014, 0.012, COLORS.black, [s * (r + 0.007), 0, end - 0.085]);
+      part.cyl(0.007, 0.004, COLORS.black, [s * 0.036, 0.018, end + 0.002], undefined, { seg: 12 });
+    }
+    b.merge(part, [x, y, 0], [0, 0, turn]);
   }
 
   // Rolle rot-weißes Absperrband, Achse entlang y
@@ -124,6 +206,31 @@
     part.box(0.05, 0.004, 0.09, COLORS.yellow, [0.02, 0.043, 0.05], [6, 12, 0]).box(0.05, 0.005, 0.02, COLORS.black, [0.02, 0.044, 0.05], [6, 12, 0]);
     b.merge(part, [x, 0, 0], [0, turn, 0]);
   }
+
+  // Schlüssel für Überflurhydranten: links Ring mit Sechskant, dann Dreikant, Hakenbogen für die Kupplungen und Hebel mit Dreikantrohr
+  function hydrantKey(b, color) {
+    const { T } = b;
+    // Umriss in Millimetern mit Löchern, mittig um z = 0
+    const part = (points, holes, depth) => {
+      const path = (list) => list.map(([x, y]) => new T.Vector2(x / 1000, y / 1000));
+      const shape = new T.Shape(path(points));
+      holes.forEach((hole) => shape.holes.push(new T.Path(path(hole))));
+      b.add(new T.ExtrudeGeometry(shape, { depth, bevelEnabled: false }).translate(0, 0, -depth / 2), color);
+    };
+    const circle = (radius, count, start = 0) => Array.from({ length: count }, (_, i) => [-210 + Math.cos(start + i / count * Math.PI * 2) * radius, -5 + Math.sin(start + i / count * Math.PI * 2) * radius]);
+    part(circle(40, 32), [circle(29, 6, 0.2)], 0.026);
+    part([[-178, 20], [-135, 20], [-118, 18], [-109, 9], [-102, 9], [-91, 16], [-78, 21], [-59, 22], [-40, 20], [-26, 13], [-18, 11], [52, 13], [207, 19], [239, 19], [249, 12], [250, 3], [245, -5], [228, -7],
+      [-11, -14], [-25, -26], [-29, -19], [-40, -9], [-56, -6], [-72, -9], [-86, -19], [-94, -30], [-98, -39], [-94, -42], [-95, -46], [-103, -46], [-112, -38], [-110, -30], [-118, -23], [-135, -26], [-178, -26]],
+    [[[-143, 12], [-143, -18], [-117, -2]]], 0.016);
+    // Vertiefung im Hebel und Rohr quer dazu, innen dreikantig
+    for (const s of [-1, 1]) {
+      b.line([0.1, 0.009, s * 0.0085], [0.235, 0.013, s * 0.0085], COLORS.grey).line([0.1, -0.005, s * 0.0085], [0.235, -0.001, s * 0.0085], COLORS.grey);
+      b.cyl(0.0085, 0.002, COLORS.black, [0.063, 0.003, s * 0.0355], [0, 0, 30], { seg: 3 });
+    }
+    b.cyl(0.013, 0.07, COLORS.grey, [0.063, 0.003, 0], undefined, { seg: 18 });
+  }
+
+  Object.assign(window.Vehicle3D.kit, { band, ropeBag }); // auch für js/vehicle-models-kabine.js
 
   window.Vehicle3D.addModels({
     // Ausbau im Heck: Ablage aus Riffelblech, darauf das Gestell aus Aluprofilen, unten Boden mit Seitenkästen und fest verbaute Halter.
@@ -284,19 +391,11 @@
         strap(b, [[-0.105, 0.135], [-0.16, 0.16], [-0.215, 0.12], [-0.235, 0.03], [-0.225, -0.06], [-0.23, -0.14], [-0.19, -0.2], [-0.08, -0.215], [0.05, -0.215], [0.17, -0.2], [0.215, -0.13], [0.2, -0.04], [0.215, 0.05], [0.18, 0.13], [0.105, 0.135]]);
         plate(b, rounded([[-0.07, -0.006], [0.07, -0.006], [0.07, 0.006], [-0.07, 0.006]], 0.006), 0.05, COLORS.black, [-0.015, -0.215, 0]);
       } else for (const q of [-1, 1]) strap(b, [[q * 0.103, 0.132], [q * 0.121, 0.11], [q * 0.127, 0.03], [q * 0.13, -0.06], [q * 0.128, -0.138]]);
-    },
-
-    // Ersatzakku des Defibrillators: längliche schwarze Tasche mit zwei Klettschlaufen; im Vorschaubild steht der Akku davor
-    'defi-battery'(b, preview = false) {
-      const pouch = [[-0.018, 0.92], [-0.012, 1], [0.012, 1], [0.018, 0.92]].map(([z, k]) => rounded([[-0.105 * k, -0.031 * k], [0.105 * k, -0.031 * k], [0.105 * k, 0.031 * k], [-0.105 * k, 0.031 * k]], 0.012).map(([x, y]) => [x, y, z]));
-      loft(b, pouch, DARK);
-      b.box(0.05, 0.064, 0.004, COLORS.black, [0.075, 0, 0.018]).box(0.02, 0.03, 0.003, TAG, [-0.07, -0.022, 0.02], [0, 0, 8]);
-      for (const x of [-0.075, 0.045]) b.box(0.02, 0.066, 0.041, COLORS.black, [x, 0, 0]).tube([[x, 0.03, -0.012], [x, 0.046, -0.01], [x, 0.046, 0.01], [x, 0.03, 0.012]], 0.004, COLORS.black);
-      if (!preview) return;
-      const y = -0.075;
-      b.box(0.2, 0.054, 0.03, DARK, [0, y, 0.05]).box(0.142, 0.046, 0.002, 0xffb21c, [0.01, y, 0.0655]).box(0.062, 0.029, 0.002, COLORS.white, [-0.022, y - 0.006, 0.0665]);
-      b.decal(0.05, 0.008, lettering('AKKU 12 V', '#1B2430', '700'), [-0.028, y + 0.016, 0.067]).cyl(0.006, 0.002, COLORS.grey, [0.068, y - 0.01, 0.0665]).box(0.012, 0.018, 0.002, COLORS.black, [0.068, y + 0.008, 0.0665]);
-      b.box(0.008, 0.02, 0.018, 0xffa51e, [-0.101, y + 0.01, 0.05]).cyl(0.005, 0.022, 0xffa51e, [-0.106, y - 0.004, 0.05]);
+      // Ersatzakku in länglicher schwarzer Tasche, mit zwei Klettschlaufen hinten an die Trageringe geklettet
+      const [y, z] = [0.108, -0.082];
+      loft(b, [[-0.018, 0.92], [-0.012, 1], [0.012, 1], [0.018, 0.92]].map(([d, k]) => rounded([[-0.105 * k, -0.031 * k], [0.105 * k, -0.031 * k], [0.105 * k, 0.031 * k], [-0.105 * k, 0.031 * k]], 0.012).map(([p, q]) => [p, y + q, z + d])), DARK);
+      b.box(0.05, 0.064, 0.004, COLORS.black, [-0.02, y, z - 0.018]).box(0.02, 0.03, 0.003, TAG, [0.03, y - 0.012, z - 0.02], [0, 0, 8]);
+      for (const x of [-0.08, 0.08]) b.box(0.02, 0.068, 0.041, COLORS.black, [x, y, z]).tube([[x, y + 0.028, z], [x * 1.1, y + 0.044, -0.05], [x * 1.25, y + 0.03, -0.012], [x * 1.25, y + 0.016, 0]], 0.005, COLORS.black);
     },
 
     // Vier Rollen rot-weißes Absperrband, zwei davon mit blauem Abroller; im Vorschaubild eine
@@ -339,28 +438,9 @@
       b.box(0.003, 0.05, 0.1, COLORS.white, [preview ? 0.029 : 0.06, 0.01, -0.06]);
     },
 
-    // Schlüssel für Überflurhydranten: links Ring mit Sechskant, dann Dreikant, Hakenbogen für die Kupplungen und Hebel mit Dreikantrohr
-    'hydrant-key'(b) {
-      const { T } = b;
-      // Umriss in Millimetern mit Löchern, mittig um z = 0
-      const part = (points, holes, depth) => {
-        const path = (list) => list.map(([x, y]) => new T.Vector2(x / 1000, y / 1000));
-        const shape = new T.Shape(path(points));
-        holes.forEach((hole) => shape.holes.push(new T.Path(path(hole))));
-        b.add(new T.ExtrudeGeometry(shape, { depth, bevelEnabled: false }).translate(0, 0, -depth / 2), DARK);
-      };
-      const circle = (radius, count, start = 0) => Array.from({ length: count }, (_, i) => [-210 + Math.cos(start + i / count * Math.PI * 2) * radius, -5 + Math.sin(start + i / count * Math.PI * 2) * radius]);
-      part(circle(40, 32), [circle(29, 6, 0.2)], 0.026);
-      part([[-178, 20], [-135, 20], [-118, 18], [-109, 9], [-102, 9], [-91, 16], [-78, 21], [-59, 22], [-40, 20], [-26, 13], [-18, 11], [52, 13], [207, 19], [239, 19], [249, 12], [250, 3], [245, -5], [228, -7],
-        [-11, -14], [-25, -26], [-29, -19], [-40, -9], [-56, -6], [-72, -9], [-86, -19], [-94, -30], [-98, -39], [-94, -42], [-95, -46], [-103, -46], [-112, -38], [-110, -30], [-118, -23], [-135, -26], [-178, -26]],
-      [[[-143, 12], [-143, -18], [-117, -2]]], 0.016);
-      // Vertiefung im Hebel und Rohr quer dazu, innen dreikantig
-      for (const s of [-1, 1]) {
-        b.line([0.1, 0.009, s * 0.0085], [0.235, 0.013, s * 0.0085], COLORS.grey).line([0.1, -0.005, s * 0.0085], [0.235, -0.001, s * 0.0085], COLORS.grey);
-        b.cyl(0.0085, 0.002, COLORS.black, [0.063, 0.003, s * 0.0355], [0, 0, 30], { seg: 3 });
-      }
-      b.cyl(0.013, 0.07, COLORS.grey, [0.063, 0.003, 0], undefined, { seg: 18 });
-    },
+    // Schlüssel für Überflurhydranten, dunkel oder rot lackiert
+    'hydrant-key': (b) => hydrantKey(b, DARK),
+    'hydrant-key-red': (b) => hydrantKey(b, RED),
 
     // Teleskopleiter, zusammengeschoben: zwei Alurohre mit schwarzen Gelenken, oben die Sprossen dicht übereinander
     'telescopic-ladder'(b) {
@@ -396,9 +476,9 @@
       for (const x of preview ? [0] : [-0.17, 0.17]) b.model('breathing-apparatus', [x, 0, 0]);
     },
 
-    // Zwei Atemschutzmasken im Beutel; im Vorschaubild eine
+    // Zwei Atemschutzmasken im Beutel; im Vorschaubild eine ohne Beutel
     'masks-2'(b, preview = false) {
-      if (preview) maskBag(b, 0, 0);
+      if (preview) mask(b);
       else {
         maskBag(b, -0.1, 14);
         maskBag(b, 0.1, -10);
@@ -407,7 +487,7 @@
 
     // Drei Feuerwehrleinen im Beutel; im Vorschaubild eine
     'rescue-ropes-3'(b, preview = false) {
-      for (const [x, y] of preview ? [[0, 0]] : [[-0.08, -0.06], [0.08, -0.06], [0, 0.075]]) ropeBag(b, x, y);
+      for (const [x, y, turn] of preview ? [[0, 0, 0]] : [[-0.08, -0.06, 48], [0.08, -0.06, -48], [0, 0.075, 0]]) ropeBag(b, x, y, { turn });
     },
 
     // Kleiner CO2-Löscher: rote Flasche, Messingventil, roter Hebel und schwenkbares rotes Schneerohr

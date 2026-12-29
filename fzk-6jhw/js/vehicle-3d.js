@@ -42,11 +42,13 @@
   function createStyle(T) {
     const screen = { value: new T.Vector2(1, 1) }; // Bildgröße in Bildpunkten, für gleich breite Striche
     const pixel = { value: 1 }; // Bildpunkte je CSS-Pixel
+    const sun = { value: new T.Vector3(-0.55, 0.72, 0.62) }; // Richtung zum Licht, von der Kamera aus gesehen
     return {
       screen,
       pixel,
+      sun,
       toon: () => new T.ShaderMaterial({
-        uniforms: { opacity: { value: 1 }, marked: { value: 0 } },
+        uniforms: { opacity: { value: 1 }, marked: { value: 0 }, sun },
         vertexColors: true,
         vertexShader: `
           varying vec3 vColor; varying vec3 vNormal; varying vec3 vPos; varying vec3 vView;
@@ -59,13 +61,13 @@
             gl_Position = projectionMatrix * p;
           }`,
         fragmentShader: `
-          uniform float opacity; uniform float marked;
+          uniform float opacity; uniform float marked; uniform vec3 sun;
           varying vec3 vColor; varying vec3 vNormal; varying vec3 vPos; varying vec3 vView;
           // Wolken aus drei Wellen; echtes Rauschen wäre auf Handys zu langsam
           float cloud(vec3 p) { return 0.5 + 0.5 * sin(p.x + 1.7 * sin(p.y)) * sin(p.y + 1.7 * sin(p.z)) * sin(p.z + 1.7 * sin(p.x)); }
           void main() {
             vec3 n = normalize(vNormal) * (gl_FrontFacing ? 1.0 : -1.0);
-            vec3 light = normalize(vec3(-0.55, 0.72, 0.62));
+            vec3 light = normalize(sun);
             float d = dot(n, light);
             float lit = smoothstep(0.52, 0.60, d);
             float dark = 1.0 - smoothstep(0.16, 0.26, d);
@@ -1942,7 +1944,10 @@
     const builder = new ModelBuilder(T, style);
     MODELS[model](builder, true);
     const object = builder.build({ closed: builder.decals.length > 0 });
-    object.rotation.set(0.28, -0.5, 0);
+    // Fahrzeuge zeigt das Bild von schräg vorn auf die Fahrerseite, das Licht kommt dann von vorn, damit diese Seite hell ist
+    const vehicle = model.startsWith('vehicle-');
+    if (vehicle) style.sun.value.set(0.05, 0.62, 0.8);
+    object.rotation.set(...(vehicle ? [0.2, 0.62, 0] : [0.28, -0.5, 0]));
     object.updateMatrixWorld(true);
     const scene = new T.Scene();
     scene.add(object);
@@ -1954,6 +1959,7 @@
     const half = Math.tan(13 * DEG);
     const distance = Math.max(size.y / 2 / half, size.x / 2 / (half * camera.aspect)) * margin + size.z / 2;
     camera.position.set(center.x, center.y, center.z + distance);
+    if (vehicle) camera.setViewOffset(width, height, -0.04 * width, 0.07 * height, width, height); // die nahe Vorderachse zieht das Bild sonst nach links unten
     renderer.render(scene, camera);
     const url = renderer.domElement.toDataURL('image/webp', 0.85);
     renderer.dispose();

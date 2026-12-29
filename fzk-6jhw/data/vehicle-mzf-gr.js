@@ -55,12 +55,9 @@
         { name: 'Notfallrucksack mit CO-Warngerät', count: 1, model: 'emergency-backpack',
           info: 'Material zur medizinischen Erstversorgung, verplombt. Das CO-Warngerät am Griff warnt vor Kohlenmonoxid, bevor man zum Patienten geht.',
           rest: [0.91, 0.895, 0.27, 0, 0, 0], out: [0.64, 1.05, -0.5, 28, 14, 0] },
-        { name: 'Defibrillator', count: 1, model: 'defibrillator',
-          info: 'Für eine Person mit Herz-Kreislauf-Stillstand. Das Gerät prüft den Herzrhythmus, gibt Anweisungen und bei Bedarf einen Schock ab. Akku, Elektroden und Elektroden für Kinder sind dabei.',
-          rest: [1.27, 0.937, 0.27, 0, 0, 0], out: [1.13, 1.06, -0.5, 0, 14, 0] },
-        { name: 'Ersatzakku für den Defibrillator', count: 1, model: 'defi-battery',
-          info: 'Zweiter Akku in einer länglichen schwarzen Tasche. Sie ist hinten an die Trageringe der Defi-Tasche geklettet.',
-          rest: [1.27, 1.045, 0.36, 0, 0, 0], out: [1.45, 0.98, -0.5, 0, 14, 0] }
+        { name: 'Defibrillator mit Ersatzakku', count: 1, model: 'defibrillator',
+          info: 'Für eine Person mit Herz-Kreislauf-Stillstand. Das Gerät prüft den Herzrhythmus, gibt Anweisungen und bei Bedarf einen Schock ab. Akku, Elektroden und Elektroden für Kinder sind dabei. Der Ersatzakku steckt in der länglichen schwarzen Tasche, die hinten fest am Trageriemen hängt.',
+          rest: [1.27, 0.937, 0.27, 0, 0, 0], out: [1.13, 1.06, -0.5, 0, 14, 0] }
       ]
     },
     {
@@ -87,7 +84,7 @@
       items: [
         { name: 'Halligan-Tool', count: 1, model: 'halligan',
           info: 'Brechwerkzeug mit Klaue, Dorn und Querhaupt, zum Beispiel zum Öffnen von Türen.',
-          rest: [1.575, 0.83, 0.5, 90, 0, 0], out: [1.12, 1.0, -0.5, 0, 0, 25] },
+          rest: [1.575, 0.83, 0.5, 90, 180, 0], out: [1.12, 1.0, -0.5, 0, 0, 25] },
         { name: 'Teleskopleiter', count: 1, model: 'telescopic-ladder',
           info: 'Leiter, die sich Sprosse für Sprosse ausziehen lässt. Vor dem Besteigen prüfen, ob alle Sprossen eingerastet sind.',
           rest: [1.5, 1.155, 0.93, 0, -90, 0], out: [1.52, 1.1, -0.45, 0, -20, 0] }

@@ -26,7 +26,8 @@
       outside: true,
       info: 'Der Rollladen läuft nach oben.',
       view: { yaw: -0.3, pitch: 0.1, box: [0.3, 2.3, 0.6, 2.7, 0.9, 1.7] },
-      planes: [['A', 5.05, 6.75, 1.2, 2.5]]
+      planes: [['A', 5.05, 6.75, 1.2, 2.5]],
+      bay: { id: 'HAB-G1', x: 1.25, y: 1.24, z: 0.67, turn: 0 }
     },
     {
       id: 'G2',
