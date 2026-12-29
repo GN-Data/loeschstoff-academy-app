@@ -1745,6 +1745,10 @@ body.vehicle-open { overflow: hidden; }
 .vehicle-toolbar svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .vehicle-toolbar button[aria-pressed="true"] { background: var(--fw-red); color: #FFFFFF; }
 
+/* X links oben im Modell: zurück zum Fahrzeug */
+.vehicle-stage-close { position: absolute; top: 8px; left: 8px; z-index: 1; display: grid; place-items: center; width: 48px; height: 48px; padding: 0; border: 0; border-radius: 50%; background: rgba(255, 255, 255, 0.55); color: #1B2430; cursor: pointer; touch-action: manipulation; }
+.vehicle-stage-close svg { width: 28px; height: 28px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; }
+
 /* Leiste mit den drei Modi */
 .vehicle-modes { flex: none; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; padding: 5px 8px; background: var(--bg-card); border-bottom: 1px solid var(--border-color); }
 .vehicle-modes button { min-height: 44px; padding: 0 4px; border: 0; border-radius: 10px; background: none; color: var(--text-muted); font: inherit; font-size: 0.88rem; font-weight: 700; white-space: nowrap; cursor: pointer; touch-action: manipulation; }

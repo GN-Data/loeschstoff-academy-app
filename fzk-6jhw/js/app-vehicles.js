@@ -14,6 +14,7 @@ const VEHICLE_DIRECTIONS = [['mixed', 'Gemischt'], ['where', 'Wo liegt …?'], [
 const VEHICLE_MODES = [['view', '🔍 Erkunden'], ['practice', '🎯 Üben'], ['exam', '🎓 Prüfung']];
 const VEHICLE_SHORT_ROUND = 20; // Fragen einer kurzen Runde über das ganze Fahrzeug
 const VEHICLE_OPEN_DELAY = 800; // so lange (ms) ist der aufgehende Rollladen zu sehen, bevor die Beladung kommt
+const VEHICLE_DIVE_DELAY = 350; // Millisekunden bis zur eigenen Ansicht der Kabine, mitten in der Kamerafahrt
 const VEHICLE_PANEL_MIN = 110; // Höhe in Pixeln, die der Bereich unter dem Modell mindestens behält
 const VEHICLE_STAGE_MIN = 160;
 
@@ -23,8 +24,7 @@ const VEHICLE_ICONS = {
   // Fach in der Mitte, Pfeile nach allen Seiten hinaus bzw. hinein
   out: '<rect x="9" y="9" width="6" height="6" rx="1"/><path d="M9.5 4.5L12 2l2.5 2.5M9.5 19.5L12 22l2.5-2.5M4.5 9.5L2 12l2.5 2.5M19.5 9.5L22 12l-2.5 2.5"/>',
   in: '<rect x="9" y="9" width="6" height="6" rx="1"/><path d="M9.5 2.5L12 5l2.5-2.5M9.5 21.5L12 19l2.5 2.5M2.5 9.5L5 12l-2.5 2.5M21.5 9.5L19 12l2.5 2.5"/>',
-  reset: '<path d="M5 4v5h5M5.5 9a7.5 7.5 0 1 1-1 5"/>',
-  back: '<path d="M6 6l12 12M18 6L6 18"/>'
+  reset: '<path d="M5 4v5h5M5.5 9a7.5 7.5 0 1 1-1 5"/>'
 };
 
 // Fragen, Auswertung und Fachlisten; ohne Oberfläche, damit npm test sie prüfen kann
@@ -146,6 +146,7 @@ class VehicleTrainer {
       ${this.modeBar()}
       <div class="vehicle-stage">
         <div class="vehicle-loading">3D-Ansicht wird geladen …</div>
+        ${this.from ? '<button type="button" class="vehicle-stage-close" data-act="back" title="Zurück zum Fahrzeug" aria-label="Zurück zum Fahrzeug"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button>' : ''}
         <div class="vehicle-toolbar" role="group" aria-label="3D-Ansicht"></div>
       </div>
       <div class="vehicle-split" role="separator" tabindex="0" aria-orientation="horizontal"
@@ -531,7 +532,7 @@ class VehicleTrainer {
     if (id === null) {
       if (this.mode !== 'view') return;
       if (!this.exploded && !this.selected) {
-        if (this.running) this.act('back');
+        if (this.running && !this.running.area.bay.alone) this.act('back');
         return;
       }
       this.shutCompartment();
@@ -621,7 +622,7 @@ class VehicleTrainer {
   }
 
   viewTools() {
-    const reset = this.tool('reset', 'reset', 'Ansicht zurücksetzen') + (this.from ? this.tool('back', 'back', 'Zurück zum Fahrzeug') : '');
+    const reset = this.tool('reset', 'reset', 'Ansicht zurücksetzen');
     if (this.mode !== 'view' || this.unit.compartments.length === 0) return reset;
     return this.tool('ghost', 'ghost', 'Durchblick', this.ghost)
       + this.tool('explode', this.exploded ? 'in' : 'out', this.exploded ? 'Alles hinein' : 'Alles heraus', this.exploded)
@@ -1174,7 +1175,7 @@ class VehicleOverview extends VehicleTrainer {
     this.enterSoon();
     this.container = null;
     this.ghost = false;
-    this.stage?.look(this.selected);
+    this.stage?.approach(this.selected);
     this.draw();
   }
 
@@ -1183,13 +1184,19 @@ class VehicleOverview extends VehicleTrainer {
     clearTimeout(this.opening);
     if (!this.opensBay || !(this.stage || this.stageError)) return;
     const calm = this.stageError || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    this.opening = setTimeout(() => this.enterContainer(this.area.bay.id), calm ? 0 : VEHICLE_OPEN_DELAY);
+    const { alone } = this.area.bay;
+    const enter = () => {
+      // Auf langsamen Geräten noch warten, sonst springt die Schwenkwand
+      if (calm || alone || this.stage.isOpen(this.selected)) this.enterContainer(this.area.bay.id);
+      else this.opening = setTimeout(enter, 50);
+    };
+    this.opening = setTimeout(enter, calm ? 0 : alone ? VEHICLE_DIVE_DELAY : VEHICLE_OPEN_DELAY);
   }
 
   async loadStage() {
     await super.loadStage();
     if (this.closed) return;
-    if (this.selected) this.stage?.look(this.selected);
+    if (this.selected) this.stage?.approach(this.selected);
     this.enterSoon();
   }
 
@@ -1218,10 +1225,10 @@ class VehicleOverview extends VehicleTrainer {
   }
 
   // Wechselt zum Rollcontainer oder Gerätefach; von dort führt der Zurückpfeil zur Auswahl im Fahrzeug.
-  // Um ein Gerätefach bleibt das Fahrzeug stehen, außer es hat eine eigene Ansicht (bay.alone).
+  // Ein Gerätefach übernimmt die laufende 3D-Bühne; das Fahrzeug bleibt darum stehen, außer es hat eine eigene Ansicht (bay.alone).
   enterContainer(id) {
     const area = this.areaOf(id);
-    const running = this.stage && area.bay && !area.bay.alone ? { stage: this.stage, area } : null;
+    const running = this.stage && area.bay ? { stage: this.stage, area } : null;
     if (running) this.stage = null;
     this.close();
     this.app.openVehicleTrainer(id, this.unit.id, running);

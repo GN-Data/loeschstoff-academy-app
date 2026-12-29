@@ -718,11 +718,12 @@
 
   // Eine 3D-Bühne mit einem Rollcontainer. onPick(fachId, geräteNr) meldet ein angetipptes Fach oder herausgezogenes Gerät,
   // ohne Angaben einen kurzen Tipp ins Freie. Mit around steht das Fach am Fahrzeug: { stage, area } ist die Bühne des ganzen Fahrzeugs
-  // und der Bereich. Zeichenfläche und Fahrzeug werden von dort übernommen, bis release() sie zurückgibt.
+  // und der Bereich. Sie wird schrittweise vorgebaut (buildNext); enter() übernimmt Zeichenfläche und Fahrzeug, bis release() sie zurückgibt.
   class VehicleStage extends UnitDrawing {
     constructor(T, host, unit, onPick, around = null) {
       super(T, unit, around ? around.stage.style : createStyle(T));
-      Object.assign(this, { around });
+      const vehicle = around && !around.area.bay.alone ? around.stage : null; // Fahrzeug, das um das Fach stehen bleibt
+      Object.assign(this, { around, vehicle, paused: true, toBuild: [...unit.compartments] });
       this.parts = new Map(); // Fach-ID -> { flap, crate, strap, planes, items, open }
       this.onlyItem = null; // Nummer des Geräts, das allein herausfährt
       this.reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -744,13 +745,31 @@
       this.root.position.y = 0.2;
       this.scene.add(this.root);
       this.buildBody();
-      unit.compartments.forEach((c) => this.buildCompartment(c));
-      // Höchster Punkt über dem Fahrgestell, auch von Geräten, die oben herausragen
-      this.top = Math.max(unit.size.height, ...[...this.parts.values()].flatMap((part) => part.items.map((entry) => entry.top)));
-
       this.view = { yaw: 0.6, pitch: 0.2, dist: 6, x: 0, y: 1, z: 0, clip: 30 };
       this.goal = { ...this.view };
-      if (around) Object.assign(this.view, this.movedView(around.stage.view));
+      if (!around) this.enter(host, onPick);
+    }
+
+    // Baut das nächste Fach
+    buildNext() {
+      if (this.toBuild.length > 0) this.buildCompartment(this.toBuild.shift());
+    }
+
+    // Baut fertig, was noch fehlt
+    finish() {
+      while (this.toBuild.length > 0) this.buildNext();
+      // Höchster Punkt über dem Fahrgestell, auch von Geräten, die oben herausragen
+      this.top = Math.max(this.unit.size.height, ...[...this.parts.values()].flatMap((part) => part.items.map((entry) => entry.top)));
+    }
+
+    // Zeigt die Bühne im Element host, am Fahrzeug mit dessen Blick
+    enter(host, onPick) {
+      const { around } = this;
+      this.finish();
+      if (around) {
+        this.attachVehicle();
+        Object.assign(this.view, this.movedView(around.stage.view));
+      }
       this.resume(host, onPick);
       this.resetView();
       if (!around) Object.assign(this.view, this.goal, { yaw: this.goal.yaw - (this.reduceMotion ? 0 : 1.1) });
@@ -771,6 +790,7 @@
     pause() {
       this.paused = true;
       cancelAnimationFrame(this.frame);
+      clearTimeout(this.sharpen);
       this.frame = 0;
       this.resizeObserver.disconnect();
       this.input.abort();
@@ -781,13 +801,12 @@
     release() {
       const { stage, area } = this.around;
       this.pause();
-      this.disposed = true;
       Object.assign(stage.view, this.movedView(this.view, true));
       stage.doors.get(area.id).hidden = false;
       stage.root.position.set(0, 0, 0);
       stage.root.rotation.y = 0;
       stage.scene.add(stage.root);
-      this.disposeScene();
+      if (!this.vehicle) stage.resetView();
       return stage;
     }
 
@@ -806,10 +825,10 @@
     // Gestell mit Rollen und Griffen oder eigene Bauform, dazu Platten, Böden und Bodenschatten
     buildBody() {
       const { width: w, depth: t } = this.unit.size;
-      const { around, unit } = this;
+      const { vehicle, unit } = this;
       // Am Fahrzeug fehlen Trittklappe und Rollladenkasten, sie gehören dort zum Fahrzeug
-      const body = this.frameBuilder(!around);
-      if (around && unit.swing) MODELS[unit.swing.body](body);
+      const body = this.frameBuilder(!vehicle);
+      if (vehicle && unit.swing) MODELS[unit.swing.body](body);
       this.body = body.build();
       this.root.add(this.body);
 
@@ -818,18 +837,20 @@
       this.shelves = this.shelfBuilder().build({ outline: false });
       this.root.add(this.panels, this.shelves);
 
-      if (!around) {
-        this.scene.add(this.shadow(w + 1.1, t + 1));
-        return;
-      }
+      if (!vehicle) this.scene.add(this.shadow(w + 1.1, t + 1));
+    }
+
+    // Holt das Fahrzeug von seiner Bühne und stellt es um das Fach, außer das Fach hat eine eigene Ansicht
+    attachVehicle() {
       // Fahrzeug so drehen und schieben, dass sein Platz für das Fach genau hier liegt
-      const { stage, area } = around;
+      const { stage, area } = this.around;
       const { x, y, z, turn } = area.bay;
       stage.pause();
-      stage.root.position.set(-x, -y, -z).applyAxisAngle(new this.T.Vector3(0, 1, 0), -turn * DEG);
-      stage.root.rotation.y = -turn * DEG;
       stage.lift.open = false;
       stage.doors.forEach((door, id) => { door.open = door.hidden = id === area.id; });
+      if (!this.vehicle) return;
+      stage.root.position.set(-x, -y, -z).applyAxisAngle(new this.T.Vector3(0, 1, 0), -turn * DEG);
+      stage.root.rotation.y = -turn * DEG;
       this.root.add(stage.root);
     }
 
@@ -1071,12 +1092,17 @@
 
     // Ganzer Container von schräg vorn, ein Gerätefach am Fahrzeug wie dort
     resetView() {
-      if (this.around) {
+      if (this.vehicle) {
         const { yaw, pitch } = this.movedView({ ...this.view, ...this.around.area.view });
         this.moveTo({ yaw, pitch, ...this.placeView(yaw, pitch) });
         return;
       }
-      this.moveTo({ yaw: this.unit.yaw ?? 0.6, pitch: this.unit.pitch ?? 0.2, ...this.wholeView() });
+      this.moveTo(this.startView());
+    }
+
+    // Blick, mit dem die eigene Ansicht beginnt
+    startView() {
+      return { yaw: this.unit.yaw ?? 0.6, pitch: this.unit.pitch ?? 0.2, ...this.wholeView() };
     }
 
     // Mitte und Abstand für das Fach am Fahrzeug, derselbe Ausschnitt wie beim ganzen Fahrzeug
@@ -1115,7 +1141,7 @@
 
     // Ganzer Container von der Seite, auf der man gerade steht; wide lässt Platz für ausgefahrene Geräte
     showAll(wide = false) {
-      if (this.around && !wide) {
+      if (this.vehicle && !wide) {
         this.moveTo({ yaw: this.goal.yaw, pitch: 0.2, ...this.placeView(this.goal.yaw, 0.2) });
         return;
       }
@@ -1139,7 +1165,7 @@
 
     // Größter Abstand beim Zoomen
     maxDistance() {
-      return this.fitDistance(this.around ? 5 : 1.9);
+      return this.fitDistance(this.vehicle ? 5 : 1.9);
     }
 
     // ---------- Eingabe ----------
@@ -1207,7 +1233,7 @@
       const parts = [...this.parts.values()];
       const items = parts.filter((part) => !this.covers[part.comp.id]).flatMap((part) => part.items.flatMap((entry) =>
         entry.contentT > 0.5 ? [entry.object.fill, entry.content.fill, entry.sheet] : [entry.object.fill]));
-      const walls = [this.body, ...(this.around ? [this.around.stage.base] : []), ...(this.ghostGoal ? [] : this.ghostGroups())].map((group) => group.fill);
+      const walls = [this.body, ...(this.vehicle ? [this.vehicle.base] : []), ...(this.ghostGoal ? [] : this.ghostGroups())].map((group) => group.fill);
       for (const [dx, dy] of [[0, 0], [0, -7], [0, 7], [-7, 0], [7, 0]]) {
         const found = this.hit(clientX + dx, clientY + dy, [...items, ...walls])?.object.userData;
         if (found?.id) return found;
@@ -1231,7 +1257,10 @@
       const w = Math.max(1, this.host.clientWidth);
       const h = Math.max(1, this.host.clientHeight);
       const before = this.fitDistance(1);
-      this.renderer.setSize(w, h, false);
+      const size = this.renderer.getSize(new this.T.Vector2());
+      const same = size.x === w && size.y === h;
+      if (same && Math.abs(this.camera.aspect - w / h) < 0.001) return; // Beobachter meldet sich auch ohne Änderung
+      if (!same) this.renderer.setSize(w, h, false);
       this.setRatio(SHARP);
       this.camera.aspect = w / h;
       this.camera.updateProjectionMatrix();
@@ -1264,6 +1293,7 @@
     // Startet das Zeichnen; es endet von selbst, sobald nichts mehr in Bewegung ist (schont den Akku)
     wake() {
       if (this.frame || this.disposed || this.paused) return;
+      clearTimeout(this.sharpen);
       this.lastTime = 0;
       this.times = [];
       this.frame = requestAnimationFrame((now) => this.tick(now));
@@ -1274,12 +1304,18 @@
       const dt = this.lastTime ? Math.min(0.04, (now - this.lastTime) / 1000) : 1 / 60;
       if (this.lastTime) this.checkSpeed(now - this.lastTime);
       const moving = this.update(dt);
-      this.setRatio(moving ? motionRatio : SHARP);
+      if (moving) this.setRatio(motionRatio);
       this.renderer.render(this.scene, this.camera);
       this.placeCallouts();
       if (moving && !this.disposed) {
         this.lastTime = now;
         this.frame = requestAnimationFrame((t) => this.tick(t));
+      } else if (this.renderer.getPixelRatio() !== SHARP) {
+        // Erst kurz nach dem Stillstand scharf stellen, sonst hakt das Ende der Bewegung
+        this.sharpen = setTimeout(() => {
+          this.setRatio(SHARP);
+          this.renderer.render(this.scene, this.camera);
+        }, 250);
       }
     }
 
@@ -1326,15 +1362,15 @@
 
     // Teile, die „Durchblick“ durchsichtig macht
     ghostGroups() {
-      return [this.panels, this.shelves, ...(this.around ? [this.around.stage.shell] : []), ...[...this.parts.values()].flatMap((part) => [part.flap?.inner, part.crate]).filter(Boolean)];
+      return [this.panels, this.shelves, ...(this.vehicle ? [this.vehicle.shell] : []), ...[...this.parts.values()].flatMap((part) => [part.flap?.inner, part.crate]).filter(Boolean)];
     }
 
     // Bewegt Klappen, Kisten und Geräte; true, wenn noch ein Gerät auf seinen Einsatz wartet
     moveParts(spring) {
       let waiting = false;
-      if (this.around) {
-        this.around.stage.ghost = this.ghost;
-        this.around.stage.moveParts(spring);
+      if (this.vehicle) {
+        this.vehicle.ghost = this.ghost;
+        this.vehicle.moveParts(spring);
       }
       this.parts.forEach((part) => {
         const itemsHome = part.items.every((entry) => entry.t < 0.25);
@@ -1453,8 +1489,10 @@
       // Rollläden und Klappen je Bereich: move setzt die Lage zwischen zu (0) und offen (1)
       this.doors = new Map(Object.entries(parts.doors).map(([id, leaves]) => [id, {
         t: 0, v: 0, open: false,
-        leaves: leaves.map(({ draw, hinge, move }) => {
+        leaves: leaves.map(({ draw, hinge, move, lamps = [] }) => {
           const object = group(draw);
+          object.lamps = lamps.map((lamp) => this.lamp(lamp));
+          if (lamps.length > 0) object.add(...object.lamps);
           object.position.set(...hinge);
           root.add(object);
           return { object, move };
@@ -1481,7 +1519,7 @@
     }
 
     // Verstecktes Extra: Dreimal schnell auf das Blaulicht tippen schaltet es ein und aus
-    buildBeacons(places) {
+    buildBeacons(lamps) {
       const { T } = this;
       let taps = [];
       const tap = () => {
@@ -1491,36 +1529,53 @@
         taps = [];
         this.setBeacons(!this.beaconTimer);
       };
-      const c = document.createElement('canvas');
-      c.width = c.height = 64;
-      const g = c.getContext('2d');
-      const glow = g.createRadialGradient(32, 32, 2, 32, 32, 32);
-      [[0, 'rgba(235,247,255,1)'], [0.25, 'rgba(90,170,255,.85)'], [1, 'rgba(30,110,255,0)']].forEach((stop) => glow.addColorStop(...stop));
-      g.fillStyle = glow;
-      g.fillRect(0, 0, 64, 64);
-      const map = new T.CanvasTexture(c);
-      this.beacons = places.map((place) => {
-        const light = new T.Group();
-        const shine = new T.Sprite(new T.SpriteMaterial({ map, transparent: true, depthTest: false }));
-        shine.scale.setScalar(1.5);
-        light.add(shine, new T.Mesh(new T.BoxGeometry(0.31, 0.15, 0.57), new T.MeshBasicMaterial({ color: 0xa8d8ff })));
-        light.visible = false;
-        const touch = new T.Mesh(new T.BoxGeometry(0.6, 0.45, 0.8), new T.MeshBasicMaterial({ visible: false }));
-        touch.userData.tap = tap;
-        this.planes.push(touch);
-        for (const part of [light, touch]) part.position.set(...place);
-        this.root.add(light, touch);
+      this.beacons = lamps.map((entry) => {
+        const light = this.lamp(entry);
+        light.turn = entry.turn;
+        this.root.add(light);
+        if (entry.tap) {
+          const touch = new T.Mesh(new T.BoxGeometry(0.6, 0.45, 0.8), new T.MeshBasicMaterial({ visible: false }));
+          touch.userData.tap = tap;
+          touch.position.set(...entry.at);
+          this.planes.push(touch);
+          this.root.add(touch);
+        }
         return light;
       });
     }
 
-    // Blaulicht an oder aus: abwechselnd zwei Blitze je Seite, höchstens drei in der Sekunde; bei reduzierter Bewegung leuchtet es nur
+    // Leuchtende Lampe, zuerst aus: helle Fläche in der Größe size und ein Schein mit dem Durchmesser shine in der Farbe color, um offset davor
+    lamp({ at, size, shine, color, core, offset = 0 }) {
+      const { T } = this;
+      if (!this.glow) {
+        const c = document.createElement('canvas');
+        c.width = c.height = 64;
+        const g = c.getContext('2d');
+        const glow = g.createRadialGradient(32, 32, 2, 32, 32, 32);
+        [[0, 1], [0.25, 0.85], [1, 0]].forEach(([stop, alpha]) => glow.addColorStop(stop, `rgba(255,255,255,${alpha})`));
+        g.fillStyle = glow;
+        g.fillRect(0, 0, 64, 64);
+        this.glow = new T.CanvasTexture(c);
+      }
+      const light = new T.Group();
+      const halo = new T.Sprite(new T.SpriteMaterial({ map: this.glow, color, transparent: true, depthWrite: false }));
+      halo.scale.setScalar(shine);
+      halo.position.x = offset;
+      const face = new T.Mesh(new T.BoxGeometry(...size), new T.MeshBasicMaterial({ color: core, transparent: true }));
+      face.renderOrder = 1; // über dem Schein
+      light.add(halo, face);
+      light.position.set(...at);
+      light.visible = false;
+      return light;
+    }
+
+    // Blaulicht und Rückwarneinrichtung an oder aus: abwechselnd zwei Blitze je Gruppe, höchstens drei in der Sekunde; bei reduzierter Bewegung leuchtet alles nur
     setBeacons(on) {
       clearInterval(this.beaconTimer);
       this.beaconTimer = null;
       let step = 0;
       const flash = () => {
-        this.beacons.forEach((light, i) => { light.visible = on && (this.reduceMotion || (step % 2 === 0 && Math.floor(step / 4) % 2 === i)); });
+        this.beacons.forEach((light) => { light.visible = on && (this.reduceMotion || (step % 2 === 0 && Math.floor(step / 4) % 2 === light.turn)); });
         step++;
         this.wake();
       };
@@ -1552,19 +1607,48 @@
       const { areas } = this.unit;
       const units = areas.flatMap((area) => [area.bay?.unit, ...area.units.map((place) => place.unit)]).filter(Boolean);
       const items = units.flatMap((unit) => unit.compartments.flatMap((comp) => comp.items));
+      this.bays = new Map(); // Bereich -> vorgebaute Bühne seines Gerätefachs
       const jobs = [
-        ...new Set(items.flatMap((item) => [item.model, item.content?.model]).filter(Boolean)),
-        ...areas.flatMap((area) => [...area.units.map((place) => () => this.buildContainer(place)), ...(area.bay ? [() => this.buildBay(area)] : [])])
+        ...[...new Set(items.flatMap((item) => [item.model, item.content?.model]).filter(Boolean))].map((name) => () => drawn(this.T, name)),
+        ...areas.filter((area) => area.bay).flatMap((area) => [
+          () => { this.buildBay(area); this.warm(this.doors.get(area.id).bay); },
+          ...area.bay.unit.compartments.map(() => () => this.bayStage(area).buildNext()),
+          () => this.warm(this.bayStage(area).scene)
+        ]),
+        ...areas.flatMap((area) => area.units).map((place) => () => { this.buildContainer(place); this.warm(this.containers.get(place.id)); })
       ];
       const next = () => {
         if (this.disposed || jobs.length === 0) return;
-        if (!this.frame) {
-          const job = jobs.shift();
-          if (typeof job === 'string') drawn(this.T, job); else job();
-        }
+        if (!this.front.frame) jobs.shift()();
         setTimeout(next, 16);
       };
-      next();
+      setTimeout(next, 16);
+    }
+
+    // Bühne, die gerade zu sehen ist: das ganze Fahrzeug oder ein Gerätefach daran
+    get front() {
+      return [...this.bays.values()].find((stage) => !stage.paused) || this;
+    }
+
+    // Bühne eines Gerätefachs am Fahrzeug; bleibt nach dem Schließen für das nächste Mal erhalten
+    bayStage(area) {
+      if (!this.bays.has(area.id)) this.bays.set(area.id, new VehicleStage(this.T, null, area.bay.unit, null, { stage: this, area }));
+      return this.bays.get(area.id);
+    }
+
+    // Lädt ein Teil vorab in die Grafikkarte: einmal in einen einzigen Bildpunkt zeichnen, danach gleich wieder das richtige Bild
+    warm(object) {
+      const { renderer, front } = this;
+      const { visible } = object;
+      const size = renderer.getSize(new this.T.Vector2());
+      object.visible = true;
+      renderer.autoClear = false;
+      renderer.setViewport(0, 0, 1, 1);
+      renderer.render(object, new this.T.OrthographicCamera(-20, 20, 20, -20, -20, 20)); // sieht alles, damit nichts ausgelassen wird
+      renderer.setViewport(0, 0, size.x, size.y);
+      renderer.autoClear = true;
+      object.visible = visible;
+      if (!front.paused) renderer.render(front.scene, front.camera);
     }
 
     // Stellt einen Rollcontainer an seinen Platz, falls er noch fehlt
@@ -1644,6 +1728,22 @@
       this.framed = { areaId, view: { ...view, yaw }, goal: { ...this.goal } };
     }
 
+    // Kamera auf einen Bereich, der gerade aufgeht; hat er eine eigene Ansicht, gleich dorthin, wo sie beginnt
+    approach(areaId) {
+      const area = this.unit.areas.find((a) => a.id === areaId);
+      if (!area?.bay?.alone) { this.look(areaId); return; }
+      const bay = this.bayStage(area);
+      bay.finish();
+      bay.camera.aspect = this.camera.aspect;
+      this.moveTo(bay.movedView(bay.startView(), true));
+      this.framed = null;
+    }
+
+    // true, wenn Rollladen, Klappe oder Tür und die Schwenkwand ganz offen sind
+    isOpen(areaId) {
+      return this.doors.get(areaId).t > 0.99;
+    }
+
     // Ändert sich die Größe, passt der Ausschnitt neu, solange niemand selbst gedreht oder gezoomt hat
     resize() {
       const { framed, goal } = this;
@@ -1686,7 +1786,10 @@
       this.doors.forEach((door) => {
         spring(door, 't', 'v', door.open ? 1 : 0, 22);
         const t = Math.max(0, Math.min(1, door.t));
-        door.leaves.forEach(({ object, move }) => move(object, t));
+        door.leaves.forEach(({ object, move }) => {
+          move(object, t);
+          object.lamps.forEach((lamp) => { lamp.visible = door.open && t > 0.9; }); // Lichtmast leuchtet, sobald er oben ist
+        });
         // hidden: Das Fach ist gerade offen und wird mit einzelnen Geräten gezeichnet
         if (door.bay) door.bay.visible = t > 0.005 && !door.hidden;
         // Die Schwenkwand folgt erst, wenn der Rollladen halb offen ist
@@ -1754,7 +1857,11 @@
     },
     // Führt mit einer laufenden Bühne des ganzen Fahrzeugs weiter: mit area in dessen Gerätefach, sonst zurück zum ganzen Fahrzeug
     proceed(host, unit, onPick, { stage, area }) {
-      if (area) return new VehicleStage(stage.T, host, unit, onPick, { stage, area });
+      if (area) {
+        const bay = stage.bayStage(area);
+        bay.enter(host, onPick);
+        return bay;
+      }
       stage.resume(host, onPick);
       return stage;
     }

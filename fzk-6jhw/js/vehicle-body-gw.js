@@ -699,15 +699,31 @@
     }),
     Lichtmast: [
       ...[0.045, 0.036, 0.027].map((radius, i) => ({ draw: (b) => drawMastPart(b, radius), hinge: [0, 0, 0], move: (object, t) => { object.position.y = t * MAST_STEP * (i + 1); } })),
-      { draw: drawMastHead, hinge: [0, 0, 0], move: (object, t) => { object.position.y = t * MAST_STEP * 3; } }
+      {
+        draw: drawMastHead, hinge: [0, 0, 0], move: (object, t) => { object.position.y = t * MAST_STEP * 3; },
+        lamps: [-1, 1].map((side) => ({ at: [MAST[0] - 0.08, 3.14, MAST[1] + side * 0.28], size: [0.02, 0.27, 0.23], shine: 1.3, color: 0xffe07a, core: 0xfffbe8, offset: -0.05 }))
+      }
     ],
     Klappfach: [
       { draw: (b) => drawRearFlap(b, -1, 0.95, -HALF), hinge: [0, 0.95, -HALF], move: (object, t) => { object.rotation.x = t * 115 * DEG; } }
     ]
   };
 
+  // Leuchten, die mit dem Blaulicht angehen; turn: Gruppe 0 und 1 blitzen im Wechsel.
+  // Vorn die beiden Blaulichter, am Heck in der Dachkante außen blau und dazwischen die gelbe Rückwarneinrichtung
+  const BEACONS = [1, -1].flatMap((z) => {
+    const turn = z > 0 ? 0 : 1;
+    const blue = { color: 0x2a7dff, core: 0xc4e4ff };
+    const rear = (q) => ({ at: [REAR + 0.112, TOP - 0.06, z * q], size: [0.02, 0.036, 0.12], shine: 0.5, offset: 0.06 });
+    return [
+      { at: [-3.2, 2.71, z * 0.88], size: [0.31, 0.15, 0.57], shine: 1.5, ...blue, turn, tap: true, offset: -0.1 },
+      { ...rear(0.79), ...blue, turn },
+      ...[0.22, 0.42, 0.61].map((q) => ({ ...rear(q), color: 0xff9d0a, core: 0xffe9a8, turn: 1 - turn }))
+    ];
+  });
+
   window.Vehicle3D.addVehicle('gw', {
-    doors: DOORS, beacons: [[-3.2, 2.71, 0.88], [-3.2, 2.71, -0.88]], base: drawBase, shell: drawShell, title: drawTitle, inside: drawInside, lift: drawLift, hinge: [REAR + 0.02, FLOOR, 0], floor: FLOOR + 0.01
+    doors: DOORS, beacons: BEACONS, base: drawBase, shell: drawShell, title: drawTitle, inside: drawInside, lift: drawLift, hinge: [REAR + 0.02, FLOOR, 0], floor: FLOOR + 0.01
   });
 
   // Ganzes Fahrzeug mit geschlossener Ladebordwand, nur für das Vorschaubild in der Auswahl
