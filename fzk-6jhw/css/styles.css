@@ -1745,9 +1745,9 @@ body.vehicle-open { overflow: hidden; }
 .vehicle-toolbar svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .vehicle-toolbar button[aria-pressed="true"] { background: var(--fw-red); color: #FFFFFF; }
 
-/* X links oben im Modell: zurück zum Fahrzeug */
-.vehicle-stage-close { position: absolute; top: 8px; left: 8px; z-index: 1; display: grid; place-items: center; width: 48px; height: 48px; padding: 0; border: 0; border-radius: 50%; background: rgba(255, 255, 255, 0.55); color: #1B2430; cursor: pointer; touch-action: manipulation; }
-.vehicle-stage-close svg { width: 28px; height: 28px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; }
+/* X links oben im Modell: zurück zum Fahrzeug; zu sehen sind 24 px, die Tippfläche ist 44 px groß */
+.vehicle-stage-close { position: absolute; top: 0; left: 0; z-index: 1; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; background: none; color: #1B2430; cursor: pointer; touch-action: manipulation; }
+.vehicle-stage-close svg { box-sizing: border-box; width: 24px; height: 24px; padding: 5px; border-radius: 50%; background: rgba(255, 255, 255, 0.55); fill: none; stroke: currentColor; stroke-width: 3.4; stroke-linecap: round; }
 
 /* Leiste mit den drei Modi */
 .vehicle-modes { flex: none; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; padding: 5px 8px; background: var(--bg-card); border-bottom: 1px solid var(--border-color); }
