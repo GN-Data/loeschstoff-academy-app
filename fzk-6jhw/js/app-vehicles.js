@@ -173,16 +173,11 @@ class VehicleTrainer {
     return this.loadStage();
   }
 
-  // Modi, die es hier gibt
-  get modes() {
-    return VEHICLE_MODES.map(([id]) => id);
-  }
-
   // Leiste mit den Modi unter der Kopfzeile
   modeBar() {
     return `
       <nav class="vehicle-modes" aria-label="Modus">
-        ${VEHICLE_MODES.filter(([id]) => this.modes.includes(id)).map(([id, label]) => `<button type="button" data-act="mode" data-value="${id}">${label}</button>`).join('')}
+        ${VEHICLE_MODES.map(([id, label]) => `<button type="button" data-act="mode" data-value="${id}">${label}</button>`).join('')}
       </nav>
     `;
   }
@@ -588,6 +583,9 @@ class VehicleTrainer {
     panel.scrollTop = scroll;
     // Gewähltes Gerät oder Rückmeldung in den sichtbaren Teil holen
     panel.querySelector('.vehicle-entry.active, .vehicle-feedback')?.scrollIntoView({ block: 'nearest' });
+    // Lange Nummernleiste zur aktuellen Frage rollen
+    const number = panel.querySelector('.vehicle-numbers .current');
+    if (number) number.parentElement.scrollTop = number.offsetTop - number.offsetHeight;
     // Tastatur: Fokus nach dem Neuzeichnen behalten
     if (key) (panel.querySelector(`${key}:not(:disabled)`) || panel.querySelector('.btn-primary:not(:disabled)') || panel.querySelector('button:not(:disabled)'))?.focus({ preventScroll: true });
     this.syncStage();
@@ -810,7 +808,7 @@ class VehicleTrainer {
       <section class="vehicle-card">
         <h2>${exam ? '🎓 Prüfung' : '🎯 Üben'} – ${this.app.escapeHtml(this.unit.title)}</h2>
         <p class="vehicle-hint">${exam
-          ? 'Die offenen Fächer sind verdeckt. Du kannst zwischen den Fragen wechseln und Antworten ändern. Ob sie stimmen, siehst du erst nach der Abgabe.'
+          ? 'Die Beladung ist verdeckt. Du kannst zwischen den Fragen wechseln und Antworten ändern. Ob sie stimmen, siehst du erst nach der Abgabe.'
           : 'Nach einer falschen Antwort kannst du es noch einmal versuchen oder dir die Lösung zeigen lassen. Gezählt wird der erste Versuch.'}</p>
         ${this.scopePicker()}
         <h3>Was möchtest du ${exam ? 'prüfen' : 'üben'}?</h3>
@@ -1004,7 +1002,7 @@ class VehicleTrainer {
 }
 
 // Vollbild eines ganzen Fahrzeugs: Bereich antippen, von dort weiter zum Rollcontainer oder Gerätefach.
-// Beim Üben über mehrere Bereiche ist jeder Rollcontainer und jedes Gerätefach ein einziges „Fach“ (VehicleQuiz.asPlaces).
+// Bei Übung und Prüfung über mehrere Bereiche ist jeder Rollcontainer und jedes Gerätefach ein einziges „Fach“ (VehicleQuiz.asPlaces).
 class VehicleOverview extends VehicleTrainer {
   constructor(app, vehicle, running = null) {
     const withUnit = (place) => ({ ...place, unit: vehicleUnit(place.id) });
@@ -1014,18 +1012,13 @@ class VehicleOverview extends VehicleTrainer {
     this.setScope('all');
   }
 
-  // Die Prüfung gibt es nur je Rollcontainer und Gerätefach
-  get modes() {
-    return ['view', 'practice'];
-  }
-
   get modelWord() {
     return 'Fahrzeug';
   }
 
-  // ---------- Üben ----------
+  // ---------- Üben und Prüfung ----------
 
-  // Bereiche zum Üben: [Wert, Beschriftung, Rollcontainer und Gerätefächer darin]
+  // Bereiche zur Auswahl: [Wert, Beschriftung, Rollcontainer und Gerätefächer darin]
   scopes() {
     const { areas } = this.unit;
     const bays = (list) => list.filter((area) => area.bay).map((area) => area.bay.unit);
@@ -1038,12 +1031,12 @@ class VehicleOverview extends VehicleTrainer {
     ];
   }
 
-  // Gerätefach, das allein geübt wird; dort geht es um seine einzelnen Fächer
+  // Gerätefach, das allein gewählt ist; dort geht es um seine einzelnen Fächer
   get scopeBay() {
     return this.unit.areas.find((area) => area.id === this.scope && area.bay)?.bay.unit;
   }
 
-  // Wählt den Bereich zum Üben; beim ganzen Fahrzeug ist die kurze Runde voreingestellt
+  // Wählt den Bereich; beim ganzen Fahrzeug ist die kurze Runde voreingestellt
   setScope(scope) {
     this.scope = scope;
     this.unit.compartments = this.scopeBay?.compartments || VehicleQuiz.asPlaces(this.scopes().find(([id]) => id === scope)[2]);
@@ -1060,20 +1053,20 @@ class VehicleOverview extends VehicleTrainer {
       outside: `Gefragt wird nach ${this.unit.areas.filter((area) => area.outside).map((area) => area.id).join(', ')}, also nach den Fächern, die man von außen öffnet.`
     };
     return `
-      <h3>Welchen Bereich möchtest du üben?</h3>
+      <h3>Welchen Bereich möchtest du ${this.mode === 'exam' ? 'prüfen' : 'üben'}?</h3>
       ${this.pills('scope', this.scopes().map(([id, label]) => [id, label]), this.scope, 'Bereich')}
       <p class="vehicle-hint">${hints[this.scope] || (this.scopeBay ? 'Gefragt ist nach den einzelnen Fächern darin.' : 'Gefragt ist, in welchem Rollcontainer ein Gerät liegt.')}</p>
     `;
   }
 
-  // Ein einzelnes Gerätefach wird in seiner eigenen Ansicht geübt
+  // Ein einzelnes Gerätefach wird in seiner eigenen Ansicht geübt oder geprüft
   startRound() {
     const bay = this.scopeBay;
     if (!bay) { super.startRound(); return; }
-    const { direction, length } = this;
+    const { mode, direction, length } = this;
     this.enterContainer(bay.id);
     const trainer = this.app.vehicleTrainer;
-    trainer.setMode('practice');
+    trainer.setMode(mode);
     Object.assign(trainer, { direction, length });
     trainer.startRound();
     trainer.draw();
@@ -1103,7 +1096,7 @@ class VehicleOverview extends VehicleTrainer {
     return `Die 3D-Ansicht zeigt ${this.areaOf(this.question.compartment).bay ? 'die Stelle am Fahrzeug' : 'den Rollcontainer gelb markiert'}.`;
   }
 
-  // Was die 3D-Ansicht beim Üben zeigt: Bereich, Rollcontainer darin und ob er offen ist
+  // Was die 3D-Ansicht bei Übung und Prüfung zeigt: Bereich, Rollcontainer darin und ob er offen ist
   quizView() {
     const { quiz, question } = this;
     const shown = question ? (this.state.solved ? this.solutionCompartment() : null) : quiz?.inspect;
@@ -1114,7 +1107,9 @@ class VehicleOverview extends VehicleTrainer {
     }
     // „Wo liegt …?“: bei den Rollcontainern ist das Heck offen, sonst nach einem Tipp darauf
     const area = question && this.unit.areas.find((entry) => entry.id === (this.selected || this.scope));
-    return { area, container: null, open: Boolean(area), shown: null };
+    // In der Prüfung ist der gewählte Rollcontainer markiert
+    const container = this.mode === 'exam' && area?.units.some((place) => place.id === this.state.given) ? this.state.given : null;
+    return { area, container, open: Boolean(area), shown: null };
   }
 
   focusQuestion() {
@@ -1128,7 +1123,7 @@ class VehicleOverview extends VehicleTrainer {
     this.stage?.look(area?.id ?? null, open && area.ghostView ? area.ghostView : {});
   }
 
-  // Beim Üben am Modell angetippt: Antwort, oder das Heck mit den Rollcontainern öffnet sich
+  // Bei einer Frage am Modell angetippt: Antwort, oder das Heck mit den Rollcontainern öffnet sich
   answerOnStage(id) {
     if (this.question?.type !== 'where' || this.state.solved) return;
     if (id !== null && this.compartment(id)) { this.pickCompartment(id); return; }
@@ -1253,7 +1248,7 @@ class VehicleOverview extends VehicleTrainer {
       return;
     }
     const { area, container, open, shown } = this.quizView();
-    const covered = this.question && this.shield ? this.unit.compartments.map((c) => c.id).filter((id) => id !== shown) : [];
+    const covered = this.question && (this.mode === 'exam' || this.shield) ? this.unit.compartments.map((c) => c.id).filter((id) => id !== shown) : [];
     this.stage?.show(open ? area.id : null, container, open && !area.bay, covered);
   }
 

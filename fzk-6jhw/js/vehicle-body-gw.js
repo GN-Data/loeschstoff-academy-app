@@ -709,16 +709,17 @@
     ]
   };
 
-  // Leuchten, die mit dem Blaulicht angehen; turn: Gruppe 0 und 1 blitzen im Wechsel.
-  // Vorn die beiden Blaulichter, am Heck in der Dachkante außen blau und dazwischen die gelbe Rückwarneinrichtung
+  // Leuchten, die mit dem Blaulicht angehen, links und rechts immer gleichzeitig; turn: Gruppe 0 und 1 blitzen im Wechsel.
+  // Vorn Blaulichter auf dem Dach und im Kühlergrill, dazu die Scheinwerfer; am Heck in der Dachkante außen blau und dazwischen die gelbe Rückwarneinrichtung
   const BEACONS = [1, -1].flatMap((z) => {
-    const turn = z > 0 ? 0 : 1;
     const blue = { color: 0x2a7dff, core: 0xc4e4ff };
     const rear = (q) => ({ at: [REAR + 0.112, TOP - 0.06, z * q], size: [0.02, 0.036, 0.12], shine: 0.5, offset: 0.06 });
     return [
-      { at: [-3.2, 2.71, z * 0.88], size: [0.31, 0.15, 0.57], shine: 1.5, ...blue, turn, tap: true, offset: -0.1 },
-      { ...rear(0.79), ...blue, turn },
-      ...[0.22, 0.42, 0.61].map((q) => ({ ...rear(q), color: 0xff9d0a, core: 0xffe9a8, turn: 1 - turn }))
+      { at: [-3.2, 2.71, z * 0.88], size: [0.31, 0.15, 0.57], shine: 1.5, ...blue, turn: 0, tap: true, offset: -0.1 },
+      { at: [-3.715, 0.95, z * 0.26], size: [0.02, 0.035, 0.16], shine: 0.6, ...blue, turn: 0, offset: -0.06 },
+      { at: [-3.7, 0.735, z * 0.92], size: [0.03, 0.08, 0.31], shine: 0.9, color: 0xffe07a, core: 0xfffbe8, turn: 1, offset: -0.08 },
+      { ...rear(0.79), ...blue, turn: 0 },
+      ...[0.22, 0.42, 0.61].map((q) => ({ ...rear(q), color: 0xff9d0a, core: 0xffe9a8, turn: 1 }))
     ];
   });
 

@@ -1903,7 +1903,7 @@ body.vehicle-open { overflow: hidden; }
 .vehicle-check { display: flex; align-items: center; gap: 8px; min-height: 32px; padding: 0; border: 0; background: none; color: var(--text-main); font: inherit; font-size: 0.82rem; font-weight: 700; text-align: left; cursor: pointer; }
 .vehicle-check::before { content: ''; flex: none; display: grid; place-items: center; width: 20px; height: 20px; border: 2px solid var(--border-color); border-radius: 5px; color: #FFFFFF; font-size: 0.8rem; line-height: 1; }
 .vehicle-check[aria-checked="true"]::before { content: '✓'; border-color: var(--fw-red); background: var(--fw-red); }
-.vehicle-numbers { display: grid; grid-template-columns: repeat(auto-fill, minmax(38px, 1fr)); gap: 5px; }
+.vehicle-numbers { display: grid; grid-template-columns: repeat(auto-fill, minmax(38px, 1fr)); gap: 5px; position: relative; max-height: 102px; overflow-y: auto; }
 .vehicle-numbers button { min-height: 36px; padding: 0; border: 1px solid var(--border-color); border-radius: 8px; background: var(--bg-subtle); color: var(--text-main); font: inherit; font-size: 0.82rem; font-weight: 800; cursor: pointer; touch-action: manipulation; }
 .vehicle-numbers button.answered { background: var(--exam-bg); border-color: var(--exam-border); }
 .vehicle-numbers button.current { background: var(--fw-red); border-color: var(--fw-red); color: #FFFFFF; }
