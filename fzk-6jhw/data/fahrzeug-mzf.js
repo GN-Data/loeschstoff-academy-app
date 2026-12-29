@@ -21,9 +21,10 @@
       locker: true,
       title: 'Heck',
       outside: true,
-      info: 'Hinter den zwei Flügeltüren am Heck. Beide Türen schwenken nach außen auf.',
+      info: 'Hinter den zwei Flügeltüren am Heck. Beide Türen schwenken nach außen auf. Unten rechts lässt sich der Auszug mit Atemschutzgeräten und Feuerlöschern am schwarzen Griff herausziehen, die Wanne daneben kann man herausnehmen.',
       view: { yaw: 1.4, pitch: 0.14, box: [2.4, 2.8, 0.2, 2.6, -1.35, 1.35] },
-      planes: [['D', 0.05, 1.88, 0.5, 2.3], ['A', 3.72, 5.4, 0.4, 2.3], ['B', 0.4, 2.08, 0.4, 2.3]]
+      planes: [['D', 0.05, 1.88, 0.5, 2.3], ['A', 3.72, 5.4, 0.4, 2.3], ['B', 0.4, 2.08, 0.4, 2.3]],
+      bay: { id: 'MZF-GR', x: 1.9, y: 0.634, z: 0, turn: 90 }
     }
   ]
 });

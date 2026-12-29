@@ -723,6 +723,7 @@
       const w = u1 - u0 - 0.02;
       const h = v1 - v0 - 0.04;
       const depth = this.crateDepth(comp);
+      if (comp.carrier) return b.model(comp.carrier);
       if (comp.drawer) return this.drawerBuilder(b, w, comp.drawer, depth);
       b.box(w, 0.012, depth, COLORS.crate, [0, 0.006, 0]);
       for (const x of [-1, 1]) {
@@ -938,7 +939,7 @@
       const { stage, area } = this.around;
       const { x, y, z, turn } = area.bay;
       stage.pause();
-      stage.lift.open = false;
+      if (stage.lift) stage.lift.open = false;
       stage.doors.forEach((door, id) => { door.open = door.hidden = id === area.id; });
       if (!this.vehicle) return;
       stage.root.position.set(-x, -y, -z).applyAxisAngle(new this.T.Vector3(0, 1, 0), -turn * DEG);
@@ -984,9 +985,9 @@
 
       // Kiste, oben offen, ohne eigene Tiefe bis zur Mitte des Containers; beim Öffnen fährt sie ein Stück heraus
       if (comp.box) {
-        part.crate = this.crateBuilder(comp).build({ outline: false });
+        part.crate = this.crateBuilder(comp).build({ outline: Boolean(comp.carrier) });
         part.crate.home = this.crateHome(comp);
-        part.crate.pull = this.toLocal(comp.face, 0, 0, -0.24).sub(this.toLocal(comp.face, 0, 0, 0));
+        part.crate.pull = this.toLocal(comp.face, 0, 0, -(comp.pull ?? 0.24)).sub(this.toLocal(comp.face, 0, 0, 0));
         part.crate.position.copy(part.crate.home);
         part.crate.rotation.y = yaw;
         root.add(part.crate);
@@ -1113,7 +1114,7 @@
     setCovers(covers) {
       this.covers = covers;
       this.parts.forEach((part, id) => {
-        const kind = (part.comp.flap || part.comp.box) && covers[id] === 'plain' ? null : covers[id];
+        const kind = (part.comp.flap || (part.comp.box && !part.comp.carrier)) && covers[id] === 'plain' ? null : covers[id];
         if (kind && !part.shields[kind]) part.shields[kind] = this.buildShields(part, kind === 'asked');
         Object.entries(part.shields).forEach(([key, meshes]) => meshes.forEach((mesh) => { mesh.visible = key === kind; }));
       });
@@ -1446,6 +1447,7 @@
         material.transparent = this.ghost > 0.01;
         material.depthWrite = !material.transparent;
         material.uniforms.opacity.value = 1 - this.ghost * 0.88;
+        if (group.hull) group.hull.visible = !material.transparent; // sonst scheint der Umriss dunkel durch
         group.lines.material.uniforms.opacity.value = 1 - this.ghost * 0.55;
         group.decals.forEach((mesh) => { mesh.material.opacity = 1 - this.ghost * 0.88; });
       });
@@ -1879,7 +1881,6 @@
         spring(this.lift, 't', 'v', this.lift.open ? 1 : 0, 22);
         this.lift.object.rotation.z = -Math.max(0, Math.min(1.02, this.lift.t)) * 90 * DEG;
       }
-      this.shell.hull.visible = this.ghost < 0.01;
       this.doors.forEach((door) => {
         spring(door, 't', 'v', door.open ? 1 : 0, 22);
         const t = Math.max(0, Math.min(1, door.t));

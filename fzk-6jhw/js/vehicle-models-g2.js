@@ -124,7 +124,7 @@
     chequer(b, 0.88, 0.2, (s, t) => [s - 0.6, 0.022, t + 0.36]);
     if (front) bayFront(b);
   }
-  window.Vehicle3D.kit.bayFrame = bayFrame; // auch für js/vehicle-models-g1.js
+  Object.assign(window.Vehicle3D.kit, { bayFrame, extinguisher, sticker, cone }); // auch für js/vehicle-models-g1.js und js/vehicle-models-mzf.js
 
   window.Vehicle3D.addModels({
     // Innenausbau des G2: Profile, Böden, Auszüge und die rote Verkleidung unten rechts; front zeichnet Trittklappe und Rollladenkasten dazu

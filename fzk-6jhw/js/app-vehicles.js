@@ -796,7 +796,7 @@ class VehicleTrainer {
       return `
         <section class="vehicle-card">
           <h2>${exam ? '🎓 Prüfung' : '🎯 Üben'} – ${this.app.escapeHtml(this.unit.title)}</h2>
-          <p class="vehicle-hint">${total === 0 ? (this.unit.areas ? 'Die Beladung dieses Fahrzeugs ist noch nicht eingetragen.' : 'Dieser Rollcontainer hat keine feste Beladung.') : `Hier liegen nur ${total} verschiedene Geräte.`} Deshalb gibt es hier keine Fragen.</p>
+          <p class="vehicle-hint">${total === 0 ? 'Dieser Rollcontainer hat keine feste Beladung.' : `Hier liegen nur ${total} verschiedene Geräte.`} Deshalb gibt es hier keine Fragen.</p>
         </section>
       `;
     }
@@ -1009,7 +1009,7 @@ class VehicleOverview extends VehicleTrainer {
     const areas = vehicle.areas.map((area) => ({ ...area, bay: area.bay && withUnit(area.bay), units: (area.units || []).map(withUnit) }));
     super(app, { ...vehicle, areas, compartments: [] }, null, running);
     this.container = null; // markierter Rollcontainer im GR
-    this.setScope('all');
+    this.setScope(this.scopes()[0][0]);
   }
 
   get modelWord() {
@@ -1021,11 +1021,14 @@ class VehicleOverview extends VehicleTrainer {
   // Bereiche zur Auswahl: [Wert, Beschriftung, Rollcontainer und Gerätefächer darin]
   scopes() {
     const { areas } = this.unit;
-    const bays = (list) => list.filter((area) => area.bay).map((area) => area.bay.unit);
+    // Beim ganzen Fahrzeug steht für ein Gerätefach der Name seines Bereichs
+    const bays = (list) => list.filter((area) => area.bay).map((area) => ({ ...area.bay.unit, id: area.id }));
     const containers = areas.flatMap((area) => area.units.map((place) => place.unit)).sort((a, b) => a.id.localeCompare(b.id));
     return [
-      ['all', 'Ganzes Fahrzeug', [...bays(areas), ...containers]],
-      ['outside', 'Nur außen', bays(areas.filter((area) => area.outside))],
+      ...[
+        ['all', 'Ganzes Fahrzeug', [...bays(areas), ...containers]],
+        ['outside', 'Nur außen', bays(areas.filter((area) => area.outside))]
+      ].filter(([, , places]) => places.length > 1), // ein einziger Platz lässt nichts zu fragen übrig
       ...areas.filter((area) => area.units.length > 0 || (area.bay && area.bay.unit.quiz !== false))
         .map((area) => (area.bay ? [area.id, area.id, [area.bay.unit]] : [area.id, `${area.id} Rollcontainer`, containers]))
     ];
@@ -1074,7 +1077,7 @@ class VehicleOverview extends VehicleTrainer {
 
   // Bereich, zu dem ein Rollcontainer oder Gerätefach gehört
   areaOf(id) {
-    return this.unit.areas.find((area) => area.bay?.id === id || area.units.some((place) => place.id === id));
+    return this.unit.areas.find((area) => (area.bay && [area.id, area.bay.id].includes(id)) || area.units.some((place) => place.id === id));
   }
 
   placeInText(id) {

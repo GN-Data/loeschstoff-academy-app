@@ -20,6 +20,8 @@
 //                   Eine Zahl statt true ist die Tiefe einer kürzeren oder längeren Kiste.
 //                   Ist sie auch in echt leer: items: []
 //   drawer          Wandhöhe eines Auszugs aus Riffelblech statt der grauen Kiste, nur zusammen mit box
+//   carrier         Zeichnung eines eigenen Auszugs oder einer eigenen Wanne statt der grauen Kiste, nur zusammen mit box; Ursprung unten in der Mitte
+//   pull            wie weit Kiste oder Auszug herausfährt, ohne Angabe 0.24
 //   together        true: Die Geräte des Fachs gehören zusammen und kommen auch beim Antippen eines Geräts gemeinsam heraus
 //   info            kurze Erklärung, entfällt bei Geräten, die sich selbst erklären; infosUnverified: true zeigt den Hinweis „noch nicht fachlich geprüft“
 //   rest / out      Lage im Fach / herausgezogen: [u, v, d, rx, ry, rz], Drehung in Grad
