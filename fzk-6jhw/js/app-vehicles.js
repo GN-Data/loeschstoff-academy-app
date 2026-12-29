@@ -1235,7 +1235,7 @@ class VehicleOverview extends VehicleTrainer {
     if (this.mode !== 'view') this.answerOnStage(id);
     else if (id === null) { if (this.selected) this.pickArea(null); }
     else if (this.area?.units.some((place) => place.id === id)) this.pickContainer(id);
-    else if (id !== this.selected) this.pickArea(id);
+    else if (id !== this.selected || !this.area.planes) this.pickArea(id); // der Lichtmast fährt beim zweiten Tipp wieder ein
   }
 
   viewTools() {
