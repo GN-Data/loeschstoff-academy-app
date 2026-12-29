@@ -14,7 +14,8 @@
       inText: 'in der Kabine',
       info: 'Der Mannschaftsraum hat eine Schiebetür auf der Beifahrerseite. Zwei Sitzbänke stehen sich gegenüber, dazwischen ist ein Tisch.',
       view: { yaw: -2.85, pitch: 0.12, box: [-1.7, 2.1, 0.3, 2.4, -1.1, -0.8] },
-      planes: [['A', 1.2, 3.72, 0.4, 2.3], ['B', 2.08, 4.6, 0.4, 2.3], ['C', 0.1, 1.83, 0.4, 2.3]]
+      planes: [['A', 1.2, 3.72, 0.4, 2.3], ['B', 2.08, 4.6, 0.4, 2.3], ['C', 0.1, 1.83, 0.4, 2.3]],
+      bay: { id: 'MZF-Kabine', x: -0.28, y: 0.63, z: 0, turn: 0, alone: true }
     },
     {
       id: 'GR',

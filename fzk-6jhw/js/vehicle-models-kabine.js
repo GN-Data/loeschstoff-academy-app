@@ -72,28 +72,28 @@
     };
   }
 
-  // Offene blaue Weste von vorn; folded = nur die Brusthälfte, der untere Teil liegt dahinter
-  function vest(b, folded = false) {
+  // Offene Weste von vorn, ohne Angabe blau; folded = nur die Brusthälfte, der untere Teil liegt dahinter
+  function vest(b, folded = false, { color = STRAP, pocket = 0x1f4bab, inner = 0x142a66 } = {}) {
     for (const s of [-1, 1]) {
-      const half = (points, depth, z) => plate(b, (s > 0 ? points : [...points].reverse()).map(([x, y]) => [x * s, y]), depth, STRAP, [0, 0, z]);
+      const half = (points, depth, z) => plate(b, (s > 0 ? points : [...points].reverse()).map(([x, y]) => [x * s, y]), depth, color, [0, 0, z]);
       const chest = [[0.24, 0.1], [0.265, 0.24], [0.25, 0.265], [0.1, 0.32], [0.08, 0.3], [0.004, 0.1]];
       half([...(folded ? [[0.004, -0.06], [0.25, -0.06]] : [[0.004, -0.3], [0.03, -0.32], [0.25, -0.31], [0.255, -0.02]]), ...chest], 0.03, 0);
       // Leuchtstreifen, Klettfläche und Taschen
       b.box(0.045, 0.2, 0.006, VEST, [s * 0.185, 0.045, 0.016]).box(0.018, 0.2, 0.009, COLORS.foil, [s * 0.185, 0.045, 0.016]).box(0.115, 0.045, 0.01, COLORS.black, [s * 0.155, 0.17, 0.017]);
-      b.box(0.07, 0.15, 0.024, 0x1f4bab, [s * 0.115, 0.045, 0.02]).box(0.072, 0.05, 0.03, STRAP, [s * 0.115, 0.1, 0.021]);
+      b.box(0.07, 0.15, 0.024, pocket, [s * 0.115, 0.045, 0.02]).box(0.072, 0.05, 0.03, color, [s * 0.115, 0.1, 0.021]);
       if (folded) {
         // Runder Falz und der nach hinten geschlagene Teil mit dem Saum
-        b.cyl(0.032, 0.246, STRAP, [s * 0.127, -0.06, -0.017], [0, 90, 0], { seg: 20 });
+        b.cyl(0.032, 0.246, color, [s * 0.127, -0.06, -0.017], [0, 90, 0], { seg: 20 });
         half([[0.004, -0.06], [0.25, -0.06], [0.255, 0.16], [0.24, 0.19], [0.03, 0.2], [0.004, 0.18]], 0.03, -0.034);
         continue;
       }
       for (const y of [-0.28, -0.215]) b.box(0.24, 0.048, 0.006, VEST, [s * 0.131, y, 0.016]).box(0.24, 0.018, 0.009, COLORS.foil, [s * 0.131, y, 0.016]);
-      b.box(0.15, 0.1, 0.022, 0x1f4bab, [s * 0.14, -0.13, 0.02]).box(0.154, 0.045, 0.03, STRAP, [s * 0.14, -0.085, 0.021]);
+      b.box(0.15, 0.1, 0.022, pocket, [s * 0.14, -0.13, 0.02]).box(0.154, 0.045, 0.03, color, [s * 0.14, -0.085, 0.021]);
     }
     // Reißverschluss und Innenseite des Rückens
     if (folded) b.box(0.008, 0.16, 0.034, COLORS.black, [0, 0.02, 0]);
     else b.box(0.008, 0.4, 0.034, COLORS.black, [0, -0.1, 0]);
-    b.box(0.16, folded ? 0.24 : 0.3, 0.006, 0x142a66, [0, folded ? 0.17 : 0.14, -0.014]);
+    b.box(0.16, folded ? 0.24 : 0.3, 0.006, inner, [0, folded ? 0.17 : 0.14, -0.014]);
   }
 
   // CO-Warngerät: dunkles Gehäuse mit Leuchte, zwei Tasten und Anzeige
@@ -117,6 +117,8 @@
     };
     for (const turn of [0, 120, 240]) side(turn);
   }
+
+  Object.assign(window.Vehicle3D.kit, { vest, gasDetector }); // auch für js/vehicle-models-mzf-kabine.js
 
   window.Vehicle3D.addModels({
     // Innenraum ohne Dach: Vordersitze, Trennwand mit Gestell, Konsole, Sitzbank mit offener Klappe; front zeichnet Boden und Türen dazu

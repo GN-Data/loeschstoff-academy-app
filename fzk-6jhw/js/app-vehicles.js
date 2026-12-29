@@ -1052,7 +1052,7 @@ class VehicleOverview extends VehicleTrainer {
 
   scopePicker() {
     const hints = {
-      all: 'Gefragt ist, in welchem Gerätefach oder Rollcontainer ein Gerät liegt.',
+      all: `Gefragt ist, in welchem ${this.unit.areas.some((area) => area.units.length > 0) ? 'Gerätefach oder Rollcontainer' : 'Bereich'} ein Gerät liegt.`,
       outside: `Gefragt wird nach ${this.unit.areas.filter((area) => area.outside).map((area) => area.id).join(', ')}, also nach den Fächern, die man von außen öffnet.`
     };
     return `

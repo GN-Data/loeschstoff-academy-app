@@ -444,7 +444,6 @@
   // Leerer Innenraum: Boden, Trennwand, zwei Sitzbänke mit Tisch
   function drawInside(b) {
     b.box(REAR - PILLAR - 0.04, 0.02, 1.8, COLORS.steel, [(REAR + PILLAR) / 2, FLOOR, 0]);
-    chequer(b, 1.7, 1.7, (s, t) => [-0.5 + s, FLOOR + 0.012, -0.85 + t], 0.08);
     chequer(b, 1.15, 1.7, (s, t) => [PARTITION + 0.05 + s, FLOOR + 0.012, -0.85 + t], 0.08);
     // Wandverkleidung mit den Scheiben von innen
     for (const [z, x0, windows] of [[1, PILLAR + 0.02, [[-0.44, 0.72], [0.92, 2.24]]], [-1, DOOR1 + 0.02, [[0.92, 2.24]]]]) {
@@ -452,11 +451,7 @@
       for (const [from, to] of windows) panel(b, z, rounded(rect(from, to, 1.37, 2.01), 0.07), GLASS, { off: -0.05, thick: 0.01 });
     }
     b.box(0.02, 1.5, 1.66, DARK, [PILLAR + 0.015, 1.4, 0]).box(0.03, 1.52, 1.68, COLORS.crate, [PARTITION, 1.4, 0]);
-    for (const [seat, back] of [[-0.32, -0.52], [0.98, 1.19]]) {
-      b.box(0.42, 0.3, 1.36, COLORS.steel, [seat, 0.78, 0.05]);
-      for (const z of [-0.42, 0.05, 0.52]) b.box(0.44, 0.12, 0.45, COLORS.black, [seat, 0.99, z]).box(0.1, 0.56, 0.45, COLORS.black, [back, 1.33, z]).box(0.08, 0.16, 0.26, DARK, [back, 1.71, z]);
-    }
-    b.box(0.46, 0.03, 0.8, COLORS.white, [0.33, 1.3, 0.42]).box(0.05, 0.66, 0.05, COLORS.crate, [0.33, 0.96, 0.4]);
+    b.model('room-mzf', [-0.28, FLOOR + 0.01, 0]); // Bänke, Tisch und Schrank aus js/vehicle-models-mzf-kabine.js
   }
 
   // ---------- Türen ----------
