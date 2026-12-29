@@ -3,7 +3,7 @@
  * Aufbau und Regeln: siehe Kopf von js/vehicle-models-rc4.js. x läuft von der Front (-) zur Trennwand (+), z zur Fahrerseite (+).
  */
 (function() {
-  const { COLORS, plate, chequer, cloth, rounded, lettering, vest, gasDetector } = window.Vehicle3D.kit;
+  const { COLORS, plate, chequer, cloth, rounded, lettering, vest, gasDetector, cord, radioKeys, radioTop } = window.Vehicle3D.kit;
   const PAINT = 0xd62b20;
   const DARK = 0x2b323b;
   const TRIM = 0x59636f; // graue Verkleidung
@@ -14,7 +14,9 @@
   const CABLE = 0xf28a1c;
   const CEE = 0x1f6fd0; // Blau der Kupplung
   const JACK = 0x3f83a8;
-  const CANVAS = 0xcbb48c;
+  const ORANGE = 0xf0581e;
+  const BLUE = 0x1f6fc0;
+  const AMBER = 0xffa51e;
   const NEON = 0xe2ec2f;
   const YELLOW = { color: 0xf4c81e, pocket: 0xe0b012, inner: 0x9c7a10 };
   const RED = { color: 0xcf2a24, pocket: 0xb01f1b, inner: 0x6e1412 };
@@ -41,12 +43,32 @@
     b.merge(back, [x - way * 0.24, 0.46, z], [0, 0, way * 7]);
   }
 
-  // Zweier- oder Dreierbank auf schwarzem Gestell
+  // Durchgehende Zweier- oder Dreierbank auf schwarzem Gestell
   function bench(b, x, places, way) {
-    for (const z of places) seat(b, x, z, way, 0.47);
+    const [middle, length] = [(places[0] + places[places.length - 1]) / 2, places[0] - places[places.length - 1] + 0.47];
+    b.box(0.46, 0.13, length, SEAT, [x, 0.42, middle]);
+    const back = b.empty();
+    back.box(0.12, 0.6, length, SEAT, [0, 0.3, 0]);
+    for (const z of places) {
+      b.box(0.4, 0.014, 0.44, SEAT_LIGHT, [x + way * 0.02, 0.487, z]);
+      back.box(0.014, 0.5, 0.44, SEAT_LIGHT, [way * 0.062, 0.3, z - middle]);
+      for (const q of [-0.05, 0.05]) back.cyl(0.006, 0.1, COLORS.steel, [0, 0.63, z - middle + q], [90, 0, 0], { seg: 8 });
+      back.box(0.09, 0.18, 0.26, TRIM, [0, 0.75, z - middle]).box(0.07, 0.2, 0.22, TRIM, [0, 0.75, z - middle]);
+    }
+    b.merge(back, [x - way * 0.24, 0.46, middle], [0, 0, way * 7]);
     for (const z of [places[0] + 0.12, places[places.length - 1] - 0.12]) b.box(0.36, 0.34, 0.03, COLORS.black, [x, 0.18, z]).box(0.42, 0.02, 0.06, COLORS.black, [x, 0.015, z]);
     // Gurtschlösser
     for (const z of places.slice(1)) b.box(0.05, 0.07, 0.03, COLORS.black, [x - way * 0.14, 0.51, z + 0.235]).box(0.03, 0.012, 0.026, COLORS.red, [x - way * 0.14, 0.55, z + 0.235]);
+  }
+
+  // Alukiste aus Riffelblech, oben offen mit glattem Rand; Ursprung unten in der Mitte
+  function crate(b, w, h, d) {
+    b.box(w, 0.01, d, COLORS.steel, [0, 0.02, 0]);
+    for (const s of [-1, 1]) {
+      sheet(b, d, h, [s * (w / 2 - 0.006), 0.015 + h / 2, 0], [0, s * 90, 0]);
+      sheet(b, w, h, [0, 0.015 + h / 2, s * (d / 2 - 0.006)], [0, s > 0 ? 0 : 180, 0]);
+      b.box(0.02, 0.012, d, COLORS.alu, [s * (w / 2 - 0.004), 0.015 + h, 0]).box(w, 0.012, 0.02, COLORS.alu, [0, 0.015 + h, s * (d / 2 - 0.004)]);
+    }
   }
 
   // Fest verbauter Funkhörer mit Anzeige und Tasten, liegt mit der Rückseite auf z = 0
@@ -63,17 +85,6 @@
     part.box(0.06, 0.2, 0.02, COLORS.black, [0, 0, 0.01]).box(0.04, 0.15, 0.024, DARK, [0, 0, 0.05]);
     for (const s of [-1, 1]) part.box(0.054, 0.055, 0.04, DARK, [0, s * 0.085, 0.036]);
     b.merge(part, p, r);
-  }
-
-  // Wendelkabel als lose Schlaufe zwischen zwei Punkten, hängt um drop durch
-  function cord(b, from, to, drop) {
-    const points = [];
-    for (let i = 0; i <= 56; i++) {
-      const t = i / 56;
-      const at = (k) => from[k] + (to[k] - from[k]) * t;
-      points.push([at(0) + Math.cos(i * 1.1) * 0.006, at(1) - Math.sin(t * Math.PI) * drop + Math.sin(i * 1.1) * 0.006, at(2)]);
-    }
-    b.tube(points, 0.003, COLORS.black);
   }
 
   // Lageplan an der Trennwand: frei gezeichnete Flächen und Wege, kein echter Plan
@@ -212,13 +223,28 @@
     b.tube([[-0.08, 0.07, 0.04], [-0.06, 0.06, 0.085], [-0.01, 0.0, 0.095], [0.03, 0.03, 0.08], [0.02, 0.07, 0.05]], 0.005, color);
   }
 
-  // Drehknöpfe, Anzeige und Tasten des analogen Handfunkgeräts, dazu die kurze Antenne
+  // Analoges Handfunkgerät: Lautsprecher mit Querrippen, glatter Akku, zwei Drehknöpfe und lange Antenne
   function analogRadio(b) {
-    b.box(0.066, 0.17, 0.042, COLORS.black, [0, -0.02, 0]).box(0.07, 0.05, 0.046, DARK, [0, 0.05, 0]).box(0.04, 0.022, 0.004, 0x9fb58f, [0, 0.02, 0.022]);
-    for (let i = 0; i < 9; i++) b.cyl(0.003, 0.004, COLORS.grey, [(i % 3 - 1) * 0.012, 0.066 - Math.floor(i / 3) * 0.011, 0.024], undefined, { seg: 8 });
-    for (let i = 0; i < 12; i++) b.box(0.012, 0.009, 0.004, COLORS.grey, [(i % 3 - 1) * 0.017, -0.008 - Math.floor(i / 3) * 0.018, 0.022]);
-    b.cyl(0.008, 0.13, COLORS.black, [-0.02, 0.14, 0], [90, 0, 0], { seg: 12 }).cyl(0.01, 0.022, DARK, [0.004, 0.084, 0], [90, 0, 0], { seg: 14 }).cyl(0.01, 0.022, DARK, [0.025, 0.084, 0], [90, 0, 0], { seg: 14 });
-    b.box(0.008, 0.05, 0.02, COLORS.orange || 0xf0781e, [-0.036, 0.0, 0]);
+    b.box(0.066, 0.075, 0.042, COLORS.black, [0, 0.038, 0]).box(0.06, 0.105, 0.04, DARK, [0.002, -0.052, 0]).box(0.008, 0.045, 0.026, DARK, [-0.036, 0.025, 0]);
+    for (const y of [0.06, 0.053, 0.043, 0.036, 0.026, 0.019]) b.box(0.05, 0.003, 0.004, TRIM, [0.002, y, 0.0215]);
+    b.cyl(0.0095, 0.022, DARK, [-0.02, 0.086, 0], [90, 0, 0], { seg: 14 }).cyl(0.009, 0.026, DARK, [0, 0.088, 0], [90, 0, 0], { seg: 14 });
+    b.cyl(0.0085, 0.03, COLORS.black, [0.022, 0.09, 0], [90, 0, 0], { seg: 12 }).cyl(0.006, 0.15, COLORS.black, [0.022, 0.165, 0], [90, 0, 0], { seg: 12 }).cyl(0.007, 0.014, DARK, [0.022, 0.24, 0], [90, 0, 0], { seg: 12 });
+    b.cyl(0.003, 0.004, ORANGE, [0.024, 0.077, 0.015], [90, 0, 0], { seg: 8 });
+  }
+
+  // Digitales Handfunkgerät mit farbigem Tastenfeld; am Stecker rechts hängt das Lautsprecher-Mikrofon
+  function digitalRadio(b, x, front) {
+    const part = b.empty();
+    part.box(0.066, 0.075, 0.034, COLORS.black, [0, 0.038, 0]).box(0.058, 0.09, 0.032, COLORS.black, [0.002, -0.044, 0]);
+    part.box(0.05, 0.046, 0.003, DARK, [0.002, 0.026, 0.018]).box(0.041, 0.034, 0.003, 0xb9c2b2, [0.002, 0.026, 0.02]);
+    for (let i = 0; i < 4; i++) part.box(0.002, 0.009, 0.003, TRIM, [i * 0.004 - 0.004, 0.064, 0.018]);
+    part.box(0.05, 0.084, 0.004, front, [0.002, -0.044, 0.0165]);
+    radioKeys(part, -0.002, 0.0195);
+    radioTop(part);
+    cord(part, [0.047, 0.088, 0], [0.06, -0.02, 0.012], -0.02);
+    part.box(0.034, 0.055, 0.022, DARK, [0.058, -0.048, 0.012]).cyl(0.007, 0.004, AMBER, [0.058, -0.032, 0.024], undefined, { seg: 14 });
+    for (let i = 0; i < 3; i++) part.box(0.02, 0.0025, 0.003, TRIM, [0.058, -0.05 - i * 0.007, 0.0235]);
+    b.merge(part, [x, 0, 0], [0, 0, 0]);
   }
 
   // Legt die Weste einer Führungskraft an: zusammengerollt im Fahrzeug, im Vorschaubild ausgebreitet
@@ -237,20 +263,22 @@
       drawDoor(b);
     },
 
-    // Alukiste aus Riffelblech mit zwei Klappgriffen, oben offen
-    'crate-mzf-cab'(b) {
-      const [w, h, d] = [0.3, 0.24, 0.6];
-      b.box(w, 0.01, d, COLORS.steel, [0, 0.02, 0]);
-      for (const s of [-1, 1]) {
-        sheet(b, d, h, [s * (w / 2 - 0.006), 0.015 + h / 2, 0], [0, s * 90, 0]);
-        sheet(b, w, h, [0, 0.015 + h / 2, s * (d / 2 - 0.006)], [0, s > 0 ? 0 : 180, 0]);
-        b.box(0.13, 0.05, 0.006, COLORS.alu, [0, 0.17, s * (d / 2 + 0.003)]).tube([[-0.05, 0.18, s * (d / 2 + 0.006)], [-0.05, 0.145, s * (d / 2 + 0.02)], [0.05, 0.145, s * (d / 2 + 0.02)], [0.05, 0.18, s * (d / 2 + 0.006)]], 0.006, COLORS.black);
-      }
+    // Kleine Kiste unter der Zweierbank: vorn Klappgriff, Spannverschluss und Schild
+    'crate-mzf-cable'(b) {
+      const front = 0.18;
+      crate(b, 0.32, 0.24, front * 2);
+      b.box(0.13, 0.05, 0.006, COLORS.alu, [0.05, 0.2, front + 0.003]).tube([[0, 0.21, front + 0.006], [0, 0.175, front + 0.022], [0.1, 0.175, front + 0.022], [0.1, 0.21, front + 0.006]], 0.006, COLORS.black);
+      b.box(0.12, 0.06, 0.004, 0xe9e4c8, [0.05, 0.11, front + 0.002]).box(0.03, 0.05, 0.012, COLORS.steel, [-0.11, 0.13, front + 0.006]).box(0.014, 0.05, 0.014, COLORS.red, [-0.11, 0.14, front + 0.018]);
     },
 
-    // Drei digitale Handfunkgeräte nebeneinander; im Vorschaubild eins
-    'hand-radios-3'(b, preview = false) {
-      for (const x of preview ? [0] : [-0.1, 0, 0.1]) b.model('hand-radio', [x, 0, 0]);
+    // Größere Kiste für die Warnwesten unter der Dreierbank
+    'crate-mzf-vests'(b) {
+      crate(b, 0.4, 0.26, 0.36);
+    },
+
+    // Drei digitale Handfunkgeräte nebeneinander: schwarz, orange (Repeater) und blau (Gruppenführer)
+    'hand-radios-3'(b) {
+      [DARK, ORANGE, BLUE].forEach((front, i) => digitalRadio(b, i * 0.125 - 0.14, front));
     },
 
     // Analoges Handfunkgerät
@@ -307,14 +335,6 @@
       b.box(0.022, 0.13, 0.11, JACK, [0.095, 0.012, 0]).box(0.075, 0.055, 0.002, COLORS.white, [0.025, 0, 0.0425]).box(0.02, 0.03, 0.003, DARK, [0.01, 0, 0.043]).box(0.025, 0.02, 0.003, DARK, [0.042, 0.005, 0.043]);
       b.cyl(0.016, 0.1, JACK, [0.04, 0.055, 0.01], [0, 90, 0], { seg: 16 }).cyl(0.007, 0.06, COLORS.steel, [-0.035, 0.055, 0.01], [0, 90, 0], { seg: 10 });
       b.box(0.07, 0.028, 0.03, JACK, [-0.07, 0.05, 0.01], [0, 0, 28]).cyl(0.014, 0.04, JACK, [-0.075, 0.068, 0.01], undefined, { seg: 14 });
-    },
-
-    // Bordwerkzeug in einer flachen beigen Tasche mit abstehenden Ecken
-    'onboard-tools-beige'(b) {
-      plate(b, [[-0.19, -0.05], [0.2, -0.065], [0.18, 0.05], [0.1, 0.028], [-0.1, 0.03], [-0.16, 0.07]], 0.03, CANVAS, [0, 0, -0.008]);
-      cloth(b, [0.33, 0.085, 0.06], CANVAS, [0.005, -0.012, 0.012]);
-      b.line([-0.15, 0.012, 0.043], [0.15, 0.008, 0.043], 0x8d7a58);
-      b.box(0.012, 0.03, 0.004, 0x8d7a58, [-0.02, 0.005, 0.044]);
     }
   });
 })();

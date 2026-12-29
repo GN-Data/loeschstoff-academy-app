@@ -5,7 +5,7 @@
 // damit sich Produktiv-App und Vorschau auf derselben Domain nicht gegenseitig die Caches löschen.
 const CACHE_PREFIX = 'loeschstoff-academy-fzk-v';
 // Nach jeder Änderung an Skripten, Styles oder Daten hochzählen, damit installierte Apps die neue Version laden
-const CACHE_NAME = 'loeschstoff-academy-fzk-v174';
+const CACHE_NAME = 'loeschstoff-academy-fzk-v176';
 // Eigener Cache für PDFs ("Offline speichern" in js/app.js); passt nicht zum Präfix und bleibt bei Updates erhalten
 const PDF_CACHE_NAME = 'loeschstoff-academy-fzk-pdfs-v1';
 // Dateien, die beim Installieren vorab gespeichert werden (neue Dateien hier ergänzen).
@@ -28,7 +28,7 @@ const ASSETS_TO_CACHE = [
   './data/vehicle-g1.js?v=4',
   './data/vehicle-g2.js?v=5',
   './data/vehicle-mzf-gr.js?v=1',
-  './data/vehicle-mzf-kabine.js?v=1',
+  './data/vehicle-mzf-kabine.js?v=2',
   './data/vehicle-klappfach.js?v=3',
   './data/vehicle-kabine.js?v=4',
   './data/fahrzeug-gw.js?v=8',
@@ -48,8 +48,8 @@ const ASSETS_TO_CACHE = [
   './js/vehicle-models-g2.js?v=5',
   './js/vehicle-models-mzf.js?v=1',
   './js/vehicle-models-g1.js?v=5',
-  './js/vehicle-models-kabine.js?v=4',
-  './js/vehicle-models-mzf-kabine.js?v=1',
+  './js/vehicle-models-kabine.js?v=5',
+  './js/vehicle-models-mzf-kabine.js?v=2',
   './js/vehicle-body-gw.js?v=10',
   './js/vehicle-body-mzf.js?v=2',
   './js/app-vehicles.js?v=37',
@@ -96,7 +96,8 @@ const ASSETS_TO_CACHE = [
   './assets/geraete/club-hammer.webp',
   './assets/geraete/combi-can.webp',
   './assets/geraete/command-vest.webp',
-  './assets/geraete/crate-mzf-cab.webp',
+  './assets/geraete/crate-mzf-cable.webp',
+  './assets/geraete/crate-mzf-vests.webp',
   './assets/geraete/crowbar.webp',
   './assets/geraete/defi-battery.webp',
   './assets/geraete/defibrillator.webp',
@@ -158,7 +159,6 @@ const ASSETS_TO_CACHE = [
   './assets/geraete/manhole-hooks.webp',
   './assets/geraete/masks-2.webp',
   './assets/geraete/mast-light.webp',
-  './assets/geraete/onboard-tools-beige.webp',
   './assets/geraete/onboard-tools.webp',
   './assets/geraete/orange-cable.webp',
   './assets/geraete/phase-changer.webp',

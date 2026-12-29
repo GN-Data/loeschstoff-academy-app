@@ -118,7 +118,44 @@
     for (const turn of [0, 120, 240]) side(turn);
   }
 
-  Object.assign(window.Vehicle3D.kit, { vest, gasDetector }); // auch für js/vehicle-models-mzf-kabine.js
+  // Wendelkabel als lose Schlaufe zwischen zwei Punkten, hängt um drop durch
+  function cord(b, from, to, drop) {
+    const points = [];
+    for (let i = 0; i <= 56; i++) {
+      const t = i / 56;
+      const at = (k) => from[k] + (to[k] - from[k]) * t;
+      points.push([at(0) + Math.cos(i * 1.1) * 0.006, at(1) - Math.sin(t * Math.PI) * drop + Math.sin(i * 1.1) * 0.006, at(2)]);
+    }
+    b.tube(points, 0.003, COLORS.black);
+  }
+
+  // Tasten eines Handfunkgeräts: Steuerkreuz, grüne und rote Taste, zwölf Ziffern; y ist die Oberkante, z die Vorderseite
+  function radioKeys(b, y, z) {
+    const key = (w, h, color, u, v) => b.box(w, h, 0.004, color, [0.002 + u, y + v, z]);
+    for (const [u, v] of [[0, -0.008], [0, -0.026], [-0.0085, -0.017], [0.0085, -0.017]]) key(0.0085, 0.0065, SEAT_LIGHT, u, v);
+    for (const s of [-1, 1]) {
+      key(0.007, 0.008, SEAT_LIGHT, s * 0.0185, -0.009);
+      key(0.007, 0.008, s < 0 ? 0x1f9a78 : 0xd8434f, s * 0.0185, -0.024);
+    }
+    for (let i = 0; i < 12; i++) key(0.011, 0.0075, SEAT_LIGHT, (i % 3 - 1) * 0.0155, -0.04 - Math.floor(i / 3) * 0.0115);
+  }
+
+  // Drehknopf, Antenne und seitlicher Stecker der digitalen Handfunkgeräte
+  function radioTop(b) {
+    b.cyl(0.009, 0.02, DARK, [-0.018, 0.085, 0], [90, 0, 0], { seg: 14 }).cyl(0.0085, 0.03, COLORS.black, [0.02, 0.09, 0], [90, 0, 0], { seg: 12 }).cyl(0.0065, 0.07, COLORS.black, [0.02, 0.135, 0], [90, 0, 0], { seg: 12 }).cyl(0.0075, 0.014, DARK, [0.02, 0.168, 0], [90, 0, 0], { seg: 12 });
+    b.box(0.014, 0.055, 0.02, DARK, [0.041, 0.036, 0]).cyl(0.006, 0.026, COLORS.black, [0.046, 0.074, 0], [80, 0, 0], { seg: 10 });
+  }
+
+  // Digitales Handfunkgerät mit hohem Display, darunter ein Streifen
+  function tallRadio(b, stripe = DARK) {
+    b.box(0.066, 0.1, 0.034, COLORS.black, [0, 0.026, 0]).box(0.06, 0.07, 0.032, COLORS.black, [0.001, -0.056, 0]);
+    b.box(0.052, 0.074, 0.003, DARK, [0.002, 0.032, 0.018]).box(0.038, 0.05, 0.003, 0xb5bfc4, [0.002, 0.026, 0.02]).box(0.052, 0.007, 0.004, stripe, [0.002, -0.009, 0.0185]);
+    for (let i = 0; i < 5; i++) b.box(0.002, 0.007, 0.003, SEAT_LIGHT, [i * 0.004 - 0.006, 0.062, 0.02]);
+    radioKeys(b, -0.012, 0.0175);
+    radioTop(b);
+  }
+
+  Object.assign(window.Vehicle3D.kit, { vest, gasDetector, cord, radioKeys, radioTop }); // auch für js/vehicle-models-mzf-kabine.js
 
   window.Vehicle3D.addModels({
     // Innenraum ohne Dach: Vordersitze, Trennwand mit Gestell, Konsole, Sitzbank mit offener Klappe; front zeichnet Boden und Türen dazu
@@ -131,6 +168,8 @@
         chequer(b, 0.8, 0.88, (u, v) => [-0.153, 0.03 + v, s * 0.66 - 0.4 + u], 0.065);
         // Ladehalterungen der Handlampen
         b.box(0.12, 0.012, 0.14, COLORS.alu, [-0.1, 0.735, s * 0.38]).box(0.09, 0.07, 0.11, COLORS.black, [-0.1, 0.775, s * 0.38]).box(0.004, 0.03, 0.07, COLORS.white, [-0.054, 0.775, s * 0.38]);
+        // Ladehalterungen der Handfunkgeräte
+        b.box(0.1, 0.055, 0.085, COLORS.black, [-0.1, 0.7, s * 0.62]).cyl(0.004, 0.004, 0x3fd06a, [-0.048, 0.7, s * 0.62 - 0.025], [0, 90, 0], { seg: 10 });
       }
       // Gestell der drei blauen Kisten; sie ragen auf ihren Schienen über die Konsole
       for (const z of [-0.24, 0.24]) {
@@ -200,19 +239,33 @@
       for (const x of preview ? [0] : [-0.07, 0.07]) b.model('hand-lamp', [x, 0, 0]);
     },
 
-    // Handfunkgerät mit Antenne und Sprechgarnitur am Wendelkabel
+    // Handfunkgerät mit der größeren Sprechgarnitur und ihrem roten Knopf, wie an der Trennwand
     'hand-radio'(b) {
-      b.box(0.055, 0.14, 0.035, COLORS.black, [0, -0.03, 0]).box(0.035, 0.03, 0.004, 0x6d8ba1, [0, 0, 0.019]).cyl(0.007, 0.11, COLORS.black, [0.018, 0.09, 0], [90, 0, 0]).cyl(0.009, 0.02, DARK, [-0.012, 0.05, 0], [90, 0, 0]);
-      for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) b.box(0.01, 0.008, 0.003, COLORS.grey, [-0.014 + i * 0.014, -0.035 - j * 0.015, 0.019]);
-      b.box(0.07, 0.085, 0.035, DARK, [-0.045, 0.045, 0.04], [0, 0, 12]).box(0.045, 0.045, 0.012, 0xc0392b, [-0.046, 0.05, 0.06], [0, 0, 12]);
-      const cord = [];
-      for (let i = 0; i <= 60; i++) cord.push([-0.07 + Math.cos(i * 0.9) * 0.009 + i * 0.0005, 0 - Math.sin(i / 60 * Math.PI) * 0.13, 0.03 + Math.sin(i * 0.9) * 0.009]);
-      b.tube(cord, 0.0035, COLORS.black);
+      tallRadio(b);
+      const mic = b.empty();
+      mic.box(0.062, 0.1, 0.03, DARK, [0, 0, 0]).box(0.05, 0.112, 0.026, DARK, [0, 0, 0]).box(0.04, 0.042, 0.008, 0xd8392b, [0.006, 0.016, 0.016]).box(0.014, 0.012, 0.006, ORANGE, [-0.02, 0.044, 0.015]);
+      for (let i = 0; i < 4; i++) mic.box(0.036, 0.003, 0.004, COLORS.black, [0.004, -0.016 - i * 0.008, 0.016]);
+      mic.cyl(0.007, 0.03, COLORS.black, [0, -0.068, 0], [90, 0, 0], { seg: 12 });
+      b.merge(mic, [0.058, 0.03, 0.045], [0, 0, -6]);
+      b.tube([[0.044, 0.07, 0], [0.03, 0.108, 0.03], [-0.03, 0.105, 0.035], [-0.05, 0.06, 0.02]], 0.0035, COLORS.black);
+      cord(b, [-0.05, 0.06, 0.02], [-0.03, -0.1, 0.035], 0.01);
+      b.tube([[-0.03, -0.1, 0.035], [0.02, -0.115, 0.04], [0.05, -0.055, 0.045]], 0.0035, COLORS.black);
     },
 
-    // Zwei Handfunkgeräte; im Vorschaubild eins
+    // Zwei Handfunkgeräte zwischen den Vordersitzen: eins mit blauem Streifen, eins ganz schwarz, mit schmaler Sprechgarnitur
     'hand-radios-2'(b, preview = false) {
-      for (const x of preview ? [0] : [-0.2, 0.2]) b.model('hand-radio', [x, 0, 0]);
+      const gap = preview ? 0.09 : 0.2;
+      for (const [x, stripe] of [[-gap, 0x2f7fe0], [gap, DARK]]) {
+        const part = b.empty();
+        tallRadio(part, stripe);
+        const mic = part.empty();
+        mic.box(0.042, 0.075, 0.024, DARK, [0, 0, 0]).box(0.036, 0.084, 0.02, DARK, [0, 0, 0]).cyl(0.006, 0.006, LAMP, [0, 0.043, 0], [90, 0, 0], { seg: 12 });
+        for (let i = 0; i < 4; i++) mic.box(0.028, 0.003, 0.004, COLORS.black, [0, 0.022 - i * 0.011, 0.012]);
+        for (const q of [-1, 0, 1]) mic.box(0.007, 0.007, 0.004, COLORS.grey, [q * 0.01, -0.025, 0.012]);
+        part.merge(mic, [0.075, -0.02, 0.016], [0, 0, -4]);
+        cord(part, [0.046, 0.078, 0], [0.075, 0.024, 0.014], -0.03);
+        b.merge(part, [x, 0, 0], [0, 0, 0]);
+      }
     },
 
     // Atemschutzgerät: Flasche im dunkelblauen Überzug, schwarze Trage mit Bebänderung, Lungenautomat und Manometer
