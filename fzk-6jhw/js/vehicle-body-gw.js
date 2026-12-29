@@ -6,7 +6,7 @@
  * base (Kabine, Fahrgestell, Vorderteil), doors (Rollladen und Klappen, die aufgehen), shell (Wände und Dach des GR), title (Schriftzug über beiden), inside (Innenraum des GR), lift (Ladebordwand).
  */
 (function() {
-  const { COLORS, DEG, chequer } = window.Vehicle3D.kit;
+  const { COLORS, DEG, chequer, clip, rounded, loft, lettering, dot, tire } = window.Vehicle3D.kit;
   const RED = 0xd62b20;
   const YELLOW = 0xffc91c; // Streifen, etwas wärmer als die Geräte
   const WHITE = 0xf1f4f6;
@@ -39,62 +39,6 @@
     return b.add(new b.T.ExtrudeGeometry(shape, { depth, bevelEnabled: false }), color, [0, 0, z - depth / 2]);
   }
 
-  // Schneidet ein Vieleck an der Geraden a·x + b·y <= c ab
-  function clip(points, a, b, c) {
-    const out = [];
-    points.forEach((p, i) => {
-      const q = points[(i + 1) % points.length];
-      const [dp, dq] = [a * p[0] + b * p[1] - c, a * q[0] + b * q[1] - c];
-      if (dp <= 0) out.push(p);
-      if (dp * dq < 0) out.push([p[0] + (q[0] - p[0]) * dp / (dp - dq), p[1] + (q[1] - p[1]) * dp / (dp - dq)]);
-    });
-    return out;
-  }
-
-  // Umriss mit runden Ecken, r ist der größte Radius
-  function rounded(points, r) {
-    const out = [];
-    points.forEach((p, i) => {
-      const before = points[(i + points.length - 1) % points.length];
-      const after = points[(i + 1) % points.length];
-      const toward = (q) => {
-        const length = Math.hypot(q[0] - p[0], q[1] - p[1]);
-        const t = Math.min(0.45, r / length);
-        return [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
-      };
-      const [from, to] = [toward(before), toward(after)];
-      for (const t of [0, 0.33, 0.67, 1]) {
-        out.push([0, 1].map((k) => (1 - t) ** 2 * from[k] + 2 * t * (1 - t) * p[k] + t * t * to[k]));
-      }
-    });
-    return out;
-  }
-
-  // Gewölbter Körper durch mehrere Querschnitte mit gleich vielen Punkten [x, y, z], an beiden Enden geschlossen.
-  // Der Umlaufsinn der Punkte ist egal: Das Vorzeichen des Rauminhalts zeigt, ob die Flächen nach innen weisen.
-  function loft(b, sections, color) {
-    const n = sections[0].length;
-    const last = sections.length - 1;
-    const positions = sections.flat(2);
-    const index = [];
-    for (let s = 0; s < last; s++) for (let i = 0; i < n; i++) {
-      const [p, q] = [s * n + i, s * n + (i + 1) % n];
-      index.push(p, q, p + n, q, q + n, p + n);
-    }
-    const end = last * n;
-    for (let i = 1; i < n - 1; i++) index.push(0, i + 1, i, end, end + i, end + i + 1);
-    const corner = (i) => new b.T.Vector3().fromArray(positions, index[i] * 3);
-    let volume = 0;
-    for (let i = 0; i < index.length; i += 3) volume += corner(i).dot(corner(i + 1).cross(corner(i + 2)));
-    if (volume < 0) index.reverse();
-    const geometry = new b.T.BufferGeometry();
-    geometry.setAttribute('position', new b.T.Float32BufferAttribute(positions, 3));
-    geometry.setIndex(index);
-    const facets = geometry.toNonIndexed(); // ohne gemeinsame Ecken, sonst überstrahlt das Glanzlicht die Aufschrift
-    facets.computeVertexNormals();
-    return b.add(facets, color);
-  }
-
   // Rechteck auf beiden Seiten des Fahrzeugs, bei halber Breite half
   function strips(b, x0, x1, y0, y1, color, half, thick = 0.012) {
     for (const z of [-1, 1]) b.box(x1 - x0, y1 - y0, thick, color, [(x0 + x1) / 2, (y0 + y1) / 2, z * half]);
@@ -109,23 +53,6 @@
       if (wide) b.line([x0, y0 + (y1 - y0) * t, out], [x1, y0 + (y1 - y0) * t, out], COLORS.ochre);
       else b.line([x0 + (x1 - x0) * t, y0, out], [x0 + (x1 - x0) * t, y1, out], COLORS.ochre);
     }
-  }
-
-  // Zeichnung für einen Schriftzug, der die Fläche genau ausfüllt; so sieht er mit jeder Schrift des Geräts gleich breit aus
-  function lettering(text, color, font = 'italic 900') {
-    return (g, w, h) => {
-      g.font = `${font} 100px "Arial Black", "Roboto", Arial, sans-serif`;
-      const m = g.measureText(text);
-      const width = m.actualBoundingBoxLeft + m.actualBoundingBoxRight;
-      const height = m.actualBoundingBoxAscent + m.actualBoundingBoxDescent;
-      g.scale(w / width, h / height);
-      g.fillStyle = color;
-      g.fillText(text, m.actualBoundingBoxLeft, m.actualBoundingBoxAscent);
-      // Kräftiger nachziehen, weil nicht jedes Gerät eine sehr fette Schrift hat
-      g.strokeStyle = color;
-      g.lineWidth = 4;
-      g.strokeText(text, m.actualBoundingBoxLeft, m.actualBoundingBoxAscent);
-    };
   }
 
   // Aufkleber auf beiden Seiten an derselben Stelle des Fahrzeugs, überall von links nach rechts lesbar
@@ -202,26 +129,9 @@
     g.fillRect(at(1596) - 22, 278, 44, 10);
   }
 
-  // Kleiner runder Punkt ohne Tuscherand für Löcher und Schrauben, sichtbar zur Seite side
-  function dot(b, radius, color, [x, y, z], side) {
-    return b.add(new b.T.CircleGeometry(radius, 14), color, [x, y, z + side * 0.004], [0, side > 0 ? 0 : 180, 0], false);
-  }
-
-  // Reifen mit gerundeten Schultern und gleichmäßigem Umriss
-  function tire(b, p) {
-    const { T } = b;
-    const shoulder = 0.035;
-    const arc = (sign) => [0, 1, 2, 3, 4].map((i) => {
-      const a = i * 22.5 * DEG;
-      return new T.Vector2(TIRE - shoulder + Math.sin(a) * shoulder, sign * (0.13 - shoulder + Math.cos(a) * shoulder));
-    });
-    const profile = [new T.Vector2(0.2, -0.13), ...arc(-1), ...arc(1).reverse(), new T.Vector2(0.2, 0.13)];
-    b.add(new T.LatheGeometry(profile, 72).rotateX(Math.PI / 2), DARK, p, undefined, false, true);
-  }
-
   // Rad mit Felge, Lüftungslöchern und Radmuttern; dish: nach innen gewölbte Felge der Hinterachse
   function wheel(b, x, z, side, dish) {
-    tire(b, [x, TIRE, z]);
+    tire(b, [x, TIRE, z], TIRE, 0.13, DARK);
     const face = z + side * 0.131;
     b.ring(0.3, 0.012, COLORS.black, [x, TIRE, face]);
     b.cyl(0.24, 0.01, COLORS.steel, [x, TIRE, face], undefined, { seg: 40 }).ring(0.232, 0.014, COLORS.steel, [x, TIRE, face + side * 0.004]);

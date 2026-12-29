@@ -394,6 +394,98 @@
     }
   }
 
+  // ---------- Hilfen für die ganzen Fahrzeuge in js/vehicle-body-*.js ----------
+
+  // Schneidet ein Vieleck an der Geraden a·x + b·y <= c ab
+  function clip(points, a, b, c) {
+    const out = [];
+    points.forEach((p, i) => {
+      const q = points[(i + 1) % points.length];
+      const [dp, dq] = [a * p[0] + b * p[1] - c, a * q[0] + b * q[1] - c];
+      if (dp <= 0) out.push(p);
+      if (dp * dq < 0) out.push([p[0] + (q[0] - p[0]) * dp / (dp - dq), p[1] + (q[1] - p[1]) * dp / (dp - dq)]);
+    });
+    return out;
+  }
+
+  // Umriss mit runden Ecken, r ist der größte Radius
+  function rounded(points, r) {
+    const out = [];
+    points.forEach((p, i) => {
+      const before = points[(i + points.length - 1) % points.length];
+      const after = points[(i + 1) % points.length];
+      const toward = (q) => {
+        const length = Math.hypot(q[0] - p[0], q[1] - p[1]);
+        const t = Math.min(0.45, r / length);
+        return [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
+      };
+      const [from, to] = [toward(before), toward(after)];
+      for (const t of [0, 0.33, 0.67, 1]) {
+        out.push([0, 1].map((k) => (1 - t) ** 2 * from[k] + 2 * t * (1 - t) * p[k] + t * t * to[k]));
+      }
+    });
+    return out;
+  }
+
+  // Gewölbter Körper durch mehrere Querschnitte mit gleich vielen Punkten [x, y, z], an beiden Enden geschlossen.
+  // Der Umlaufsinn der Punkte ist egal: Das Vorzeichen des Rauminhalts zeigt, ob die Flächen nach innen weisen.
+  function loft(b, sections, color) {
+    const n = sections[0].length;
+    const last = sections.length - 1;
+    const positions = sections.flat(2);
+    const index = [];
+    for (let s = 0; s < last; s++) for (let i = 0; i < n; i++) {
+      const [p, q] = [s * n + i, s * n + (i + 1) % n];
+      index.push(p, q, p + n, q, q + n, p + n);
+    }
+    const end = last * n;
+    for (let i = 1; i < n - 1; i++) index.push(0, i + 1, i, end, end + i, end + i + 1);
+    const corner = (i) => new b.T.Vector3().fromArray(positions, index[i] * 3);
+    let volume = 0;
+    for (let i = 0; i < index.length; i += 3) volume += corner(i).dot(corner(i + 1).cross(corner(i + 2)));
+    if (volume < 0) index.reverse();
+    const geometry = new b.T.BufferGeometry();
+    geometry.setAttribute('position', new b.T.Float32BufferAttribute(positions, 3));
+    geometry.setIndex(index);
+    const facets = geometry.toNonIndexed(); // ohne gemeinsame Ecken, sonst überstrahlt das Glanzlicht die Aufschrift
+    facets.computeVertexNormals();
+    return b.add(facets, color);
+  }
+
+  // Zeichnung für einen Schriftzug, der die Fläche genau ausfüllt; so sieht er mit jeder Schrift des Geräts gleich breit aus
+  function lettering(text, color, font = 'italic 900') {
+    return (g, w, h) => {
+      g.font = `${font} 100px "Arial Black", "Roboto", Arial, sans-serif`;
+      const m = g.measureText(text);
+      const width = m.actualBoundingBoxLeft + m.actualBoundingBoxRight;
+      const height = m.actualBoundingBoxAscent + m.actualBoundingBoxDescent;
+      g.scale(w / width, h / height);
+      g.fillStyle = color;
+      g.fillText(text, m.actualBoundingBoxLeft, m.actualBoundingBoxAscent);
+      // Kräftiger nachziehen, weil nicht jedes Gerät eine sehr fette Schrift hat
+      g.strokeStyle = color;
+      g.lineWidth = 4;
+      g.strokeText(text, m.actualBoundingBoxLeft, m.actualBoundingBoxAscent);
+    };
+  }
+
+  // Kleiner runder Punkt ohne Tuscherand für Löcher und Schrauben, sichtbar zur Seite side
+  function dot(b, radius, color, [x, y, z], side) {
+    return b.add(new b.T.CircleGeometry(radius, 14), color, [x, y, z + side * 0.004], [0, side > 0 ? 0 : 180, 0], false);
+  }
+
+  // Reifen mit gerundeten Schultern und gleichmäßigem Umriss, half ist die halbe Breite
+  function tire(b, p, radius, half, color) {
+    const { T } = b;
+    const shoulder = 0.035;
+    const arc = (sign) => [0, 1, 2, 3, 4].map((i) => {
+      const a = i * 22.5 * DEG;
+      return new T.Vector2(radius - shoulder + Math.sin(a) * shoulder, sign * (half - shoulder + Math.cos(a) * shoulder));
+    });
+    const profile = [new T.Vector2(radius - 0.208, -half), ...arc(-1), ...arc(1).reverse(), new T.Vector2(radius - 0.208, half)];
+    b.add(new T.LatheGeometry(profile, 72).rotateX(Math.PI / 2), color, p, undefined, false, true);
+  }
+
   // Gemeinsame Gerätesammlung: Name -> Zeichenfunktion, gefüllt von js/vehicle-models-*.js
   const MODELS = {};
 
@@ -1479,13 +1571,17 @@
       };
       root.position.y = 0;
       this.camera.far = 60;
-      this.shell = group((b) => { parts.shell(b); parts.title(b); });
+      this.shell = group((b) => { parts.shell(b); parts.title?.(b); });
       this.inside = group(parts.inside);
       this.inside.visible = false;
-      this.lift = { t: 0, v: 0, open: false, object: group(parts.lift) };
-      this.lift.object.position.set(...parts.hinge);
       this.base = group(parts.base);
-      root.add(this.base, this.shell, this.inside, this.lift.object);
+      root.add(this.base, this.shell, this.inside);
+      this.lift = null; // Ladebordwand, nicht an jedem Fahrzeug
+      if (parts.lift) {
+        this.lift = { t: 0, v: 0, open: false, object: group(parts.lift) };
+        this.lift.object.position.set(...parts.hinge);
+        root.add(this.lift.object);
+      }
       // Rollläden und Klappen je Bereich: move setzt die Lage zwischen zu (0) und offen (1)
       this.doors = new Map(Object.entries(parts.doors).map(([id, leaves]) => [id, {
         t: 0, v: 0, open: false,
@@ -1704,8 +1800,8 @@
     // Rollcontainer aus covered sind verdeckt.
     show(areaId, containerId, ghost, covered = []) {
       const area = this.unit.areas.find((a) => a.id === areaId);
-      this.lift.open = Boolean(area?.lift);
-      if (this.lift.open || ghost) this.unit.areas.forEach((a) => a.units.forEach((place) => this.buildContainer(place)));
+      if (this.lift) this.lift.open = Boolean(area?.lift);
+      if (this.lift?.open || ghost) this.unit.areas.forEach((a) => a.units.forEach((place) => this.buildContainer(place)));
       this.doors.forEach((door, id) => {
         door.open = id === areaId;
         if (door.open && area.bay) this.buildBay(area);
@@ -1768,7 +1864,7 @@
 
     // Rollcontainer zählen, sobald man sie sieht: durch das offene Heck oder die durchsichtigen Wände
     pick(clientX, clientY) {
-      const visible = this.lift.open && (this.ghostGoal || Math.sin(this.view.yaw) > 0.3);
+      const visible = this.lift?.open && (this.ghostGoal || Math.sin(this.view.yaw) > 0.3);
       return ((visible && this.hit(clientX, clientY, [...this.containers.values()].map((object) => object.fill)))
         || this.hit(clientX, clientY, this.planes))?.object.userData;
     }
@@ -1779,9 +1875,10 @@
 
     // Bewegt Ladebordwand, Rollläden und Klappen; der Innenraum wird nur gezeichnet, wenn man hineinsehen kann
     moveParts(spring) {
-      spring(this.lift, 't', 'v', this.lift.open ? 1 : 0, 22);
-      this.lift.object.rotation.z = -Math.max(0, Math.min(1.02, this.lift.t)) * 90 * DEG;
-      this.inside.visible = this.lift.t > 0.005 || this.ghost > 0.01;
+      if (this.lift) {
+        spring(this.lift, 't', 'v', this.lift.open ? 1 : 0, 22);
+        this.lift.object.rotation.z = -Math.max(0, Math.min(1.02, this.lift.t)) * 90 * DEG;
+      }
       this.shell.hull.visible = this.ghost < 0.01;
       this.doors.forEach((door) => {
         spring(door, 't', 'v', door.open ? 1 : 0, 22);
@@ -1795,6 +1892,9 @@
         // Die Schwenkwand folgt erst, wenn der Rollladen halb offen ist
         if (door.swing) door.swing.rotation.y = (Math.max(0, t * 2 - 1) - 1) * 90 * DEG;
       });
+      // Ohne Ladebordwand sieht man durch jede offene Tür hinein
+      const openings = this.lift ? [this.lift] : [...this.doors.values()];
+      this.inside.visible = this.ghost > 0.01 || openings.some((opening) => opening.t > 0.005);
       return false;
     }
 
@@ -1846,7 +1946,7 @@
     preview,
     addModels,
     addVehicle,
-    kit: { COLORS, DEG, coil, windings, plate, chequer, cloth }, // Hilfen zum Zeichnen der Geräte
+    kit: { COLORS, DEG, coil, windings, plate, chequer, cloth, clip, rounded, loft, lettering, dot, tire }, // Hilfen zum Zeichnen der Geräte und Fahrzeuge
     get modelNames() { return Object.keys(MODELS); },
     get vehicleNames() { return Object.keys(VEHICLES); },
     // Lädt Three.js bei Bedarf und baut die Bühne im Element host auf; unit ist ein Rollcontainer oder ein ganzes Fahrzeug

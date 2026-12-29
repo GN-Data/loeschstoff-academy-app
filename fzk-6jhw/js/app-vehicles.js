@@ -796,7 +796,7 @@ class VehicleTrainer {
       return `
         <section class="vehicle-card">
           <h2>${exam ? '🎓 Prüfung' : '🎯 Üben'} – ${this.app.escapeHtml(this.unit.title)}</h2>
-          <p class="vehicle-hint">${total === 0 ? 'Dieser Rollcontainer hat keine feste Beladung.' : `Hier liegen nur ${total} verschiedene Geräte.`} Deshalb gibt es hier keine Fragen.</p>
+          <p class="vehicle-hint">${total === 0 ? (this.unit.areas ? 'Die Beladung dieses Fahrzeugs ist noch nicht eingetragen.' : 'Dieser Rollcontainer hat keine feste Beladung.') : `Hier liegen nur ${total} verschiedene Geräte.`} Deshalb gibt es hier keine Fragen.</p>
         </section>
       `;
     }
@@ -1349,7 +1349,7 @@ if (typeof FeuerwehrApp !== 'undefined') {
           <button type="button" class="card vehicle-unit" onclick="app.openVehicle('${vehicle.id}')">
             <span class="vehicle-unit-images" aria-hidden="true"><span>${VehicleTrainer.prototype.deviceImage({ model: `vehicle-${vehicle.body}` })}</span></span>
             <strong>${this.escapeHtml(vehicle.title)}</strong>
-            <span>${lockers.length} Gerätefächer (${lockers.join(', ')}) · ${containers} Rollcontainer</span>
+            <span>${lockers.length} ${lockers.length === 1 ? 'Gerätefach' : 'Gerätefächer'} (${lockers.join(', ')})${containers > 0 ? ` · ${containers} Rollcontainer` : ''}</span>
           </button>
         `;
       }).join('')}
