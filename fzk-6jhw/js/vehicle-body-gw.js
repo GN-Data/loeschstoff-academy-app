@@ -431,7 +431,7 @@
   }
 
   const MAST = [-0.8, -0.72]; // Platz des Lichtmasts zwischen Kabine und Aufbau, Beifahrerseite
-  const MAST_STEP = 0.8; // so weit fährt jedes der drei Rohre aus dem vorigen; geschätzt
+  const MAST_STEP = 0.7; // so weit fährt jedes der drei Rohre aus dem vorigen, zusammen gut 2 m über den Koffer
 
   // Festes Rohr des Lichtmasts
   function drawMastTube(b) {
@@ -707,7 +707,7 @@
   };
 
   window.Vehicle3D.addVehicle('gw', {
-    doors: DOORS, base: drawBase, shell: drawShell, title: drawTitle, inside: drawInside, lift: drawLift, hinge: [REAR + 0.02, FLOOR, 0], floor: FLOOR + 0.01
+    doors: DOORS, beacons: [[-3.2, 2.71, 0.88], [-3.2, 2.71, -0.88]], base: drawBase, shell: drawShell, title: drawTitle, inside: drawInside, lift: drawLift, hinge: [REAR + 0.02, FLOOR, 0], floor: FLOOR + 0.01
   });
 
   // Ganzes Fahrzeug mit geschlossener Ladebordwand, nur für das Vorschaubild in der Auswahl

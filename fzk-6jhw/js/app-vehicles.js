@@ -23,7 +23,8 @@ const VEHICLE_ICONS = {
   // Fach in der Mitte, Pfeile nach allen Seiten hinaus bzw. hinein
   out: '<rect x="9" y="9" width="6" height="6" rx="1"/><path d="M9.5 4.5L12 2l2.5 2.5M9.5 19.5L12 22l2.5-2.5M4.5 9.5L2 12l2.5 2.5M19.5 9.5L22 12l-2.5 2.5"/>',
   in: '<rect x="9" y="9" width="6" height="6" rx="1"/><path d="M9.5 2.5L12 5l2.5-2.5M9.5 21.5L12 19l2.5 2.5M2.5 9.5L5 12l-2.5 2.5M21.5 9.5L19 12l2.5 2.5"/>',
-  reset: '<path d="M5 4v5h5M5.5 9a7.5 7.5 0 1 1-1 5"/>'
+  reset: '<path d="M5 4v5h5M5.5 9a7.5 7.5 0 1 1-1 5"/>',
+  back: '<path d="M6 6l12 12M18 6L6 18"/>'
 };
 
 // Fragen, Auswertung und Fachlisten; ohne Oberfläche, damit npm test sie prüfen kann
@@ -620,7 +621,7 @@ class VehicleTrainer {
   }
 
   viewTools() {
-    const reset = this.tool('reset', 'reset', 'Ansicht zurücksetzen');
+    const reset = this.tool('reset', 'reset', 'Ansicht zurücksetzen') + (this.from ? this.tool('back', 'back', 'Zurück zum Fahrzeug') : '');
     if (this.mode !== 'view' || this.unit.compartments.length === 0) return reset;
     return this.tool('ghost', 'ghost', 'Durchblick', this.ghost)
       + this.tool('explode', this.exploded ? 'in' : 'out', this.exploded ? 'Alles hinein' : 'Alles heraus', this.exploded)

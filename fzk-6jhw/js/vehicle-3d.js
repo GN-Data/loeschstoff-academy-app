@@ -1189,7 +1189,8 @@
         pointers.delete(e.pointerId);
         if (!tapped) return;
         const hit = this.pick(e.clientX, e.clientY);
-        if (hit) this.onPick(hit.id, hit.index);
+        if (hit?.tap) hit.tap();
+        else if (hit) this.onPick(hit.id, hit.index);
         else if (e.timeStamp - pressed < 400) this.onPick(null); // kurzer Tipp ins Freie, kein Festhalten
       };
       this.canvas.addEventListener('pointerup', release, { signal });
@@ -1473,9 +1474,64 @@
         return plane;
       }));
       unit.areas.filter((area) => !area.planes).forEach((area) => this.planes.push(...this.touchBoxes(area.id)));
+      this.buildBeacons(parts.beacons);
       this.containers = new Map();
       root.add(this.shadow(unit.size.width + 1.6, unit.size.depth + 1.6));
       this.buildAhead();
+    }
+
+    // Verstecktes Extra: Dreimal schnell auf das Blaulicht tippen schaltet es ein und aus
+    buildBeacons(places) {
+      const { T } = this;
+      let taps = [];
+      const tap = () => {
+        const now = performance.now();
+        taps = [...taps.filter((time) => now - time < 1200), now];
+        if (taps.length < 3) return;
+        taps = [];
+        this.setBeacons(!this.beaconTimer);
+      };
+      const c = document.createElement('canvas');
+      c.width = c.height = 64;
+      const g = c.getContext('2d');
+      const glow = g.createRadialGradient(32, 32, 2, 32, 32, 32);
+      [[0, 'rgba(235,247,255,1)'], [0.25, 'rgba(90,170,255,.85)'], [1, 'rgba(30,110,255,0)']].forEach((stop) => glow.addColorStop(...stop));
+      g.fillStyle = glow;
+      g.fillRect(0, 0, 64, 64);
+      const map = new T.CanvasTexture(c);
+      this.beacons = places.map((place) => {
+        const light = new T.Group();
+        const shine = new T.Sprite(new T.SpriteMaterial({ map, transparent: true, depthTest: false }));
+        shine.scale.setScalar(1.5);
+        light.add(shine, new T.Mesh(new T.BoxGeometry(0.31, 0.15, 0.57), new T.MeshBasicMaterial({ color: 0xa8d8ff })));
+        light.visible = false;
+        const touch = new T.Mesh(new T.BoxGeometry(0.6, 0.45, 0.8), new T.MeshBasicMaterial({ visible: false }));
+        touch.userData.tap = tap;
+        this.planes.push(touch);
+        for (const part of [light, touch]) part.position.set(...place);
+        this.root.add(light, touch);
+        return light;
+      });
+    }
+
+    // Blaulicht an oder aus: abwechselnd zwei Blitze je Seite, höchstens drei in der Sekunde; bei reduzierter Bewegung leuchtet es nur
+    setBeacons(on) {
+      clearInterval(this.beaconTimer);
+      this.beaconTimer = null;
+      let step = 0;
+      const flash = () => {
+        this.beacons.forEach((light, i) => { light.visible = on && (this.reduceMotion || (step % 2 === 0 && Math.floor(step / 4) % 2 === i)); });
+        step++;
+        this.wake();
+      };
+      flash();
+      if (on) this.beaconTimer = setInterval(flash, 170);
+    }
+
+    // Beim Wechsel in ein Gerätefach und beim Schließen geht das Blaulicht aus
+    pause() {
+      this.setBeacons(false);
+      super.pause();
     }
 
     // Unsichtbare Kästen um bewegliche Teile, etwas größer, damit man auch schmale trifft
