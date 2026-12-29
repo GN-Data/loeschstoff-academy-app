@@ -486,6 +486,24 @@
     b.add(new T.LatheGeometry(profile, 72).rotateX(Math.PI / 2), color, p, undefined, false, true);
   }
 
+  // Lkw-Rad auf der Straße mit Felge, Lüftungslöchern und Radmuttern; dish: nach innen gewölbte Felge der Hinterachse
+  function truckWheel(b, x, z, side, dish, radius) {
+    const k = radius / 0.408; // gezeichnet für 265/70 R17,5
+    const dark = 0x2b323b;
+    tire(b, [x, radius, z], radius, 0.13, dark);
+    const face = z + side * 0.131;
+    b.ring(0.3 * k, 0.012, COLORS.black, [x, radius, face]);
+    b.cyl(0.24 * k, 0.01, COLORS.steel, [x, radius, face], undefined, { seg: 40 }).ring(0.232 * k, 0.014, COLORS.steel, [x, radius, face + side * 0.004]);
+    const holes = dish ? 8 : 6;
+    const hub = dish ? 0.012 : 0.07;
+    b.cyl(0.15 * k, hub, dish ? COLORS.grey : COLORS.steel, [x, radius, face + side * hub / 2]).cyl(0.065 * k, 0.05, dish ? dark : COLORS.grey, [x, radius, face + side * hub]);
+    for (let i = 0; i < holes; i++) {
+      const a = (i + 0.5) * 360 / holes * DEG;
+      dot(b, 0.026 * k, dark, [x + Math.cos(a) * 0.19 * k, radius + Math.sin(a) * 0.19 * k, face + side * 0.006], side);
+      dot(b, 0.014 * k, dark, [x + Math.cos(a) * 0.112 * k, radius + Math.sin(a) * 0.112 * k, face + side * (hub + 0.002)], side);
+    }
+  }
+
   // Gemeinsame Gerätesammlung: Name -> Zeichenfunktion, gefüllt von js/vehicle-models-*.js
   const MODELS = {};
 
@@ -1947,7 +1965,7 @@
     preview,
     addModels,
     addVehicle,
-    kit: { COLORS, DEG, coil, windings, plate, chequer, cloth, clip, rounded, loft, lettering, dot, tire }, // Hilfen zum Zeichnen der Geräte und Fahrzeuge
+    kit: { COLORS, DEG, coil, windings, plate, chequer, cloth, clip, rounded, loft, lettering, dot, tire, truckWheel }, // Hilfen zum Zeichnen der Geräte und Fahrzeuge
     get modelNames() { return Object.keys(MODELS); },
     get vehicleNames() { return Object.keys(VEHICLES); },
     // Lädt Three.js bei Bedarf und baut die Bühne im Element host auf; unit ist ein Rollcontainer oder ein ganzes Fahrzeug

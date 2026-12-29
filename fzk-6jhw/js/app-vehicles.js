@@ -796,7 +796,7 @@ class VehicleTrainer {
       return `
         <section class="vehicle-card">
           <h2>${exam ? '🎓 Prüfung' : '🎯 Üben'} – ${this.app.escapeHtml(this.unit.title)}</h2>
-          <p class="vehicle-hint">${total === 0 ? 'Dieser Rollcontainer hat keine feste Beladung.' : `Hier liegen nur ${total} verschiedene Geräte.`} Deshalb gibt es hier keine Fragen.</p>
+          <p class="vehicle-hint">${total === 0 ? (this.unit.areas ? 'Die Beladung dieses Fahrzeugs ist noch nicht eingetragen.' : 'Dieser Rollcontainer hat keine feste Beladung.') : `Hier liegen nur ${total} verschiedene Geräte.`} Deshalb gibt es hier keine Fragen.</p>
         </section>
       `;
     }
@@ -1009,7 +1009,7 @@ class VehicleOverview extends VehicleTrainer {
     const areas = vehicle.areas.map((area) => ({ ...area, bay: area.bay && withUnit(area.bay), units: (area.units || []).map(withUnit) }));
     super(app, { ...vehicle, areas, compartments: [] }, null, running);
     this.container = null; // markierter Rollcontainer im GR
-    this.setScope(this.scopes()[0][0]);
+    this.setScope(this.scopes()[0]?.[0] || 'all'); // ohne Beladung gibt es noch keinen Bereich zum Üben
   }
 
   get modelWord() {
@@ -1042,7 +1042,7 @@ class VehicleOverview extends VehicleTrainer {
   // Wählt den Bereich; beim ganzen Fahrzeug ist die kurze Runde voreingestellt
   setScope(scope) {
     this.scope = scope;
-    this.unit.compartments = this.scopeBay?.compartments || VehicleQuiz.asPlaces(this.scopes().find(([id]) => id === scope)[2]);
+    this.unit.compartments = this.scopeBay?.compartments || VehicleQuiz.asPlaces(this.scopes().find(([id]) => id === scope)?.[2] || []);
     this.length = scope === 'all' ? this.lengths().length - 1 : 0;
   }
 

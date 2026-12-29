@@ -6,7 +6,7 @@
  * base (Kabine, Fahrgestell, Vorderteil), doors (Rollladen und Klappen, die aufgehen), shell (Wände und Dach des GR), title (Schriftzug über beiden), inside (Innenraum des GR), lift (Ladebordwand).
  */
 (function() {
-  const { COLORS, DEG, chequer, clip, rounded, loft, lettering, dot, tire } = window.Vehicle3D.kit;
+  const { COLORS, DEG, chequer, clip, rounded, loft, lettering, dot, truckWheel } = window.Vehicle3D.kit;
   const RED = 0xd62b20;
   const YELLOW = 0xffc91c; // Streifen, etwas wärmer als die Geräte
   const WHITE = 0xf1f4f6;
@@ -127,22 +127,6 @@
     }
     g.fillRect(at(1596) - 5, 260, 10, 58);
     g.fillRect(at(1596) - 22, 278, 44, 10);
-  }
-
-  // Rad mit Felge, Lüftungslöchern und Radmuttern; dish: nach innen gewölbte Felge der Hinterachse
-  function wheel(b, x, z, side, dish) {
-    tire(b, [x, TIRE, z], TIRE, 0.13, DARK);
-    const face = z + side * 0.131;
-    b.ring(0.3, 0.012, COLORS.black, [x, TIRE, face]);
-    b.cyl(0.24, 0.01, COLORS.steel, [x, TIRE, face], undefined, { seg: 40 }).ring(0.232, 0.014, COLORS.steel, [x, TIRE, face + side * 0.004]);
-    const holes = dish ? 8 : 6;
-    const hub = dish ? 0.012 : 0.07;
-    b.cyl(0.15, hub, dish ? COLORS.grey : COLORS.steel, [x, TIRE, face + side * hub / 2]).cyl(0.065, 0.05, dish ? DARK : COLORS.grey, [x, TIRE, face + side * hub]);
-    for (let i = 0; i < holes; i++) {
-      const a = (i + 0.5) * 360 / holes * DEG;
-      dot(b, 0.026, DARK, [x + Math.cos(a) * 0.19, TIRE + Math.sin(a) * 0.19, face + side * 0.006], side);
-      dot(b, 0.014, DARK, [x + Math.cos(a) * 0.112, TIRE + Math.sin(a) * 0.112, face + side * (hub + 0.002)], side);
-    }
   }
 
   // Seitenscheibe mit dunklem Rand und Glanzstreifen; z ist die Fahrzeugseite
@@ -431,9 +415,9 @@
     for (const z of [-0.42, 0.42]) b.box(6.2, 0.22, 0.09, DARK, [0.2, 0.78, z]);
     b.box(0.3, 0.36, 0.5, DARK, [-0.8, 0.62, -0.95]).box(0.24, 0.3, 0.4, COLORS.black, [-0.8, 0.7, 0.9]);
     for (const side of [-1, 1]) {
-      wheel(b, FRONT_AXLE, side * 1.05, side, false);
-      wheel(b, REAR_AXLE, side * 1.08, side, true);
-      wheel(b, REAR_AXLE, side * 0.77, side, true);
+      truckWheel(b, FRONT_AXLE, side * 1.05, side, false, TIRE);
+      truckWheel(b, REAR_AXLE, side * 1.08, side, true, TIRE);
+      truckWheel(b, REAR_AXLE, side * 0.77, side, true, TIRE);
       // Weißer Radlauf hinten mit schrägen Schenkeln
       const z = side * (HALF - 0.02);
       const x = REAR_AXLE;
