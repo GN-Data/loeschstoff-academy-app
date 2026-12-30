@@ -69,7 +69,7 @@
       id: 'LF-G5_7', name: 'Unten rechts', face: 'A', at: 0.06, opening: [6.87, 7.62, 1.08, 1.62], view: [7.2, 1.42, 1.05, -14, 0.15],
       items: [
         { name: 'Schlauchtragekorb 3× C', count: 4, model: 'hose-baskets-long-4',
-          info: 'In jedem Korb liegen drei zusammengekuppelte C-Schläuche in Buchten. Beim Vorgehen laufen sie von selbst aus.',
+          info: 'In jedem Korb liegen drei zusammengekuppelte C-Schläuche von je 15 m in Buchten. Beim Vorgehen laufen sie von selbst aus.',
           rest: [7.24, 1.325, 0.44, 0, 0, 0], out: [7.2, 1.45, -0.75, 0, -22, 0] }
       ]
     }

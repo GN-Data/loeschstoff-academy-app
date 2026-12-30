@@ -107,14 +107,14 @@
     });
   }
 
-  // Rolle eines Schlauchs hochkant im Fach, Achse entlang x, mit Kupplung vorn und blauem Gurt
+  // Rolle eines B-Schlauchs hochkant im Fach, Achse entlang x, mit Kupplung vorn und blauem Gurt
   function slotHose(b, x, color) {
     part(b, [x, 0, 0], [0, 90, 0], (g) => {
-      g.cyl(0.21, 0.085, color, [0, 0, 0], undefined, { seg: 40 });
+      g.cyl(0.21, 0.102, color, [0, 0, 0], undefined, { seg: 40 });
       const edge = color === NEON ? 0x9aa516 : 0xc3bba6;
-      for (const s of [-1, 1]) for (let q = 0.05; q < 0.2; q += 0.022) g.ring(q, 0.003, edge, [0, 0, s * 0.043]);
+      for (const s of [-1, 1]) for (let q = 0.05; q < 0.2; q += 0.022) g.ring(q, 0.003, edge, [0, 0, s * 0.0515]);
     });
-    coupling(b, 0.045, [x, 0.13, 0.19], [-20, 0, 0]);
+    coupling(b, 0.056, [x, 0.13, 0.19], [-20, 0, 0]);
     band(b, [[x, 0.26, 0.17], [x, 0.18, 0.225], [x, 0.0, 0.235], [x, -0.16, 0.225], [x, -0.24, 0.24], [x + 0.01, -0.27, 0.26]], 0.028, 0.005, STRAP);
     b.box(0.042, 0.03, 0.012, COLORS.steel, [x, 0.14, 0.24]);
   }
@@ -411,7 +411,7 @@
 
     // Vier Rollschläuche hochkant nebeneinander, abwechselnd hell und gelb; im Vorschaubild einer
     'hose-rolls-4'(b, preview = false) {
-      if (preview) hoseRoll(b, 0.18, 0.07, HOSE, 0.05);
+      if (preview) hoseRoll(b, 0.18, 0.1, HOSE, 0.062);
       else [HOSE, NEON, HOSE, NEON].forEach((color, i) => slotHose(b, (i - 1.5) * 0.122, color));
     },
 

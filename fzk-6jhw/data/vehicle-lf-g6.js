@@ -33,8 +33,8 @@
     {
       id: 'LF-G6_2', name: 'Schlauchfächer unten links', face: 'B', at: 0.06, opening: [1.14, 1.63, 1.09, 1.69], view: [1.4, 1.4, 0.95, 10, 0.1],
       items: [
-        { name: 'Druckschlauch C', count: 4, model: 'hose-rolls-4',
-          info: 'C-Schlauch, zum Rollen doppelt gelegt. Jede Rolle steht in ihrem eigenen Fach und ist mit einem Gurt gesichert.',
+        { name: 'Druckschlauch B 20 m', count: 4, model: 'hose-rolls-4',
+          info: 'B-Schlauch, zum Rollen doppelt gelegt. Die hellen Schläuche sind älter, die gelben neuer. Jede Rolle steht in ihrem eigenen Fach und ist mit einem Gurt gesichert.',
           rest: [1.384, 1.35, 0.4, 0, 0, 0], out: [1.35, 1.45, -0.55, 0, 25, 0] }
       ]
     },

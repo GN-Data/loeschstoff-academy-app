@@ -47,7 +47,7 @@
       id: 'LF-GR_2', name: 'Haspel Standard links', face: 'D', at: -0.3, opening: [-0.95, 0.15, 0.05, 1.5], view: [-0.38, 0.75, 1.3, -12, 0.25],
       items: [
         { name: 'Schlauchhaspel B Standard', count: 1, model: 'hose-reel-standard',
-          info: 'Einpersonen-Haspel mit B-Schlauch und Zubehör für die Wasserentnahme aus dem Hydranten. Eine Person kann damit die Leitung verlegen.',
+          info: 'Einpersonen-Haspel mit 5 B-Schläuchen von je 20 m und Zubehör für die Wasserentnahme aus dem Hydranten. Eine Person kann damit die Leitung verlegen.',
           rest: [-0.385, 0.0, 0.000, 0, 0, 0], out: [-0.385, 0.0, -0.6, 0, -25, 0] },
         { name: 'Standrohr B', count: 1, model: 'standpipe-b',
           info: 'Wird auf einen Unterflurhydranten gesetzt. Es hat zwei B-Abgänge mit Ventilen.',
@@ -70,7 +70,7 @@
       id: 'LF-GR_3', name: 'Haspel Wasser rechts', face: 'D', at: -0.3, opening: [2.4, 3.45, 0.05, 1.5], view: [2.915, 0.75, 1.3, 12, 0.25],
       items: [
         { name: 'Schlauchhaspel B Wasser', count: 1, model: 'hose-reel-water',
-          info: 'Einpersonen-Haspel mit B-Schläuchen und Handkurbel zum Aufrollen. Eine Person kann damit eine lange Leitung verlegen.',
+          info: 'Einpersonen-Haspel mit 5 B-Schläuchen von je 20 m und Handkurbel zum Aufrollen. Eine Person kann damit eine lange Leitung verlegen.',
           rest: [2.915, 0.0, 0.0, 0, 0, 0], out: [2.915, 0.0, -0.6, 0, 25, 0] }
       ]
     }

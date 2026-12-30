@@ -74,7 +74,7 @@
           info: 'Schwerer Hammer mit langem Stiel zum Einschlagen und Lösen. Er liegt bei den Absperrstangen.',
           rest: [4.945, 1.502, 0.62, -90, 0, 0], out: [4.62, 2.15, -0.7, 0, 0, 0] },
         { name: 'Schlauchpaket C mit Verteiler und Hohlstrahlrohr', count: 1, model: 'hose-pack-c',
-          info: 'C-Schlauch in Buchten, mit Klettgurten gebündelt. Hohlstrahlrohr und Verteiler C-CC sind schon angekuppelt. Das Paket wird im Treppenraum bis vor die Tür getragen.',
+          info: 'Oranger C-Schlauch, 30 m lang, in Buchten gelegt und mit Klettgurten gebündelt. Hohlstrahlrohr und Verteiler C-CC sind schon angekuppelt. Das Paket wird im Treppenraum bis vor die Tür getragen.',
           rest: [4.6, 1.39, 0.6, 0, 0, 0], out: [4.85, 1.75, -1.0, 55, 0, 0] },
         { name: 'Absperrstangen', count: 10, model: 'barrier-stakes-iron-10',
           info: 'Werden in den Boden gesteckt. Daran hängt das Absperrband.',

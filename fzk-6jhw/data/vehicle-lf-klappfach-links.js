@@ -23,7 +23,7 @@
         { name: 'Verteiler B-CBC', count: 1, model: 'manifold-wheels',
           info: 'Teilt eine B-Leitung in zwei C-Leitungen und eine B-Leitung auf. Jeder Abgang hat ein Handrad.',
           rest: [6.62, 0.7, 0.33, 0, 0, 0], out: [6.5, 0.9, -0.65, 40, 0, 0] },
-        { name: 'Druckschlauch B', count: 1, model: 'hose-b-yellow',
+        { name: 'Druckschlauch B 20 m', count: 1, model: 'hose-b-yellow',
           info: 'Leuchtgelber B-Schlauch, zum Rollen doppelt gelegt.',
           rest: [6.87, 0.71, 0.32, 0, -55, 0], out: [6.85, 1.15, -0.6, 0, 0, 0] },
         { name: 'Druckbegrenzungsventil B', count: 1, model: 'pressure-valve-b',
