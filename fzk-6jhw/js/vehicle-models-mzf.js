@@ -230,7 +230,7 @@
     b.cyl(0.013, 0.07, COLORS.grey, [0.063, 0.003, 0], undefined, { seg: 18 });
   }
 
-  Object.assign(window.Vehicle3D.kit, { band, ropeBag }); // auch für js/vehicle-models-kabine.js
+  Object.assign(window.Vehicle3D.kit, { band, ropeBag, flashLight }); // auch für js/vehicle-models-kabine.js und js/vehicle-models-hab.js
 
   window.Vehicle3D.addModels({
     // Ausbau im Heck: Ablage aus Riffelblech, darauf das Gestell aus Aluprofilen, unten Boden mit Seitenkästen und fest verbaute Halter.

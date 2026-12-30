@@ -26,6 +26,17 @@
   const GLOVE = 0x3fa9dc;
   const GLOVE_BOX = 0x2f4f8f;
 
+  // Atemluftflasche im dunkelblauen Überzug: runde Schulter am Hals, runder Boden; p ist das Ende am Hals, von dort läuft sie entlang y
+  function airBottle(b, radius, length, p, r) {
+    const [neck, shoulder, bottom] = [0.028, radius * 1.05, radius * 0.85];
+    const arc = Array.from({ length: 13 }, (_, i) => i / 12 * Math.PI / 2);
+    const points = [
+      [0, 0], [neck, 0], ...arc.map((a) => [neck + (radius - neck) * Math.sin(a), 0.01 + shoulder * (1 - Math.cos(a))]),
+      ...arc.map((a) => [radius * Math.cos(a), length - bottom * (1 - Math.sin(a))])
+    ];
+    b.add(new b.T.LatheGeometry(points.map(([x, y]) => new b.T.Vector2(Math.max(x, 0.0001), y)), 32), NAVY, p, r);
+  }
+
   // Blaue Kiste, oben offen, mit Griffloch an den Enden der z-Achse; Mitte p
   function crate(b, w, h, d, [x, y, z]) {
     b.box(w, 0.012, d, CRATE, [x, y - h / 2, z]);
@@ -161,7 +172,7 @@
     radioTop(b);
   }
 
-  Object.assign(window.Vehicle3D.kit, { vest, gasDetector, cord, radioKeys, radioTop }); // auch für js/vehicle-models-mzf-kabine.js
+  Object.assign(window.Vehicle3D.kit, { airBottle, vest, gasDetector, cord, radioKeys, radioTop }); // auch für js/vehicle-models-mzf-kabine.js
 
   // Rote Feuerwehrleinen-Tasche, liegt entlang z: oben zwei Taschen mit Klappe, vorn Leuchtstreifen und Leinenende, seitlich Tragegriff und schwarzer Ring
   function redRopeBag(b, x) {
@@ -312,8 +323,8 @@
     // vorne gepolsterte Schultergurte, Hüftgurt, Lungenautomat und Manometer
     'breathing-apparatus'(b) {
       // Flasche mit Ventil und blauem Handrad
-      b.cyl(0.082, 0.42, NAVY, [0, 0.06, -0.075], [90, 0, 0], { seg: 28 }).cyl(0.045, 0.05, NAVY, [0, -0.175, -0.075], [90, 0, 0], { front: 0.082, seg: 28 }).cyl(0.07, 0.03, NAVY, [0, 0.284, -0.075], [-90, 0, 0], { front: 0.05, seg: 28 });
-      for (const s of [-1, 1]) b.box(0.022, 0.4, 0.004, COLORS.white, [s * 0.05, 0.06, -0.142], [0, s * 38, 0]);
+      airBottle(b, 0.082, 0.52, [0, -0.215, -0.075]);
+      for (const s of [-1, 1]) b.box(0.022, 0.3, 0.004, COLORS.white, [s * 0.05, 0.055, -0.142], [0, s * 38, 0]);
       b.cyl(0.02, 0.05, COLORS.steel, [0, -0.22, -0.075], [90, 0, 0], { seg: 18 }).cyl(0.026, 0.034, BLUE, [0, -0.262, -0.075], [90, 0, 0], { front: 0.03, seg: 8 }).cyl(0.014, 0.05, COLORS.steel, [0, -0.222, -0.045], undefined, { seg: 16 });
       // Trageplatte
       const { T } = b;

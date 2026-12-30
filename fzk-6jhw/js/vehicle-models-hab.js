@@ -3,7 +3,7 @@
  * Aufbau und Regeln: siehe Kopf von js/vehicle-models-rc4.js.
  */
 (function() {
-  const { COLORS, DEG, plate, chequer, cloth, rounded, loft, band } = window.Vehicle3D.kit;
+  const { COLORS, DEG, plate, chequer, cloth, rounded, loft, band, ropeBag, flashLight, airBottle } = window.Vehicle3D.kit;
   const RED = 0xd8281f;
   const DARK = 0x2b323b;
   const IRON = 0x3a3536; // geschmiedeter dunkler Stahl
@@ -14,6 +14,9 @@
   const ROPE = 0xf0e8d2;
   const ROPE_DARK = 0xc9bd9c;
   const CANVAS = 0xaab09b; // Tuch der Krankentrage
+  const BLUE = 0x2f86d6; // Handräder der Atemluftflaschen
+  const STRAP = 0x2456c8; // blaue Haltegurte
+  const SHEET = 0xe4e8ec; // hell lackiertes Blech
   const FILM = 0xdfe8ee; // Folie
   const WOOD = 0xa9683a;
 
@@ -426,6 +429,151 @@
       loft(b, [square(0.0165, -0.375), square(0.019, -0.385), square(0.0225, -0.452)], IRON);
       b.box(0.028, 0.002, 0.028, 0x0d1014, [0, -0.4525, 0]).line([-0.0165, -0.392, 0.0205], [-0.019, -0.446, 0.0232], COLORS.grey);
       target.merge(b, [0, 0, 0], preview ? [-24, 0, -38] : [0, 0, 0]);
+    },
+
+    // ---------- Gerätefach G2 ----------
+
+    // Bauform des G2: links das Gestell der Kiste 6 mit zwei Wannen darunter, rechts Kästen der Reserveflaschen, Ladehalter und Haken
+    'bay-hab-g2'(b) {
+      const [w, h, d] = [1.58, 1.1, 1.1];
+      b.box(w, 0.016, d, DARK, [0, 0.008, 0]).box(w, h, 0.012, COLORS.alu, [0, h / 2, -d / 2 + 0.006]);
+      for (const s of [-1, 1]) {
+        b.box(0.01, h, d, COLORS.alu, [s * (w / 2 - 0.005), h / 2, 0]).box(0.035, h, 0.035, COLORS.alu, [s * (w / 2 - 0.028), h / 2, -0.32]);
+        for (const y of [0.42, 0.5]) b.box(0.02, 0.012, 0.8, COLORS.white, [s * (w / 2 - 0.02), y, 0.05]); // Lichtleisten
+      }
+      // Gestell aus Aluprofilen, darauf fährt Kiste 6
+      for (const z of [0.44, -0.46]) {
+        for (const x of [-0.655, -0.165]) b.box(0.035, 0.5, 0.035, COLORS.alu, [x, 0.266, z]).line([x, 0.03, z + 0.0185], [x, 0.5, z + 0.0185], COLORS.aluDark);
+        b.box(0.53, 0.05, 0.035, COLORS.alu, [-0.41, 0.525, z]).line([-0.67, 0.525, z + 0.0185], [-0.15, 0.525, z + 0.0185], COLORS.aluDark);
+      }
+      for (const x of [-0.655, -0.165]) b.box(0.03, 0.03, 0.9, COLORS.alu, [x, 0.535, 0]);
+      // Zwei Wannen aus Riffelblech, die rechte mit weißem Boden und Halteblechen
+      for (const [x0, x1, floor] of [[-0.64, -0.47, COLORS.steel], [-0.46, -0.18, COLORS.white]]) {
+        b.box(x1 - x0, 0.012, 1.02, floor, [(x0 + x1) / 2, 0.024, 0.02]).box(x1 - x0, 0.055, 0.006, COLORS.alu, [(x0 + x1) / 2, 0.048, 0.53]);
+        chequer(b, x1 - x0, 0.055, (u, v) => [x0 + u, 0.022 + v, 0.534], 0.04);
+        for (const x of [x0, x1]) plate(b, [[-0.51, 0], [0.49, 0], [0.49, 0.26], [0.1, 0.26], [-0.51, 0.06]], 0.005, COLORS.alu, [x, 0.02, 0.02], [0, 90, 0]);
+      }
+      plate(b, rounded([[-0.03, 0], [0.03, 0], [0.03, 0.15], [-0.03, 0.15]], 0.02), 0.006, COLORS.alu, [-0.425, 0.03, 0.16]).box(0.05, 0.05, 0.008, RED, [-0.425, 0.165, 0.16]);
+      b.box(0.085, 0.09, 0.006, COLORS.alu, [-0.225, 0.13, 0.02], [-20, 0, 0]);
+      // Halter des Bolzenschneiders an der linken Wand
+      for (const y of [0.2, 0.56]) b.box(0.05, 0.03, 0.05, COLORS.steel, [-0.755, y, 0.42]);
+      // Schienen des Auszugs
+      for (const x of [-0.12, 0.26]) b.box(0.03, 0.02, 1.04, COLORS.grey, [x, 0.026, 0]);
+      // Zwei offene Blechkästen übereinander für die Reserveflaschen
+      for (const y of [0.14, 0.385]) {
+        for (const s of [-1, 1]) b.box(0.006, 0.225, 0.5, 0x6d757e, [0.505 + s * 0.12, y + 0.11, -0.27]);
+        b.box(0.24, 0.006, 0.5, 0x6d757e, [0.505, y, -0.27]);
+        for (const s of [-1, 1]) b.box(0.03, 0.03, 0.46, COLORS.black, [0.505 + s * 0.055, y + 0.016, -0.27], [0, 0, s * 25]);
+        b.cyl(0.011, 0.24, COLORS.black, [0.505, y + 0.215, -0.06], [0, 90, 0]);
+      }
+      // Rote Ladehalter der Warnblitzleuchten
+      for (const x of [0.42, 0.6]) {
+        b.box(0.12, 0.03, 0.14, RED, [x, 0.032, 0.37]).box(0.12, 0.075, 0.012, RED, [x, 0.055, 0.435]).box(0.05, 0.02, 0.004, COLORS.black, [x, 0.06, 0.443]);
+        for (const s of [-1, 1]) b.box(0.01, 0.1, 0.14, RED, [x + s * 0.057, 0.066, 0.37]);
+      }
+      // Haken des Ausgießers und Blechwinkel an der rechten Wand
+      b.box(0.03, 0.02, 0.11, COLORS.steel, [0.765, 0.5, 0.36]).box(0.07, 0.07, 0.2, COLORS.steel, [0.745, 0.07, 0.4]);
+    },
+
+    'crate-hab-6': (b) => crate(b, 0.48, 0.25, 0.86, 6),
+
+    // Auszug der Atemschutzgeräte: helles Blech, vorn und hinten ein Halteblech mit Rohrbügel, dazu die blauen Gurte
+    'slide-hab'(b) {
+      b.box(0.42, 0.02, 1.02, SHEET, [0, 0.05, 0]).box(0.42, 0.045, 0.012, SHEET, [0, 0.042, 0.51]);
+      for (const s of [-1, 1]) b.box(0.012, 0.04, 1.02, SHEET, [s * 0.21, 0.06, 0]);
+      b.cyl(0.013, 0.2, COLORS.steel, [0, 0.04, 0.535], [0, 90, 0]).box(0.05, 0.03, 0.03, COLORS.steel, [0.13, 0.04, 0.525]);
+      for (const s of [-1, 1]) {
+        const z = s * 0.45;
+        b.tube([[-0.19, 0.06, z], [-0.19, 0.5, z], [-0.185, 0.66, z], [-0.14, 0.715, z], [0.14, 0.715, z], [0.185, 0.66, z], [0.19, 0.5, z], [0.19, 0.06, z]], 0.014, SHEET);
+        for (const [y, t] of [[0.17, 0.2], [0.43, 0.2]]) {
+          b.box(0.3, t, 0.008, SHEET, [0, y, z]);
+          for (const x of [-0.11, 0, 0.11]) for (const q of [-0.05, 0.05]) b.cyl(0.0065, 0.007, COLORS.grey, [x, y + q, z + s * 0.006], s < 0 ? [0, 180, 0] : undefined, { seg: 10 });
+        }
+        for (const x of [-0.17, 0.17]) for (const y of [0.17, 0.43]) b.box(0.05, 0.03, 0.01, SHEET, [x, y, z]);
+        // Blauer Gurt um das Gerät
+        const [near, far] = [s * 0.44, s * 0.045];
+        for (const x of [-0.186, 0.186]) b.box(0.005, 0.05, Math.abs(near - far), STRAP, [x, 0.37, (near + far) / 2]);
+        b.box(0.372, 0.05, 0.005, STRAP, [0, 0.37, far]).box(0.05, 0.056, 0.012, COLORS.black, [0.05, 0.37, far]);
+      }
+    },
+
+    // Große Reißverschlusstasche aus rotem Nylon mit den Fluchthauben, weich und schlaff, breite Tragegurte
+    'escape-hood-bag-large'(b) {
+      cloth(b, [0.46, 0.2, 0.34], RED, [0, 0, 0]);
+      cloth(b, [0.36, 0.1, 0.27], RED, [0.01, 0.08, 0.005], { r: [0, 6, 0] });
+      band(b, [[0.0, 0.03, -0.172], [0.012, 0.115, -0.11], [0, 0.132, 0], [0.014, 0.115, 0.11], [0, 0.03, 0.172]], 0.012, 0.004, COLORS.darkRed);
+      for (const s of [-1, 1]) {
+        band(b, [[s * 0.1, -0.07, 0.168], [s * 0.105, 0.03, 0.174], [s * 0.1, 0.13, 0.11], [s * 0.06, 0.172, 0.02], [s * 0.095, 0.132, -0.1], [s * 0.105, 0.02, -0.172], [s * 0.1, -0.07, -0.166]], 0.036, 0.005, 0xf0453a);
+        b.line([s * 0.17, 0.07, 0.1], [s * 0.2, 0.02, 0.14], COLORS.darkRed).line([s * 0.15, 0.09, -0.05], [s * 0.2, 0.05, -0.02], COLORS.darkRed);
+      }
+      // Schultergurt mit schwarzer Schnalle, hängt vorn herab
+      band(b, [[0.22, 0.02, 0.02], [0.226, 0.07, 0.09], [0.19, 0.05, 0.165], [0.17, -0.05, 0.182], [0.13, -0.09, 0.182]], 0.034, 0.005, 0xf0453a, [0, 1, 1]);
+      b.box(0.045, 0.045, 0.01, COLORS.black, [0.187, 0.02, 0.18], [0, 20, 20]);
+    },
+
+    // Lange rote Tasche aus festem Tuch mit Fluchthauben, liegt entlang z, Klappe mit Naht oben
+    'escape-hood-bag-long'(b) {
+      const cut = (w, h, y, z) => rounded([[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2 - 0.01, h * 0.28], [w * 0.2, h / 2], [-w * 0.2, h / 2], [-w / 2 + 0.01, h * 0.28]], 0.035).map(([x, q]) => [x, y + q, z]);
+      loft(b, [cut(0.12, 0.13, -0.03, -0.31), cut(0.155, 0.2, 0, -0.285), cut(0.165, 0.225, 0.006, -0.08), cut(0.16, 0.215, 0, 0.12), cut(0.15, 0.19, -0.008, 0.26), cut(0.12, 0.12, -0.03, 0.3)], RED);
+      // Naht der Klappe, umgeschlagene Ecke und Falten
+      for (const x of [-0.028, 0.028]) b.line([x, 0.12, -0.2], [x, 0.109, 0.15], COLORS.darkRed);
+      plate(b, [[-0.2, 0.02], [0.2, 0.03], [0.22, -0.045], [-0.12, -0.06]], 0.006, 0xc2241c, [0.085, 0.01, 0.0], [0, 90, 0]);
+      for (const [y, z] of [[0.04, -0.2], [-0.04, 0.06], [0.03, 0.17]]) for (const s of [-1, 1]) b.line([s * 0.083, y, z], [s * 0.084, y - 0.03, z + 0.07], COLORS.darkRed);
+      band(b, [[0, 0.115, -0.24], [0, 0.155, -0.14], [0, 0.155, 0.02], [0, 0.115, 0.12]], 0.03, 0.005, 0xf0453a);
+    },
+
+    // Drei Feuerwehrleinen im Leinenbeutel nebeneinander; im Vorschaubild eine
+    'rescue-ropes-row-3'(b, preview = false) {
+      for (const x of preview ? [0] : [-0.152, 0, 0.152]) ropeBag(b, x, 0);
+    },
+
+    // Gurtset der Krankentragenhalterung: orange Tasche mit schwarzer Einfassung, oben schauen drei gerollte Spanngurte heraus
+    'stretcher-strap-set'(b) {
+      const half = [[-0.105, -0.17], [0.115, -0.155], [0.1, 0.09], [-0.09, 0.09]];
+      plate(b, rounded([[-0.085, 0.05], [0.095, 0.05], [0.055, 0.2], [-0.05, 0.2]], 0.012), 0.008, 0xf0600f, [0, 0, -0.02]);
+      loft(b, [[1, -0.024], [1, 0.014], [0.86, 0.034]].map(([k, z]) => half.map(([x, y]) => [x * k, y * k, z])), ORANGE);
+      for (let i = 0; i < 4; i++) {
+        const [p, q] = [half[i], half[(i + 1) % 4]];
+        b.box(Math.hypot(q[0] - p[0], q[1] - p[1]) + 0.01, 0.014, 0.044, DARK, [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2, -0.004], [0, 0, Math.atan2(q[1] - p[1], q[0] - p[0]) / DEG]);
+      }
+      b.box(0.2, 0.024, 0.006, DARK, [0.004, 0.022, 0.034]).box(0.11, 0.05, 0.002, 0xe2560c, [0.0, -0.06, 0.0345]);
+      // Gerollte Gurte mit Klemmschloss
+      for (const [x, y, turn] of [[-0.035, 0.105, 4], [-0.038, 0.155, -4], [0.052, 0.145, 80]]) {
+        const roll = b.empty();
+        for (const k of [1, 0.72]) roll.tube(Array.from({ length: 12 }, (_, i) => [Math.cos(i * 30 * DEG) * 0.045 * k, Math.sin(i * 30 * DEG) * 0.021 * k, 0]), 0.0075, k === 1 ? ORANGE : 0xd9520c, true);
+        roll.box(0.05, 0.014, 0.022, DARK, [0, 0, 0]).box(0.022, 0.016, 0.03, COLORS.steel, [0.045, 0.012, 0.002], [0, 0, 20]);
+        b.merge(roll, [x, y, 0.004], [0, 0, turn]);
+      }
+    },
+
+    // Zwei Atemschutzgeräte im Auszug: über Kopf, Rücken nach außen, Flaschenventil oben; im Vorschaubild ein stehendes Gerät
+    'breathing-apparatus-racked-2'(b, preview = false) {
+      if (preview) b.model('breathing-apparatus', [0, 0, 0]);
+      else for (const s of [-1, 1]) b.model('breathing-apparatus', [0, 0, s * 0.235], [0, s > 0 ? 180 : 0, 180]);
+    },
+
+    // Zwei Warnblitzleuchten, stehen aufrecht in ihren Ladehaltern; im Vorschaubild eine
+    'warning-lights-upright-2'(b, preview = false) {
+      const lamp = b.empty();
+      flashLight(lamp, 0);
+      for (const x of preview ? [0] : [-0.09, 0.09]) b.merge(lamp, [x, 0, 0], [-90, 0, 72]);
+    },
+
+    // Zwei Reserveflaschen übereinander, liegen entlang z: dunkelblauer Überzug, Ventil mit blauem Handrad vorn; im Vorschaubild eine
+    'spare-bottles-2'(b, preview = false) {
+      for (const y of preview ? [0] : [-0.1225, 0.1225]) {
+        airBottle(b, 0.082, 0.51, [0, y, 0.235], [-90, 0, 0]);
+        b.box(0.022, 0.003, 0.3, COLORS.white, [0, y + 0.0825, -0.03]);
+        b.cyl(0.018, 0.05, COLORS.steel, [0, y, 0.24]).cyl(0.013, 0.045, COLORS.steel, [0.026, y, 0.245], [0, 90, 0]).cyl(0.03, 0.03, BLUE, [0, y, 0.275], undefined, { front: 0.026, seg: 8 }).cyl(0.012, 0.003, COLORS.red, [0, y, 0.2915]);
+      }
+    },
+
+    // Ausgießer für den Kraftstoffkanister: schwarzer Kopf mit Klemmhebel, biegsames Rohr aus Metall, Messingspitze
+    'canister-spout'(b) {
+      b.box(0.075, 0.03, 0.05, DARK, [0, 0.165, 0]).box(0.03, 0.022, 0.044, DARK, [-0.045, 0.178, 0], [0, 0, 28]).box(0.05, 0.014, 0.04, DARK, [0.045, 0.186, 0], [0, 0, 18]).cyl(0.014, 0.052, COLORS.steel, [0.03, 0.172, 0]).cyl(0.02, 0.05, DARK, [0, 0.13, 0], [90, 0, 0]);
+      const path = (t) => [Math.sin(t * 1.5) * 0.018, 0.11 - t * 0.2, 0];
+      for (let i = 0; i <= 26; i++) b.ring(0.0145, 0.0046, i % 2 ? COLORS.steel : COLORS.alu, path(i / 26), [90, 0, 0]);
+      b.cyl(0.0125, 0.06, 0xb08a45, [0.016, -0.115, 0], [90, 0, -8], { front: 0.0145 }).cyl(0.01, 0.002, COLORS.black, [0.012, -0.146, 0], [90, 0, -8]);
     }
   });
 })();
