@@ -269,16 +269,16 @@
       return this;
     }
 
-    // Aufkleber: paint zeichnet auf eine durchsichtige Fläche von w × h Metern mit der Mitte p
-    decal(w, h, paint, p, r = [0, 0, 0]) {
-      this.decals.push({ w, h, paint, matrix: placed(this.T, p, r) });
+    // Aufkleber: paint zeichnet auf eine durchsichtige Fläche von w × h Metern mit der Mitte p, fine sind die Bildpunkte je Meter
+    decal(w, h, paint, p, r = [0, 0, 0], fine = 500) {
+      this.decals.push({ w, h, paint, fine, matrix: placed(this.T, p, r) });
       return this;
     }
 
-    // Netz eines Aufklebers mit 500 Bildpunkten je Meter, bei kleinen Flächen feiner
-    decalMesh({ w, h, paint, matrix }) {
+    // Netz eines Aufklebers bei kleinen Flächen feiner als verlangt
+    decalMesh({ w, h, paint, fine, matrix }) {
       const { T } = this;
-      const scale = Math.max(500, 256 / w);
+      const scale = Math.max(fine, 256 / w);
       const c = document.createElement('canvas');
       c.width = Math.round(w * scale);
       c.height = Math.round(h * scale);

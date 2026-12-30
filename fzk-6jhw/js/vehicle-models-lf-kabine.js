@@ -183,7 +183,17 @@
     }
   }
 
-  // Hintere Bank: durchgehende Truhe, vier Rückenpolster und die weiße Magnettafel mit der Karte
+  // Zeichnet das Logo der App mit abgerundeten Ecken; der schmale Rand außerhalb der Kachel fällt weg
+  function paintLogo(g, w, h) {
+    g.beginPath();
+    g.moveTo(w / 2, 0);
+    for (const [x, y, nextX, nextY] of [[w, 0, w, h], [w, h, 0, h], [0, h, 0, 0], [0, 0, w, 0]]) g.arcTo(x, y, nextX, nextY, w * 0.17);
+    g.closePath();
+    g.clip();
+    g.drawImage(window.VEHICLE_LOGO, 42, 56, 428, 428, 0, 0, w, h);
+  }
+
+  // Hintere Bank: durchgehende Truhe, vier Rückenpolster und die weiße Magnettafel mit dem Logo der App
   function drawBenchBack(b) {
     drawChest(b, [1.1, 1.46], [0.02, 0.43], [-1.1, 1.1], -1, [-0.78]);
     b.box(0.012, 1.56, 2.28, COLORS.crate, [1.5, 0.78, 0]);
@@ -191,10 +201,9 @@
       b.box(0.055, 0.17, 0.5, PAD, [1.466, 0.86, z]);
       for (const s of [-1, 0, 1]) b.box(0.004, 0.15, 0.006, PAD_LIGHT, [1.437, 0.86, z + s * 0.12]);
     }
+    // Weiße Magnettafel, darauf statt des Lageplans das Logo der App (Wunsch von Nico Galicki)
     b.box(0.01, 0.46, 1.2, COLORS.white, [1.49, 1.22, 0]);
-    // Karte als Liniennetz ohne Orte
-    const roads = [[[-0.3, 0.1], [-0.12, 0.02], [0.05, 0.06], [0.3, -0.02]], [[-0.2, -0.14], [-0.12, 0.02], [-0.06, 0.16]], [[0.05, 0.06], [0.1, -0.12], [0.24, -0.16]], [[0.05, 0.06], [0.12, 0.17]], [[-0.12, 0.02], [0.1, -0.12]]];
-    for (const road of roads) for (let i = 1; i < road.length; i++) b.line([1.484, 1.2 + road[i - 1][1], road[i - 1][0]], [1.484, 1.2 + road[i][1], road[i][0]]);
+    b.decal(0.42, 0.42, paintLogo, [1.483, 1.22, 0], [0, -90, 0], 1200);
     for (const [y, z, color] of [[1.36, -0.52, 0x2fa56b], [1.28, -0.52, COLORS.white], [1.38, 0.5, RED], [1.06, 0.52, BLUE]]) b.cyl(0.018, 0.01, color, [1.482, y, z], [0, 90, 0], { seg: 18 });
   }
 
