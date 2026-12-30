@@ -264,21 +264,11 @@
     }
   }
 
-  // Innenraum des Fahrerhauses: Armaturenbrett, Lenkrad, zwei Sitze
+  // Innenraum des Fahrerhauses mit Scheibe und Himmel, die Einrichtung zeichnet js/vehicle-models-hab.js
   function drawCabInside(b) {
-    b.box(1.45, 0.02, 2.26, DARK, [-3.68, 1.09, 0]).box(0.02, 1.4, 2.26, SEAT, [-2.95, 1.85, 0]);
     // Windschutzscheibe von innen mit dunklem Himmel
     b.box(0.012, 0.86, 2.28, SEAT, [-4.41, 2.14, 0]).box(0.012, 0.66, 2.1, GLASS, [-4.4, 2.07, 0]).box(1.4, 0.012, 2.26, COLORS.crate, [-3.68, 2.57, 0]);
-    b.box(0.34, 0.5, 2.2, SEAT, [-4.26, 1.44, 0]).box(0.36, 0.05, 2.22, DARK, [-4.25, 1.7, 0]).box(0.8, 0.18, 0.4, DARK, [-3.6, 1.18, 0]);
-    const wheel = b.empty();
-    wheel.ring(0.21, 0.018, DARK).cyl(0.06, 0.03, SEAT);
-    for (const a of [90, 210, 330]) wheel.box(0.2, 0.035, 0.02, SEAT, [Math.cos(a * DEG) * 0.11, Math.sin(a * DEG) * 0.11, 0], [0, 0, a]);
-    b.merge(wheel, [-3.98, 1.82, 0.62], [-55, 90, 0]).tube([[-4.12, 1.6, 0.62], [-3.99, 1.8, 0.62]], 0.03, DARK);
-    for (const z of [-0.62, 0.62]) {
-      b.box(0.44, 0.26, 0.42, DARK, [-3.4, 1.23, z]);
-      for (const [size, p, r] of [[[0.52, 0.14, 0.5], [-3.42, 1.43, z], [0, 0, 4]], [[0.14, 0.66, 0.48], [-3.12, 1.78, z], [0, 0, -9]], [[0.11, 0.2, 0.28], [-3.05, 2.2, z], [0, 0, -9]]]) b.box(...size, SEAT, p, r);
-      for (const q of [-0.14, 0, 0.14]) b.line([-3.66, 1.52, z + q], [-3.24, 1.49, z + q], COLORS.grey);
-    }
+    b.model('room-hab', [-3.7, 1.1, 0]);
   }
 
   // ---------- Fahrgestell und Plattform ----------
@@ -360,7 +350,7 @@
     b.box(0.3, 0.5, 1.1, DARK, [-2.66, 1.2, 0.1]).tube([[-2.66, 1.72, -0.62], [-2.66, 1.66, -0.3], [-2.66, 1.4, -0.1]], 0.07, DARK);
   }
 
-  // Heckplattform mit Haltern, Plane über dem Stromerzeuger, Leuchten und Unterlegkeilen
+  // Heckplattform mit Haltern und Leuchten
   function drawTail(b) {
     const [x0, x1, y] = [2.5, 3.42, 1.16];
     treadBox(b, [x0, x1], [1.06, y], [-1.14, 1.14], 0.1);
@@ -372,13 +362,10 @@
       block(b, [x + 0.07, x + 0.08], [y, y + 0.11], [0.32, 1.02], COLORS.alu);
       for (const z of [0.36, 0.86, 0.98]) b.box(0.12, 0.05, 0.05, DARK, [x - 0.01, y + 0.04, z]);
     }
-    // Stromerzeuger unter schwarzer Plane
-    loft(b, [[0, 1], [0.1, 1.01], [0.52, 0.99], [0.56, 0.94]].map(([h, w]) => rounded(rect(-0.25 * w, 0.25 * w, -0.32 * w, 0.32 * w), 0.05).map(([p, q]) => [2.86 + p, y + h, -0.74 + q])), DARK);
     for (const s of [-1, 1]) {
-      // Rückleuchte, Halterung und Unterlegkeil unter der Plattform
+      // Rückleuchte und Halterung unter der Plattform
       b.box(0.1, 0.12, 0.42, DARK, [3.3, 0.68, s * 0.86]).box(0.02, 0.1, 0.24, TAIL, [3.36, 0.68, s * 0.9]).box(0.022, 0.1, 0.12, AMBER, [3.36, 0.68, s * 1.03]).box(0.02, 0.03, 0.2, 0xff6a5c, [3.366, 0.7, s * 0.9]);
       for (const z of [0.68, 1.0]) b.box(0.04, 0.4, 0.03, DARK, [3.28, 0.9, s * z]);
-      plate(b, [[2.52, 0.74], [2.78, 0.74], [2.78, 0.98]], 0.14, AMBER, [0, 0, s * 0.62]);
       b.box(0.08, 0.3, 0.16, COLORS.black, [2.98, 0.9, s * 0.7]);
     }
     b.box(0.014, 0.11, 0.52, COLORS.white, [3.37, 0.56, 0.6]).box(0.016, 0.11, 0.04, BLUE, [3.372, 0.56, 0.84]);
@@ -614,14 +601,8 @@
 
   // ---------- Geräteaufbau ----------
 
-  // Feste Teile am Aufbau: Kasten der Verkehrsleitkegel, Feuerlöscher und die Halterungen der Krankentrage
+  // Halterungen der Krankentrage am Aufbau
   function drawAttached(b) {
-    treadBox(b, [0.02, 0.36], [DECK, 1.54], [0.84, 1.2], 0.08);
-    b.box(0.3, 0.26, 0.012, DARK, [0.19, 1.36, 1.204]).ring(0.085, 0.03, COLORS.orange, [0.19, 1.36, 1.215]).ring(0.045, 0.02, COLORS.orange, [0.19, 1.36, 1.215]).box(0.34, 0.035, 0.012, 0xf08a9c, [0.19, 1.38, 1.245]);
-    // Rot-schwarzer Kasten des Feuerlöschers an der Stirnwand
-    b.box(0.13, 0.6, 0.24, DARK, [BOX0 - 0.075, 1.72, -0.05]).box(0.14, 0.6, 0.2, RED, [BOX0 - 0.21, 1.72, -0.05]);
-    for (const y of [1.5, 1.72, 1.94]) b.box(0.15, 0.025, 0.21, TAIL, [BOX0 - 0.21, y, -0.05]);
-    b.box(0.04, 0.05, 0.1, COLORS.steel, [BOX0 - 0.29, 1.62, -0.05]);
     // Aluminiumrahmen vorn und hinten
     bars(b, [[BOX0 - 0.05, 1.24, -1.18], [BOX0 - 0.05, 1.66, -1.18], [BOX0 - 0.05, 1.66, -0.7], [BOX0 - 0.05, 1.24, -0.7], [BOX0 - 0.05, 1.24, -1.18]], 0.035);
     for (const z of [-1.02, -0.86]) bars(b, [[BOX0 - 0.05, 1.24, z], [BOX0 - 0.05, 1.66, z]], 0.025);
@@ -699,7 +680,8 @@
       return { draw: (b) => drawCabDoor(b, z, hinge), hinge, move: (object, t) => { object.rotation.y = -z * t * 75 * DEG; } };
     }),
     G1: shutterDoors(1),
-    G2: shutterDoors(-1)
+    G2: shutterDoors(-1),
+    Außen: [] // ohne Tür, die Geräte sind immer zu sehen
   };
 
   // Leuchten, die mit dem Blaulicht angehen; turn: Gruppe 0 und 1 blitzen im Wechsel
@@ -721,6 +703,7 @@
     'vehicle-hab'(b) {
       drawBase(b);
       drawShell(b);
+      b.model('bay-hab-outside', [0, 0, 0]);
       for (const z of [1, -1]) {
         drawCabDoor(b, z);
         drawShutter(b, z);

@@ -5,7 +5,7 @@
 // damit sich Produktiv-App und Vorschau auf derselben Domain nicht gegenseitig die Caches löschen.
 const CACHE_PREFIX = 'loeschstoff-academy-fzk-v';
 // Nach jeder Änderung an Skripten, Styles oder Daten hochzählen, damit installierte Apps die neue Version laden
-const CACHE_NAME = 'loeschstoff-academy-fzk-v184';
+const CACHE_NAME = 'loeschstoff-academy-fzk-v185';
 // Eigener Cache für PDFs ("Offline speichern" in js/app.js); passt nicht zum Präfix und bleibt bei Updates erhalten
 const PDF_CACHE_NAME = 'loeschstoff-academy-fzk-pdfs-v1';
 // Dateien, die beim Installieren vorab gespeichert werden (neue Dateien hier ergänzen).
@@ -30,18 +30,20 @@ const ASSETS_TO_CACHE = [
   './data/vehicle-mzf-gr.js?v=2',
   './data/vehicle-hab-g1.js?v=1',
   './data/vehicle-hab-g2.js?v=2',
+  './data/vehicle-hab-kabine.js?v=1',
+  './data/vehicle-hab-aussen.js?v=1',
   './data/vehicle-mzf-kabine.js?v=2',
   './data/vehicle-klappfach.js?v=3',
   './data/vehicle-kabine.js?v=5',
-  './data/fahrzeug-gw.js?v=8',
+  './data/fahrzeug-gw.js?v=9',
   './data/fahrzeug-mzf.js?v=3',
-  './data/fahrzeug-hab.js?v=3',
+  './data/fahrzeug-hab.js?v=4',
   './js/storage-validator.js?v=1',
   './js/storage.js?v=51',
   './js/app.js?v=102',
   './js/app-exports.js?v=15',
   './js/app-help.js?v=13',
-  './js/vehicle-3d.js?v=30',
+  './js/vehicle-3d.js?v=31',
   './js/vehicle-models-rc1.js?v=1',
   './js/vehicle-models-rc2.js?v=2',
   './js/vehicle-models-rc3.js?v=1',
@@ -52,11 +54,11 @@ const ASSETS_TO_CACHE = [
   './js/vehicle-models-mzf.js?v=3',
   './js/vehicle-models-g1.js?v=7',
   './js/vehicle-models-kabine.js?v=7',
-  './js/vehicle-models-mzf-kabine.js?v=2',
-  './js/vehicle-models-hab.js?v=3',
+  './js/vehicle-models-mzf-kabine.js?v=3',
+  './js/vehicle-models-hab.js?v=4',
   './js/vehicle-body-gw.js?v=11',
   './js/vehicle-body-mzf.js?v=2',
-  './js/vehicle-body-hab.js?v=3',
+  './js/vehicle-body-hab.js?v=4',
   './js/app-vehicles.js?v=39',
   './js/lib/three-0.159.0.min.js',
   './assets/geraete/alu-handles.webp',
@@ -227,6 +229,15 @@ const ASSETS_TO_CACHE = [
   './assets/geraete/small-axe.webp',
   './assets/geraete/snow-shovel.webp',
   './assets/geraete/spare-bottles-2.webp',
+  './assets/geraete/wheel-chock-steel.webp',
+  './assets/geraete/generator-hab.webp',
+  './assets/geraete/fuel-canister.webp',
+  './assets/geraete/bottle-jack-light.webp',
+  './assets/geraete/warning-triangles-yellow-2.webp',
+  './assets/geraete/hand-radios-hab-3.webp',
+  './assets/geraete/bay-hab-outside.webp',
+  './assets/geraete/bay-hab-cab.webp',
+  './assets/geraete/room-hab.webp',
   './assets/geraete/spare-clothes.webp',
   './assets/geraete/spider-straps.webp',
   './assets/geraete/spineboard.webp',

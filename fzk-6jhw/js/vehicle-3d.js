@@ -1726,6 +1726,10 @@
       const units = areas.flatMap((area) => [area.bay?.unit, ...area.units.map((place) => place.unit)]).filter(Boolean);
       const items = units.flatMap((unit) => unit.compartments.flatMap((comp) => comp.items));
       this.bays = new Map(); // Bereich -> vorgebaute Bühne seines Gerätefachs
+      areas.filter((area) => area.bay?.always).forEach((area) => {
+        this.buildBay(area);
+        this.doors.get(area.id).always = true;
+      });
       const jobs = [
         ...[...new Set(items.flatMap((item) => [item.model, item.content?.model]).filter(Boolean))].map((name) => () => drawn(this.T, name)),
         ...areas.filter((area) => area.bay).flatMap((area) => [
@@ -1909,7 +1913,7 @@
           object.lamps.forEach((lamp) => { lamp.visible = door.open && t > 0.9; }); // Lichtmast leuchtet, sobald er oben ist
         });
         // hidden: Das Fach ist gerade offen und wird mit einzelnen Geräten gezeichnet
-        if (door.bay) door.bay.visible = t > 0.005 && !door.hidden;
+        if (door.bay) door.bay.visible = (t > 0.005 || door.always) && !door.hidden;
         // Die Schwenkwand folgt erst, wenn der Rollladen halb offen ist
         if (door.swing) door.swing.rotation.y = (Math.max(0, t * 2 - 1) - 1) * 90 * DEG;
       });

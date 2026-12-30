@@ -1,9 +1,9 @@
 /**
- * Geräte und Bauform für die Gerätefächer der Hubarbeitsbühne 33/1 für die 3D-Ansicht der Fahrzeugkunde.
+ * Geräte und Bauformen der Hubarbeitsbühne 33/1 für die 3D-Ansicht der Fahrzeugkunde.
  * Aufbau und Regeln: siehe Kopf von js/vehicle-models-rc4.js.
  */
 (function() {
-  const { COLORS, DEG, plate, chequer, cloth, rounded, loft, band, ropeBag, flashLight, airBottle } = window.Vehicle3D.kit;
+  const { COLORS, DEG, plate, chequer, cloth, rounded, loft, band, ropeBag, flashLight, airBottle, sheet, cabSeat, handset, digitalRadio, jack } = window.Vehicle3D.kit;
   const RED = 0xd8281f;
   const DARK = 0x2b323b;
   const IRON = 0x3a3536; // geschmiedeter dunkler Stahl
@@ -17,6 +17,10 @@
   const BLUE = 0x2f86d6; // Handräder der Atemluftflaschen
   const STRAP = 0x2456c8; // blaue Haltegurte
   const SHEET = 0xe4e8ec; // hell lackiertes Blech
+  const TRIM = 0x59636f; // graue Verkleidung im Fahrerhaus
+  const GLASS = 0x9db6c7;
+  const OLIVE = 0x7f9c78; // Kraftstoffkanister
+  const POWER = 0xf2cf1d; // Gelb des Stromerzeugers
   const FILM = 0xdfe8ee; // Folie
   const WOOD = 0xa9683a;
 
@@ -179,6 +183,80 @@
     for (let i = 0; i < 5; i++) b.line([x - 0.017, 0.06 - i * 0.055, 0.0035], [x + 0.017, 0.05 - i * 0.055, 0.0035], ROPE_DARK);
     b.tube([[x - 0.05, 0.16, 0], [x + 0.05, 0.16, 0], [x + 0.055, 0.145, 0], [x + 0.025, 0.09, 0], [x - 0.025, 0.09, 0], [x - 0.055, 0.145, 0]], 0.006, COLORS.steel, true);
     b.box(0.045, 0.032, 0.006, COLORS.steel, [x, 0.118, 0.004]);
+  }
+
+  // ---------- Fahrerhaus und Geräte außen ----------
+
+  // Staukasten unter dem Beifahrersitz, oben offen, die Sitzfläche steht hochgeklappt vor der Lehne
+  function openSeat(b, x, z) {
+    b.box(0.5, 0.02, 0.46, DARK, [x, 0.02, z]);
+    for (const s of [-1, 1]) b.box(0.5, 0.36, 0.02, DARK, [x, 0.18, z + s * 0.23]).box(0.02, 0.36, 0.46, DARK, [x + s * 0.25, 0.18, z]).box(0.52, 0.03, 0.035, TRIM, [x, 0.365, z + s * 0.23]).box(0.035, 0.03, 0.48, TRIM, [x + s * 0.25, 0.365, z]);
+    for (const s of [-1, 1]) b.box(0.006, 0.02, 0.07, COLORS.black, [x - 0.27, 0.367, z + s * 0.14]);
+    const back = b.empty();
+    back.box(0.12, 0.62, 0.45, 0x46536a, [0, 0.31, 0]).box(0.09, 0.2, 0.26, TRIM, [0, 0.76, 0]);
+    // Unterseite der Sitzfläche mit hellem Bezug
+    back.box(0.12, 0.46, 0.45, 0x46536a, [-0.13, 0.2, 0]).box(0.01, 0.42, 0.41, 0xb9ab98, [-0.195, 0.2, 0]);
+    b.merge(back, [x + 0.33, 0.44, z], [0, 0, -7]);
+  }
+
+  // Einrichtung des Fahrerhauses: Armaturenbrett, Fahrersitz, zwei Beifahrersitze, Konsole mit Ladehaltern und Blech für die Funkgeräte
+  function drawRoom(b) {
+    b.box(1.5, 0.02, 2.26, TRIM, [0.02, -0.01, 0]).box(0.02, 1.38, 2.26, TRIM, [0.76, 0.69, 0]);
+    for (const [z, w] of [[-0.72, 0.4], [0.72, 0.4]]) b.box(0.006, 0.4, w, GLASS, [0.747, 1.1, z]);
+    cabSeat(b, 0.3, 0.74, -1, 0.5);
+    cabSeat(b, 0.3, -0.22, -1, 0.48);
+    for (const [z, w] of [[0.74, 0.4], [-0.22, 0.38]]) b.box(0.4, 0.34, w, DARK, [0.3, 0.18, z]);
+    openSeat(b, 0.24, -0.76);
+    // Motortunnel und Konsole mit Wählhebel, Drehschalter und Flasche mit Handreiniger
+    b.box(0.5, 0.16, 0.44, TRIM, [-0.16, 0.08, 0.25]).box(0.62, 0.34, 0.26, DARK, [0.28, 0.17, 0.25]);
+    b.cyl(0.036, 0.02, COLORS.black, [0.03, 0.35, 0.25], [90, 0, 0], { seg: 22 }).cyl(0.026, 0.026, COLORS.steel, [0.03, 0.355, 0.25], [90, 0, 0], { seg: 22 });
+    b.tube([[0.16, 0.34, 0.29], [0.13, 0.42, 0.29]], 0.01, DARK).cyl(0.018, 0.05, COLORS.black, [0.128, 0.43, 0.29], [90, 0, 0], { seg: 14 }).box(0.08, 0.035, 0.05, 0x2fa58f, [0.17, 0.36, 0.2]);
+    // Ladehalter der Handlampen, dahinter Riffelblech
+    for (const z of [0.18, 0.32]) b.box(0.1, 0.05, 0.075, COLORS.black, [0.42, 0.365, z]).cyl(0.004, 0.004, 0x4ade80, [0.369, 0.37, z + 0.025], [0, 90, 0], { seg: 8 });
+    sheet(b, 0.46, 0.36, [0.735, 0.86, 0.25], [0, -90, 0]);
+    b.box(0.03, 0.05, 0.36, COLORS.black, [0.715, 0.74, 0.25]);
+    // Armaturenbrett mit Anzeigen, Reglern, Schaltern und Autoradio
+    b.box(0.3, 0.6, 2.2, TRIM, [-0.57, 0.31, 0]).box(0.33, 0.05, 2.22, DARK, [-0.565, 0.625, 0]).box(0.05, 0.13, 0.42, DARK, [-0.4, 0.68, 0.74]);
+    for (const z of [0.65, 0.83]) b.cyl(0.05, 0.012, COLORS.black, [-0.372, 0.68, z], [0, 90, 0], { seg: 24 }).ring(0.05, 0.004, COLORS.steel, [-0.366, 0.68, z], [0, 90, 0]);
+    b.box(0.02, 0.38, 0.5, DARK, [-0.412, 0.42, 0.18]);
+    for (let i = 0; i < 4; i++) b.cyl(0.024, 0.02, COLORS.black, [-0.396, 0.57, 0.36 - i * 0.11], [0, 90, 0], { seg: 18 });
+    for (let i = 0; i < 10; i++) for (const y of [0.49, 0.44]) b.box(0.012, 0.036, 0.028, i > 5 && i < 9 && y > 0.45 ? 0xb0264a : COLORS.black, [-0.398, y, 0.39 - i * 0.045]);
+    b.box(0.012, 0.05, 0.3, COLORS.black, [-0.398, 0.33, 0.18]).box(0.004, 0.02, 0.12, 0xb9bf9a, [-0.39, 0.335, 0.18]);
+    b.box(0.012, 0.18, 0.6, DARK, [-0.414, 0.44, -0.62]).box(0.012, 0.02, 0.1, COLORS.black, [-0.406, 0.49, -0.62]);
+    for (const z of [-0.2, -1.0]) b.box(0.012, 0.09, 0.14, COLORS.black, [-0.412, 0.55, z]);
+    // Bildschirm der Kamera und fest verbauter Funkhörer
+    b.box(0.025, 0.13, 0.2, DARK, [-0.46, 0.75, 0.24]).box(0.004, 0.1, 0.17, 0x54626e, [-0.446, 0.755, 0.24]);
+    handset(b, [-0.43, 0.74, 0], [0, 90, 0]);
+    // Lenkrad und Hebel
+    const wheel = b.empty();
+    wheel.ring(0.21, 0.016, COLORS.black).cyl(0.06, 0.03, DARK);
+    for (const a of [90, 210, 330]) wheel.box(0.2, 0.035, 0.02, DARK, [Math.cos(a * DEG) * 0.11, Math.sin(a * DEG) * 0.11, 0], [0, 0, a]);
+    b.merge(wheel, [-0.26, 0.76, 0.74], [-45, 90, 0]).tube([[-0.42, 0.52, 0.74], [-0.27, 0.745, 0.74]], 0.03, DARK);
+  }
+
+  // Geöffnete Tür auf der Seite s mit Scheibe, Griff und Ablage; die Innenseite zeigt nach hinten
+  function openDoor(b, s) {
+    const part = b.empty();
+    part.box(1.08, 0.6, 0.05, RED, [0, 0.28, 0]).box(1.0, 0.54, 0.02, TRIM, [0, 0.29, 0.03]);
+    for (const x of [-0.51, 0.51]) part.box(0.06, 0.8, 0.05, RED, [x, 0.98, 0]);
+    part.box(1.08, 0.06, 0.05, RED, [0, 1.38, 0]).box(0.98, 0.8, 0.01, GLASS, [0, 0.97, 0]);
+    for (const x of [-0.46, 0.46]) part.box(0.04, 0.78, 0.02, DARK, [x, 0.97, 0.026]);
+    part.box(0.96, 0.04, 0.02, DARK, [0, 1.335, 0.026]);
+    // Armlehne mit Schaltern und Öffner, darunter die Ablage
+    part.box(0.7, 0.07, 0.07, DARK, [s * 0.05, 0.5, 0.06]).box(0.12, 0.012, 0.04, COLORS.black, [-s * 0.18, 0.541, 0.07]).box(0.1, 0.03, 0.02, COLORS.steel, [-s * 0.38, 0.42, 0.05]);
+    plate(part, rounded([[-0.4, 0.1], [0.4, 0.1], [0.36, 0.42], [-0.3, 0.42]], 0.08), 0.008, COLORS.black, [0, 0, 0.042]);
+    part.box(0.84, 0.1, 0.012, TRIM, [0, 0.07, 0.14]).box(0.84, 0.012, 0.1, TRIM, [0, 0.022, 0.09]);
+    for (const x of [-0.42, 0.42]) part.box(0.012, 0.1, 0.1, TRIM, [x, 0.07, 0.09]);
+    b.merge(part, [-0.72, 0, s * 1.76], [0, 90, 0]);
+  }
+
+  // Unterlegkeil aus Stahlblech: schräge Lauffläche mit Löchern, Rückwand und Boden, dazu die Kette
+  function chock(b) {
+    const CHOCK = 0xe08a1e;
+    plate(b, [[-0.1, -0.15], [0.1, -0.15], [0.1, 0.15], [-0.1, 0.15]], 0.012, CHOCK, [0, 0, 0.03], [-28, 0, 0], [[-0.045, 0.02, 0.025, 0.09], [0.045, 0.02, 0.025, 0.09]]);
+    for (const x of [-0.09, 0, 0.09]) b.box(0.014, 0.27, 0.02, CHOCK, [x, 0, 0.042], [-28, 0, 0]);
+    b.box(0.2, 0.25, 0.01, CHOCK, [0, -0.005, -0.09]).box(0.2, 0.01, 0.2, CHOCK, [0, -0.13, 0.01]);
+    for (let i = 0; i < 6; i++) b.ring(0.012, 0.003, COLORS.steel, [0.115 + i * 0.002, 0.1 - i * 0.02, -0.08], [0, i % 2 ? 90 : 0, 0]);
   }
 
   window.Vehicle3D.addModels({
@@ -574,6 +652,91 @@
       const path = (t) => [Math.sin(t * 1.5) * 0.018, 0.11 - t * 0.2, 0];
       for (let i = 0; i <= 26; i++) b.ring(0.0145, 0.0046, i % 2 ? COLORS.steel : COLORS.alu, path(i / 26), [90, 0, 0]);
       b.cyl(0.0125, 0.06, 0xb08a45, [0.016, -0.115, 0], [90, 0, -8], { front: 0.0145 }).cyl(0.01, 0.002, COLORS.black, [0.012, -0.146, 0], [90, 0, -8]);
-    }
+    },
+
+    // Einrichtung des Fahrerhauses für das ganze Fahrzeug, siehe drawRoom
+    'room-hab': drawRoom,
+
+    // Fahrerhaus ohne Dach, mit offenen Türen; am Fahrzeug (alone = false) zeichnet js/vehicle-body-hab.js die Einrichtung
+    'bay-hab-cab'(b, alone = false) {
+      if (!alone) return;
+      drawRoom(b);
+      for (const s of [-1, 1]) openDoor(b, s);
+    },
+
+    // Kästen und Halterungen für die Geräte außen am Fahrzeug, Maße wie in js/vehicle-body-hab.js
+    'bay-hab-outside'(b) {
+      // Offener Kasten der Verkehrsleitkegel aus Riffelblech vor dem G1, vorn ein rotes Band
+      const [x, y, z, w, h, d] = [0.19, 1.375, 0.87, 0.34, 0.35, 0.66];
+      for (const s of [-1, 1]) sheet(b, d, h, [x + s * w / 2, y, z], [0, s * 90, 0]);
+      sheet(b, w, d, [x, y + h / 2, z], [-90, 0, 0]);
+      sheet(b, w, h, [x, y, z - d / 2], [0, 180, 0]);
+      b.box(w, 0.012, d, COLORS.steel, [x, y - h / 2 + 0.006, z]).box(w, 0.035, 0.008, 0xf08a9c, [x, y - 0.02, z + d / 2 + 0.012]);
+      // Rot-schwarzer Kasten des Feuerlöschers an der Stirnwand
+      b.box(0.13, 0.66, 0.26, DARK, [0.325, 1.7, -0.05]).box(0.14, 0.66, 0.22, RED, [0.19, 1.7, -0.05]);
+      for (const q of [1.48, 1.7, 1.92]) b.box(0.15, 0.025, 0.23, COLORS.darkRed, [0.19, q, -0.05]);
+      b.box(0.04, 0.05, 0.1, COLORS.steel, [0.11, 1.6, -0.05]);
+      // Schale des Kraftstoffkanisters unter der Plattform
+      b.box(0.4, 0.01, 0.32, COLORS.steel, [-1.86, 0.55, -0.98]).box(0.4, 0.06, 0.01, COLORS.steel, [-1.86, 0.58, -1.14]);
+      for (const s of [-1, 1]) b.box(0.01, 0.06, 0.32, COLORS.steel, [-1.86 + s * 0.2, 0.58, -0.98]);
+      b.box(0.04, 0.44, 0.03, DARK, [-1.86, 0.8, -0.8]);
+      // Schwarze Plane über dem Stromerzeuger auf der Heckplattform
+      loft(b, [[0, 1], [0.1, 1.01], [0.56, 0.99], [0.6, 0.94]].map(([q, k]) => rounded([[-0.25 * k, -0.35 * k], [0.25 * k, -0.35 * k], [0.25 * k, 0.35 * k], [-0.25 * k, 0.35 * k]], 0.05).map(([p, r]) => [2.86 + p, 1.16 + q, -0.74 + r])), DARK);
+    },
+
+    // Drei digitale Handfunkgeräte hinter der Konsole: links blau (Gruppenführer), daneben zwei schwarze
+    'hand-radios-hab-3'(b) {
+      [0x1f6fc0, DARK, DARK].forEach((front, i) => digitalRadio(b, i * 0.14 - 0.155, front));
+    },
+
+    // Zwei Warndreiecke in gelben Kästen, hochkant nebeneinander; im Vorschaubild eins
+    'warning-triangles-yellow-2'(b, preview = false) {
+      for (const z of preview ? [0] : [-0.036, 0.036]) b.model('warning-triangle-case', [0, 0, z]);
+    },
+
+    // Hellblauer Stempelwagenheber
+    'bottle-jack-light'(b) { jack(b, 0x58b4e8); },
+
+    // Kraftstoffkanister 10 l, liegt flach: grünes Blech mit Griffmulden, Sicken und Verschluss, darüber ein Spanngummi
+    'fuel-canister'(b, preview = false) {
+      const g = b.empty();
+      const half = [[-0.17, -0.14], [0.17, -0.14], [0.17, 0.1], [0.12, 0.14], [-0.15, 0.14], [-0.17, 0.12]];
+      loft(g, [[0.93, -0.068], [1, -0.05], [1, 0.05], [0.93, 0.068]].map(([k, z]) => rounded(half, 0.03).map(([x, y]) => [x * k, y * k, z])), OLIVE);
+      g.box(0.345, 0.012, 0.012, 0x6b8765, [0, -0.02, 0.05]);
+      // Griff oben mit dunkler Mulde, eingeprägtes Feld und Deckel
+      for (const s of [-1, 1]) {
+        plate(g, rounded([[-0.11, 0.055], [0.07, 0.055], [0.05, 0.095], [-0.1, 0.095]], 0.015), 0.004, 0x3d4d3a, [0, 0, s * 0.067]);
+        plate(g, rounded([[-0.12, -0.105], [0.12, -0.105], [0.12, 0.02], [-0.12, 0.02]], 0.03), 0.006, 0x8dab86, [0, 0, s * 0.068]);
+        for (const q of [-1, 1]) g.line([q * 0.1, -0.09, s * 0.072], [-q * 0.1, 0.005, s * 0.072], 0x5d7758);
+      }
+      g.cyl(0.03, 0.045, 0x6b8765, [0.145, 0.135, 0], [90, 0, -40], { seg: 22 }).box(0.06, 0.014, 0.03, COLORS.steel, [0.155, 0.16, 0], [0, 0, -40]);
+      if (preview) { b.merge(g, [0, 0, 0], [0, 0, 0]); return; }
+      g.tube([[-0.18, -0.02, 0.03], [-0.13, 0.0, 0.082], [0.02, 0.04, 0.086], [0.14, 0.02, 0.08], [0.18, 0.0, 0.03]], 0.006, 0xd7b9a0);
+      b.merge(g, [0, 0, 0], [0, 0, 0]);
+    },
+
+    // Stromerzeuger: gelbes Gehäuse auf Alurahmen, schwarzes Band mit Bedienfeld, Lüftungsschlitze, links die blauen Steckdosen
+    'generator-hab'(b) {
+      b.box(0.64, 0.03, 0.44, COLORS.alu, [0, -0.255, 0]).box(0.62, 0.22, 0.42, POWER, [0, -0.13, 0]).box(0.42, 0.26, 0.42, POWER, [0.1, 0.13, 0]).box(0.2, 0.2, 0.36, POWER, [-0.21, 0.1, -0.03]).box(0.2, 0.025, 0.42, DARK, [-0.21, 0.255, 0]);
+      const front = 0.212;
+      // Schaltfeld mit Sicherungen und Steckdosen
+      b.box(0.19, 0.09, 0.012, DARK, [-0.21, 0.19, 0.155]);
+      for (let i = 0; i < 6; i++) b.box(0.016, 0.03, 0.006, COLORS.white, [-0.28 + i * 0.027, 0.195, 0.164]);
+      for (const [x, y] of [[-0.27, 0.06], [-0.2, 0.06], [-0.13, 0.06]]) b.cyl(0.03, 0.05, BLUE, [x, y, 0.175], [20, 0, 0], { seg: 20 }).cyl(0.022, 0.054, 0x1b5fa8, [x, y, 0.176], [20, 0, 0], { seg: 18 });
+      // Schwarzes Band mit Anzeige, Zündschloss und Griff
+      plate(b, [[-0.1, -0.02], [0.312, -0.02], [0.312, 0.09], [0.08, 0.09], [0.03, 0.055], [-0.1, 0.055]], 0.012, DARK, [0, 0, front]);
+      b.box(0.06, 0.05, 0.008, COLORS.black, [0.19, 0.035, front + 0.008]).box(0.045, 0.028, 0.004, 0x54626e, [0.19, 0.04, front + 0.013]).cyl(0.013, 0.02, COLORS.steel, [0.265, 0.045, front + 0.01], undefined, { seg: 14 });
+      const slots = (x, y, n, w, h, dx, dy) => { for (let i = 0; i < n; i++) b.box(w, h, 0.006, COLORS.black, [x + i * dx, y + i * dy, front]); };
+      slots(-0.07, 0.115, 6, 0.05, 0.01, 0, 0.022);
+      slots(-0.235, -0.05, 4, 0.13, 0.009, 0, -0.018);
+      slots(0.0, -0.1, 5, 0.01, 0.08, 0.02, 0);
+      slots(0.17, -0.1, 4, 0.01, 0.08, 0.02, 0);
+      b.cyl(0.032, 0.006, COLORS.black, [-0.25, -0.185, front], undefined, { seg: 22 }).box(0.07, 0.05, 0.006, COLORS.black, [0.25, -0.2, front]).cyl(0.018, 0.012, 0x7d8f6a, [0.25, -0.2, front + 0.004], undefined, { seg: 16 });
+      for (const x of [-0.13, 0.2]) b.cyl(0.016, 0.03, COLORS.steel, [x, -0.235, front + 0.01], undefined, { seg: 14 });
+      b.line([-0.1, -0.02, front + 0.002], [-0.1, 0.25, front + 0.002]).line([-0.31, -0.022, front], [0.31, -0.022, front]);
+    },
+
+    // Unterlegkeil aus orangem Stahlblech mit Kette
+    'wheel-chock-steel': chock
   });
 })();

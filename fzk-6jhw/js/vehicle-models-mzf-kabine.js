@@ -247,8 +247,20 @@
     b.merge(part, [x, 0, 0], [0, 0, 0]);
   }
 
+  // Blauer Stempelwagenheber, liegt auf der Seite: links die Auflage, rechts die Fußplatte, oben die Pumpe
+  function jack(b, color) {
+    b.cyl(0.042, 0.17, color, [0, 0, 0], [0, 90, 0], { seg: 26 }).cyl(0.032, 0.03, color, [-0.095, 0, 0], [0, 90, 0], { seg: 22 }).cyl(0.02, 0.025, COLORS.steel, [-0.12, 0, 0], [0, 90, 0], { seg: 18 });
+    b.box(0.012, 0.075, 0.05, color, [-0.137, 0, 0]);
+    for (const s of [-1, 1]) b.box(0.03, 0.014, 0.05, color, [-0.15, s * 0.034, 0], [0, 0, s * -30]);
+    b.box(0.022, 0.13, 0.11, color, [0.095, 0.012, 0]).box(0.075, 0.055, 0.002, COLORS.white, [0.025, 0, 0.0425]).box(0.02, 0.03, 0.003, DARK, [0.01, 0, 0.043]).box(0.025, 0.02, 0.003, DARK, [0.042, 0.005, 0.043]);
+    b.cyl(0.016, 0.1, color, [0.04, 0.055, 0.01], [0, 90, 0], { seg: 16 }).cyl(0.007, 0.06, COLORS.steel, [-0.035, 0.055, 0.01], [0, 90, 0], { seg: 10 });
+    b.box(0.07, 0.028, 0.03, color, [-0.07, 0.05, 0.01], [0, 0, 28]).cyl(0.014, 0.04, color, [-0.075, 0.068, 0.01], undefined, { seg: 14 });
+  }
+
   // Legt die Weste einer Führungskraft an: zusammengerollt im Fahrzeug, im Vorschaubild ausgebreitet
   const roleVest = (colors) => (b, preview = false) => (preview ? vest(b, false, colors) : rolled(b, colors));
+
+  Object.assign(window.Vehicle3D.kit, { sheet, cabSeat: seat, handset, digitalRadio, jack }); // auch für js/vehicle-models-hab.js
 
   window.Vehicle3D.addModels({
     // Raum für das ganze Fahrzeug, siehe drawRoom
@@ -327,14 +339,6 @@
       b.merge(socket, [0.115, -0.03, 0.042], [0, 0, -20]);
     },
 
-    // Blauer Stempelwagenheber, liegt auf der Seite: links die Auflage, rechts die Fußplatte, oben die Pumpe
-    'bottle-jack-blue'(b) {
-      b.cyl(0.042, 0.17, JACK, [0, 0, 0], [0, 90, 0], { seg: 26 }).cyl(0.032, 0.03, JACK, [-0.095, 0, 0], [0, 90, 0], { seg: 22 }).cyl(0.02, 0.025, COLORS.steel, [-0.12, 0, 0], [0, 90, 0], { seg: 18 });
-      b.box(0.012, 0.075, 0.05, JACK, [-0.137, 0, 0]);
-      for (const s of [-1, 1]) b.box(0.03, 0.014, 0.05, JACK, [-0.15, s * 0.034, 0], [0, 0, s * -30]);
-      b.box(0.022, 0.13, 0.11, JACK, [0.095, 0.012, 0]).box(0.075, 0.055, 0.002, COLORS.white, [0.025, 0, 0.0425]).box(0.02, 0.03, 0.003, DARK, [0.01, 0, 0.043]).box(0.025, 0.02, 0.003, DARK, [0.042, 0.005, 0.043]);
-      b.cyl(0.016, 0.1, JACK, [0.04, 0.055, 0.01], [0, 90, 0], { seg: 16 }).cyl(0.007, 0.06, COLORS.steel, [-0.035, 0.055, 0.01], [0, 90, 0], { seg: 10 });
-      b.box(0.07, 0.028, 0.03, JACK, [-0.07, 0.05, 0.01], [0, 0, 28]).cyl(0.014, 0.04, JACK, [-0.075, 0.068, 0.01], undefined, { seg: 14 });
-    }
+    'bottle-jack-blue'(b) { jack(b, JACK); }
   });
 })();
