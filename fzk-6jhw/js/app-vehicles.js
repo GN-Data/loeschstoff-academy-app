@@ -119,6 +119,7 @@ class VehicleTrainer {
     this.fanned = false; // alle Geräte des Fachs sind draußen, sonst nur das markierte
     this.ghost = false;
     this.exploded = false;
+    this.fromAll = false; // das offene Gerät wurde aus „Alles heraus“ geöffnet
     this.quiz = null;
     this.direction = 'mixed'; // Fragerichtung für Übung und Prüfung
     this.length = 0; // gewählte Länge als Stelle in VehicleQuiz.lengths()
@@ -310,10 +311,10 @@ class VehicleTrainer {
       zoom: () => { this.zoom = value || null; },
       theme: () => this.app.setTheme(this.isDark() ? 'light' : 'dark'),
       ghost: () => { this.ghost = !this.ghost; },
-      explode: () => { this.exploded = !this.exploded; this.selected = this.selectedItem = null; this.stage?.showAll(this.exploded); },
+      explode: () => { this.exploded = !this.exploded; this.fromAll = false; this.selected = this.selectedItem = null; this.stage?.showAll(this.exploded); },
       reset: () => {
         if (this.quiz) { this.quiz.inspect = null; this.focusQuestion(); return; }
-        this.selected = this.selectedItem = null; this.exploded = false; this.stage?.resetView();
+        this.selected = this.selectedItem = null; this.exploded = this.fromAll = false; this.stage?.resetView();
       },
       answer: () => this.answer(this.question.options[Number(value)]),
       go: () => this.goTo(Number(value)),
@@ -389,7 +390,7 @@ class VehicleTrainer {
     this.mode = mode;
     this.listScroll = 0;
     this.selected = this.selectedItem = null;
-    this.exploded = false;
+    this.exploded = this.fromAll = false;
     this.ghost = false;
     this.quiz = null;
     this.stage?.showAll();
@@ -536,11 +537,12 @@ class VehicleTrainer {
     return this.unit.word || (this.unit.bay ? 'Fahrzeug' : 'Container');
   }
 
-  // Räumt alles ein und zeigt wieder das Inventar
+  // Räumt alles ein und zeigt wieder das Inventar; kam das Gerät aus „Alles heraus“, liegt danach wieder alles draußen
   shutCompartment() {
-    this.exploded = this.fanned = false;
+    this.exploded = this.fromAll;
+    this.fanned = this.fromAll = false;
     this.selected = this.selectedItem = null;
-    this.stage?.showAll();
+    this.stage?.showAll(this.exploded);
   }
 
   // Öffnet das Fach eines Geräts, dreht den Container dorthin und markiert das Gerät; together: zusammengehörige Geräte kommen gemeinsam,
@@ -548,7 +550,10 @@ class VehicleTrainer {
   selectItem(id, index) {
     const { together, items } = this.compartment(id);
     const { content } = items[index];
-    if (content) this.exploded = false;
+    if (content && this.exploded) {
+      this.exploded = false;
+      this.fromAll = true;
+    }
     this.fanned = !content && (Boolean(together) || (this.fanned && this.selected === id));
     this.selected = id;
     this.selectedItem = Number(index);
@@ -557,14 +562,16 @@ class VehicleTrainer {
   }
 
   // Am 3D-Modell angetippt: herausgezogenes Gerät oder Fach; ein Tipp ins Freie legt beim Erkunden alles zurück.
-  // Ist schon alles eingeräumt, schließt er am Fahrzeug das Gerätefach. Ein zweiter Eingang (only) schließt sich nur durch einen Tipp auf seine Tür.
+  // Ist schon alles eingeräumt, führt er zurück wie der Zurückpfeil. In einer eigenen Ansicht (Kabine, Rollcontainer, Haspel)
+  // zählt das nur neben dem Modell; index ist ohne Fach true, wenn der Tipp das Modell getroffen hat.
+  // Ein zweiter Eingang (only) schließt sich nur durch einen Tipp auf seine Tür.
   pickOnStage(id, index, door = false) {
     if (id === null) {
       if (this.mode !== 'view') return;
-      const { alone, only } = this.running?.area.bay || {};
+      const { only } = this.running?.area.bay || {};
       if (only && door) { this.act('back'); return; }
       if (!this.exploded && !this.selected) {
-        if (this.running && !alone && !only) this.act('back');
+        if (this.from && !index && !only) this.act('back');
         return;
       }
       this.shutCompartment();
@@ -585,7 +592,7 @@ class VehicleTrainer {
       if (this.selected === id) {
         this.shutCompartment();
       } else {
-        this.exploded = false;
+        this.exploded = this.fromAll = false;
         this.fanned = true;
         this.selected = id;
         // Bei nur einem Gerät im Fach ist klar, welches gemeint ist

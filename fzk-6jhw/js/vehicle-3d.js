@@ -1071,7 +1071,14 @@
         root.add(object);
         const text = item.count > 1 ? `${item.count}× ${item.name}` : item.name;
         object.fill.userData = { id: comp.id, index };
-        const entry = { item, text, object, callout, rest: this.pose(comp.face, item.rest), out: this.pose(comp.face, item.out), t: 0, v: 0, laidT: 0, laidV: 0 };
+        // Unsichtbarer Rahmen um das ganze Gerät als Tippfläche
+        object.fill.geometry.computeBoundingBox();
+        const { boundingBox } = object.fill.geometry;
+        const frame = new T.Mesh(new T.BoxGeometry(...boundingBox.getSize(new T.Vector3()).addScalar(0.04).toArray()), new T.MeshBasicMaterial({ visible: false }));
+        boundingBox.getCenter(frame.position);
+        frame.userData = object.fill.userData;
+        object.add(frame);
+        const entry = { item, text, object, frame, callout, rest: this.pose(comp.face, item.rest), out: this.pose(comp.face, item.out), t: 0, v: 0, laidT: 0, laidV: 0 };
         // Halbe Höhe im herausgezogenen Zustand, damit der Name darunter statt auf dem Gerät steht
         object.quaternion.copy(entry.out.q);
         object.updateWorldMatrix(true, true);
@@ -1439,7 +1446,7 @@
         const hit = this.pick(e.clientX, e.clientY);
         if (hit?.tap) hit.tap();
         else if (hit) this.onPick(hit.id, hit.index, hit.door);
-        else if (e.timeStamp - pressed < 400) this.onPick(null); // kurzer Tipp ins Freie, kein Festhalten
+        else if (e.timeStamp - pressed < 400) this.onPick(null, this.hitsBody(e.clientX, e.clientY)); // kurzer Tipp daneben, kein Festhalten
       };
       this.canvas.addEventListener('pointerup', release, { signal });
       this.canvas.addEventListener('pointercancel', release, { signal });
@@ -1450,7 +1457,7 @@
     }
 
     // Gerät oder Fach unter dem Finger als { id, index }, die offene Tür am Fahrzeug als { id: null, door: true }. Ein Gerät zählt, wenn es zu sehen ist, auch in seinem Fach;
-    // knapp daneben reicht, weil manche Geräte schmal sind.
+    // knapp daneben reicht, weil manche Geräte schmal sind. Bei Geräten, die draußen sind, zählt der ganze Rahmen samt Lücken.
     pick(clientX, clientY) {
       const parts = [...this.parts.values()];
       const items = parts.filter((part) => !this.covers[part.comp.id]).flatMap((part) => part.items.flatMap((entry) =>
@@ -1460,12 +1467,22 @@
       // Ein zweiter Eingang: Die offene Tür verdeckt, was dahinter liegt
       const doors = this.vehicle && this.around.area.bay.only ? this.around.stage.doors.get(this.around.area.id).leaves.map(({ object }) => object.fill) : [];
       if (doors.includes(this.hit(clientX, clientY, [...items, ...crates, ...walls, ...doors])?.object)) return { id: null, door: true };
+      let crate = null; // Kisten zählen erst, wenn kein Gerät getroffen ist
       for (const [dx, dy] of [[0, 0], [0, -7], [0, 7], [-7, 0], [7, 0]]) {
         const found = this.hit(clientX + dx, clientY + dy, [...items, ...crates, ...walls])?.object.userData;
-        if (found?.id) return found;
+        if (found?.index !== undefined) return found;
+        crate = crate || (found?.id && found);
       }
+      const frames = parts.flatMap((part) => part.items.filter((entry) => part.open && entry.t > 0.8 && entry.object.visible).map((entry) => entry.frame));
+      const framed = this.hit(clientX, clientY, [...frames, ...crates, ...walls])?.object.userData;
+      if (framed?.id || crate) return framed?.id ? framed : crate;
       if (this.laid) return undefined; // neben den Geräten liegt nur das Tuch
       return this.hit(clientX, clientY, parts.flatMap((part) => [...part.planes, ...(part.touch ? [part.touch] : [])]))?.object.userData;
+    }
+
+    // true, wenn in einer eigenen Ansicht ohne Fahrzeug die Kabine, der Container oder die Haspel unter dem Finger liegt
+    hitsBody(clientX, clientY) {
+      return !this.vehicle && !this.laid && Boolean(this.hit(clientX, clientY, [this.body, ...this.ghostGroups()].map((group) => group.fill)));
     }
 
     // Vorderster Treffer unter dem Finger
