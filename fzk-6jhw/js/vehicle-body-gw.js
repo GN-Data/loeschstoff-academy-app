@@ -3,7 +3,8 @@
  * Maße in Metern: Länge 7,40, Breite 2,50, Höhe 3,35; alles andere ist nach Fotos geschätzt.
  * x von der Front (-3,7) zum Heck (+3,7), y ab Straße, z zur Fahrerseite (+) und Beifahrerseite (-).
  * Getrennte Teile, damit die Bühne sie getrennt bewegen oder durchsichtig machen kann:
- * base (Kabine, Fahrgestell, Vorderteil), doors (Rollladen und Klappen, die aufgehen), shell (Wände und Dach des GR), title (Schriftzug über beiden), inside (Innenraum des GR), lift (Ladebordwand).
+ * base (Fahrgestell und Rahmen, bleibt immer fest), cladding (Kabine und Vorderteil), doors (Rollladen und Klappen, die aufgehen), shell (Wände und Dach des GR), title (Schriftzug über beiden), inside (Innenraum des GR), lift (Ladebordwand),
+ * bei anderen Fahrzeugen lining (Verkleidung innen). „Durchblick“ macht cladding, doors, shell, lift und lining durchsichtig; doors mit solid oder load bleiben fest.
  */
 (function() {
   const { COLORS, DEG, chequer, clip, rounded, loft, lettering, dot, truckWheel } = window.Vehicle3D.kit;
@@ -444,13 +445,10 @@
     b.box(0.03, 0.11, 2.46, RED, [REAR, 0.985, 0]).box(0.034, 0.05, 2.42, YELLOW, [REAR + 0.002, 0.965, 0]);
   }
 
-  // Alles, was fest steht und nie durchsichtig wird
-  function drawBase(b) {
+  // Fahrerhaus und vorderer Teil des Aufbaus, nur bei „Durchblick“ durchsichtig
+  function drawCladding(b) {
     drawCabSides(b);
     drawFront(b);
-    drawCabSteps(b);
-    drawMastTube(b);
-    drawChassis(b);
     // Vorderer Teil des Aufbaus: Kern mit Aussparungen für G1 und G2, oben für den Alkoven kürzer
     const mid = (GR + BOX) / 2;
     const [bay0, bay1, bayTop] = [-0.57, 0.74, 2.64];
@@ -477,6 +475,13 @@
     b.box(GR - BOX, 0.03, HALF * 2, RED, [mid, TOP - 0.015, 0]);
     reflex(b, BOX + 0.01, BOX + 0.075, 0.42, TOP - 0.02, HALF + 0.004);
     reflex(b, BOX + 0.075, GR, TOP - 0.08, TOP - 0.02, HALF + 0.004);
+  }
+
+  // Alles, was fest steht und nie durchsichtig wird
+  function drawBase(b) {
+    drawCabSteps(b);
+    drawMastTube(b);
+    drawChassis(b);
     strips(b, 0.36, 0.6, TOP - 0.135, TOP - 0.095, DARK, HALF + 0.01, 0.03);
     drawShutterFrames(b);
     drawRearFlap(b, 1);
@@ -592,9 +597,9 @@
       return { draw: (b) => drawCabDoor(b, z, hinge), hinge, move: (object, t) => { object.rotation.y = -z * t * 90 * DEG; } };
     }),
     Lichtmast: [
-      ...[0.045, 0.036, 0.027].map((radius, i) => ({ draw: (b) => drawMastPart(b, radius), hinge: [0, 0, 0], move: (object, t) => { object.position.y = t * MAST_STEP * (i + 1); } })),
+      ...[0.045, 0.036, 0.027].map((radius, i) => ({ solid: true, draw: (b) => drawMastPart(b, radius), hinge: [0, 0, 0], move: (object, t) => { object.position.y = t * MAST_STEP * (i + 1); } })),
       {
-        draw: drawMastHead, hinge: [0, 0, 0], move: (object, t) => { object.position.y = t * MAST_STEP * 3; },
+        solid: true, draw: drawMastHead, hinge: [0, 0, 0], move: (object, t) => { object.position.y = t * MAST_STEP * 3; },
         lamps: [-1, 1].map((side) => ({ at: [MAST[0] - 0.08, 3.14, MAST[1] + side * 0.28], size: [0.02, 0.27, 0.23], shine: 1.3, color: 0xffe07a, core: 0xfffbe8, offset: -0.05 }))
       }
     ],
@@ -618,13 +623,14 @@
   });
 
   window.Vehicle3D.addVehicle('gw', {
-    doors: DOORS, beacons: BEACONS, base: drawBase, shell: drawShell, title: drawTitle, inside: drawInside, lift: drawLift, hinge: [REAR + 0.02, FLOOR, 0], floor: FLOOR + 0.01
+    doors: DOORS, beacons: BEACONS, base: drawBase, cladding: drawCladding, shell: drawShell, title: drawTitle, inside: drawInside, lift: drawLift, hinge: [REAR + 0.02, FLOOR, 0], floor: FLOOR + 0.01
   });
 
   // Ganzes Fahrzeug mit geschlossener Ladebordwand, nur für das Vorschaubild in der Auswahl
   window.Vehicle3D.addModels({
     'vehicle-gw'(b) {
       drawBase(b);
+      drawCladding(b);
       drawShell(b);
       drawTitle(b);
       for (const side of [1, -1]) {

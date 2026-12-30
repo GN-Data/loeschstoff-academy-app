@@ -263,8 +263,11 @@
   Object.assign(window.Vehicle3D.kit, { sheet, cabSeat: seat, handset, digitalRadio, jack }); // auch für js/vehicle-models-hab.js
 
   window.Vehicle3D.addModels({
-    // Raum für das ganze Fahrzeug, siehe drawRoom
-    'room-mzf': drawRoom,
+    // Mannschaftsraum und Fahrerraum für das ganze Fahrzeug; den Fahrerraum sieht man dort nur bei „Durchblick“
+    'room-mzf'(b) {
+      drawRoom(b);
+      drawCockpit(b);
+    },
 
     // Fahrerraum und Mannschaftsraum ohne Dach; am Fahrzeug (alone = false) zeichnet js/vehicle-body-mzf.js den Raum
     'bay-mzf-cab'(b, alone = false) {

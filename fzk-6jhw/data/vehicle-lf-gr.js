@@ -1,6 +1,7 @@
 // Fahrzeugkunde: Heck (GR) des Löschfahrzeugs 41/1 mit Auszug und den beiden Haspeln. Format und Maße: siehe Kopf von data/vehicle-rc4.js.
 // Die Maße sind die des ganzen Fahrzeugs: u auf Seite D ist 1,265 - z, d zählt vom Ende der Haspeln (x = 4,34); Straße bei v = 0.
 // Der Pumpenstand ist fest verbaut und wird nicht abgefragt. Die Haspeln stehen abgenommen links und rechts hinter dem Fahrzeug.
+// Am ganzen Fahrzeug zeichnet sie js/vehicle-body-lf.js (onDoor).
 // Die Lage des Zubehörs an der Haspel Standard entspricht REEL_GEAR in js/vehicle-models-lf-heck.js.
 (window.DEFAULT_VEHICLE_UNITS = window.DEFAULT_VEHICLE_UNITS || []).push({
   id: 'LF-GR',
@@ -44,7 +45,7 @@
       ]
     },
     {
-      id: 'LF-GR_2', name: 'Haspel Standard links', detail: 'LF-Haspel-Standard', face: 'D', at: -0.3, opening: [-0.95, 0.15, 0.05, 1.5], view: [-0.38, 0.75, 1.3, -12, 0.25],
+      id: 'LF-GR_2', name: 'Haspel Standard links', detail: 'LF-Haspel-Standard', onDoor: true, face: 'D', at: -0.3, opening: [-0.95, 0.15, 0.05, 1.5], view: [-0.38, 0.75, 1.3, -12, 0.25],
       items: [
         { name: 'Schlauchhaspel B Standard', count: 1, model: 'hose-reel-standard',
           info: 'Einpersonen-Haspel mit 5 B-Schläuchen von je 20 m und Zubehör für die Wasserentnahme aus dem Hydranten. Eine Person kann damit die Leitung verlegen.',
@@ -67,7 +68,7 @@
       ]
     },
     {
-      id: 'LF-GR_3', name: 'Haspel Wasser rechts', detail: 'LF-Haspel-Wasser', face: 'D', at: -0.3, opening: [2.4, 3.45, 0.05, 1.5], view: [2.915, 0.75, 1.3, 12, 0.25],
+      id: 'LF-GR_3', name: 'Haspel Wasser rechts', detail: 'LF-Haspel-Wasser', onDoor: true, face: 'D', at: -0.3, opening: [2.4, 3.45, 0.05, 1.5], view: [2.915, 0.75, 1.3, 12, 0.25],
       items: [
         { name: 'Schlauchhaspel B Wasser', count: 1, model: 'hose-reel-water',
           info: 'Einpersonen-Haspel mit 5 B-Schläuchen von je 20 m und Handkurbel zum Aufrollen. Eine Person kann damit eine lange Leitung verlegen.',

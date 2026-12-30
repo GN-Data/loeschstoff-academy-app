@@ -2,8 +2,8 @@
  * Löschfahrzeug 41/1 für die 3D-Ansicht der Fahrzeugkunde (Issue #10), gezeichnet aus Grundkörpern.
  * Maße in Metern: Länge 8,68 mit den Haspeln am Heck (7,70 ohne), Breite 2,53, Höhe 3,35, Reifen 305/70 R22,5; alles andere ist nach Fotos geschätzt.
  * x von der Front (-4,34) zu den Haspeln (+4,34), y ab Straße, z zur Fahrerseite (+) und Beifahrerseite (-).
- * Getrennte Teile wie beim Gerätewagen: base (Fahrerhaus, Fahrgestell, Heck), shell (Wände und Dach des Aufbaus),
- * inside (leere Gerätefächer und Kabine), doors (Kabinentüren, Rollläden und Klappen).
+ * Getrennte Teile wie beim Gerätewagen: base (Fahrgestell, Rahmen), cladding (Fahrerhaus, Dachkästen), shell (Wände und Dach des Aufbaus),
+ * inside (leere Gerätefächer und Kabine), lining (Verkleidung innen), doors (Kabinentüren, Rollläden und Klappen).
  */
 (function() {
   const { COLORS, DEG, plate, clip, rounded, loft, lettering, dot, truckWheel } = window.Vehicle3D.kit;
@@ -39,6 +39,7 @@
     { names: ['G5', 'G6'], x0: 2.08, x1: 3.3, y0: 1.07, back: 0.56, wall: 2.18 }
   ];
   const GR = { half: 0.5, y0: 1.07 }; // Rollladen am Heck
+  const PUMP = 2.3; // Vorderwand des Pumpenraums
   const FLAP = { x0: 2.1, x1: 3.02, y0: 0.53, y1: 1.0 }; // Klappfächer hinter den Hinterrädern
 
   const FLOOR = 2.76; // begehbares Dach, liegt tiefer als die rote Dachkante
@@ -305,11 +306,15 @@
     b.cyl(0.05, 0.03, COLORS.steel, [-1.06, 0.93, -CAB + 0.02]).box(0.16, 0.2, 0.06, DARK, [-1.06, 0.93, -CAB + 0.05]);
   }
 
-  // Kabine: Einrichtung aus js/vehicle-models-lf-kabine.js, Himmel, Scheibe von innen und Rückwand
-  function drawCabInside(b) {
-    b.model('room-lf', [-2.54, 1.045, 0]);
+  // Verkleidung innen, nur bei „Durchblick“ durchsichtig: Himmel, Rückwand und Scheibe der Kabine, Decken der Gerätefächer und des Pumpenraums
+  function drawLining(b) {
     b.box(3.0, 0.012, 2.28, COLORS.crate, [-2.54, 2.612, 0]).box(0.012, 1.56, 2.28, COLORS.crate, [CAB_REAR - 0.03, 1.83, 0]);
     b.box(0.012, 1.58, 2.28, SEAT, [-4.052, 1.82, 0]).box(0.012, 0.62, 2.1, GLASS, [-4.044, 2.24, 0]);
+    const roof = SHUT_TOP + 0.02;
+    for (const { x0, x1, back } of LOCKERS) for (const s of [-1, 1]) {
+      b.box(x1 - x0 + 0.02, 0.02, HALF - 0.05 - back, COLORS.alu, [(x0 + x1) / 2, roof, s * (back + HALF - 0.05) / 2]);
+    }
+    b.box(REAR - 0.05 - PUMP, 0.02, GR.half * 2 + 0.02, COLORS.alu, [(PUMP + REAR - 0.05) / 2, roof, 0]);
   }
 
   // ---------- Fahrgestell und Unterbau ----------
@@ -545,30 +550,35 @@
     sideDecal(b, 2.56, 0.23, lettering('WERKFEUERWEHR', PRINT), 1.4, 2.81, HALF + 0.006);
   }
 
-  // Leere Gerätefächer aus Aluminium mit Lichtleisten, dazu die Kabine
+  // Leere Gerätefächer aus Aluminium mit Lichtleisten, dazu die Einrichtung der Kabine aus js/vehicle-models-lf-kabine.js
   function drawInside(b) {
-    drawCabInside(b);
+    b.model('room-lf', [-2.54, 1.045, 0]);
     const roof = SHUT_TOP + 0.02;
     for (const { x0, x1, y0, back, wall = roof } of LOCKERS) for (const s of [-1, 1]) {
       const [mid, z, depth] = [(x0 + x1) / 2, s * (back + HALF - 0.05) / 2, HALF - 0.05 - back];
       const [w, h] = [x1 - x0 + 0.02, roof - y0];
-      b.box(w, 0.02, depth, COLORS.steel, [mid, y0 - 0.01, z]).box(w, 0.02, depth, COLORS.alu, [mid, roof, z]).box(w, wall - y0, 0.02, COLORS.alu, [mid, (wall + y0) / 2, s * back]);
+      b.box(w, 0.02, depth, COLORS.steel, [mid, y0 - 0.01, z]).box(w, wall - y0, 0.02, COLORS.alu, [mid, (wall + y0) / 2, s * back]);
       for (const x of [x0 - 0.01, x1 + 0.01]) b.box(0.02, h, depth, COLORS.steel, [x, y0 + h / 2, z]);
       tread(b, w - 0.04, depth, (u, v) => [x0 + 0.01 + u, y0 + 0.002, z - depth / 2 + v], 0.1);
       b.box(w - 0.2, 0.025, 0.03, LAMP, [mid, SHUT_TOP - 0.03, s * (HALF - 0.09)]);
     }
     // Pumpenraum am Heck
-    const [from, w] = [2.3, GR.half * 2 + 0.02];
+    const [from, w] = [PUMP, GR.half * 2 + 0.02];
     const mid = (from + REAR - 0.05) / 2;
     const long = REAR - 0.05 - from;
-    b.box(long, 0.02, w, COLORS.steel, [mid, GR.y0 - 0.01, 0]).box(long, 0.02, w, COLORS.alu, [mid, roof, 0]).box(0.02, roof - GR.y0, w, COLORS.alu, [from, (roof + GR.y0) / 2, 0]);
+    b.box(long, 0.02, w, COLORS.steel, [mid, GR.y0 - 0.01, 0]).box(0.02, roof - GR.y0, w, COLORS.alu, [from, (roof + GR.y0) / 2, 0]);
     for (const s of [-1, 1]) b.box(long, 2.18 - GR.y0, 0.02, COLORS.alu, [mid, (2.18 + GR.y0) / 2, s * (GR.half + 0.02)]); // darüber liegen die Saugschläuche quer
     b.box(0.03, 0.025, w - 0.2, LAMP, [REAR - 0.1, SHUT_TOP - 0.05, 0]);
   }
 
+  // Fahrerhaus und Dachkästen, nur bei „Durchblick“ durchsichtig
+  function drawCladding(b) {
+    for (const draw of [drawCab, drawFront, drawRoofBoxes]) draw(b);
+  }
+
   // Alles, was fest steht und nie durchsichtig wird
   function drawBase(b) {
-    for (const draw of [drawCab, drawFront, drawCabSteps, drawChassis, drawFrames, drawRoofBoxes, drawMastBase]) draw(b);
+    for (const draw of [drawCabSteps, drawChassis, drawFrames, drawMastBase]) draw(b);
   }
 
   // ---------- Bewegliche Teile und Leuchten ----------
@@ -614,9 +624,9 @@
     ]),
     Dach: [],
     Lichtmast: [
-      ...[0.045, 0.036, 0.027].map((radius, i) => ({ draw: (b) => drawMastPart(b, radius), hinge: [0, 0, 0], move: (object, t) => { object.position.y = t * MAST_STEP * (i + 1); object.visible = t > 0.005; } })),
+      ...[0.045, 0.036, 0.027].map((radius, i) => ({ solid: true, draw: (b) => drawMastPart(b, radius), hinge: [0, 0, 0], move: (object, t) => { object.position.y = t * MAST_STEP * (i + 1); object.visible = t > 0.005; } })),
       {
-        draw: drawMastHead, hinge: [0, 0, 0], move: (object, t) => { object.position.y = t * MAST_STEP * 3; },
+        solid: true, draw: drawMastHead, hinge: [0, 0, 0], move: (object, t) => { object.position.y = t * MAST_STEP * 3; },
         lamps: [-1, 1].map((s) => ({ at: [MAST[0] + 0.06, 3.05, s * 0.29], size: [0.02, 0.18, 0.29], shine: 1.3, color: 0xffe07a, core: 0xfffbe8, offset: 0.05 }))
       }
     ],
@@ -629,11 +639,16 @@
       const s = i ? -1 : 1;
       return [name, shutterDoors([(x0 + x1) / 2, SHUT_TOP, s * HALF], i * 180, x1 - x0, SHUT_TOP - y0)];
     }))),
-    // Beide Haspeln hängen am Heck. Geht das GR auf, stehen sie abgenommen daneben, dann zeichnet sie das Fach
+    // Beide Haspeln hängen am Heck. Geht das GR auf, stehen sie abgenommen daneben; Lage wie rest der Haspeln in data/vehicle-lf-gr.js
     GR: [
       ...shutterDoors([REAR, SHUT_TOP - 0.02, 0], 90, GR.half * 2, SHUT_TOP - 0.02 - GR.y0),
       ...[['hose-reel-loaded', 0.63], ['hose-reel-water', -0.63]].map(([model, z]) => ({
-        draw: (b) => b.model(model, [0, 0, 0], [0, -90, 0]), hinge: [3.88, 0.36, z], move: (object, t) => { object.visible = t < 0.005; }
+        draw: (b) => b.model(model, [0, 0, 0], [0, -90, 0]), hinge: [3.88, 0.36, z], load: 'GR',
+        move: (object, t) => {
+          const off = t > 0.005;
+          object.position.set(...(off ? [4.34, 0, Math.sign(z) * 1.65] : [3.88, 0.36, z]));
+          object.rotation.y = off ? Math.PI : 0;
+        }
       }))
     ],
     Unterbau: [],
@@ -652,12 +667,13 @@
     { at: [REAR - 0.14, TOP + 0.155, 0], size: [0.2, 0.2, 0.2], shine: 1.4, ...BLINK, tap: true, offset: 0.05 }
   ];
 
-  window.Vehicle3D.addVehicle('lf', { doors: DOORS, beacons: BEACONS, base: drawBase, shell: drawShell, title: drawTitle, inside: drawInside });
+  window.Vehicle3D.addVehicle('lf', { doors: DOORS, beacons: BEACONS, base: drawBase, cladding: drawCladding, shell: drawShell, title: drawTitle, inside: drawInside, lining: drawLining });
 
   // Ganzes Fahrzeug mit geschlossenen Türen, nur für das Vorschaubild in der Auswahl
   window.Vehicle3D.addModels({
     'vehicle-lf'(b) {
       drawBase(b);
+      drawCladding(b);
       drawShell(b);
       drawTitle(b);
       for (const leaves of Object.values(DOORS)) for (const { draw, hinge } of leaves) {

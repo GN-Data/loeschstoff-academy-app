@@ -2,8 +2,8 @@
  * Hubarbeitsbühne 33/1 für die 3D-Ansicht der Fahrzeugkunde (Issue #10), gezeichnet aus Grundkörpern.
  * Maße in Metern: Länge 9,30 mit Arbeitskorb, Breite 2,51, Höhe 3,45; alles andere ist nach Fotos geschätzt.
  * x von der Front (-4,65) zum Korb (+4,65), y ab Straße, z zur Fahrerseite (+) und Beifahrerseite (-).
- * Stützen, Teleskoparm und Korb fahren nach einem Doppeltipp aus (RIG). Getrennte Teile wie beim Gerätewagen: base (Fahrerhaus, Fahrgestell, Bühne),
- * shell (Wände und Dach des Geräteaufbaus), inside (Innenräume), doors (Fahrerhaustüren und Rollläden).
+ * Stützen, Teleskoparm und Korb fahren nach einem Doppeltipp aus (RIG). Getrennte Teile wie beim Gerätewagen: base (Fahrgestell, Bühne), cladding (Fahrerhaus),
+ * shell (Wände und Dach des Geräteaufbaus), inside (Innenräume), lining (Verkleidung innen), doors (Fahrerhaustüren und Rollläden).
  */
 (function() {
   const { COLORS, DEG, plate, clip, rounded, loft, windings, lettering, dot, truckWheel } = window.Vehicle3D.kit;
@@ -268,11 +268,12 @@
     }
   }
 
-  // Innenraum des Fahrerhauses mit Scheibe und Himmel, die Einrichtung zeichnet js/vehicle-models-hab.js
-  function drawCabInside(b) {
-    // Windschutzscheibe von innen mit dunklem Himmel
+  // Verkleidung innen, nur bei „Durchblick“ durchsichtig: Windschutzscheibe mit dunklem Himmel, Decke und Stirnwände der Gerätefächer
+  function drawLining(b) {
     b.box(0.012, 0.86, 2.28, SEAT, [-4.41, 2.14, 0]).box(0.012, 0.66, 2.1, GLASS, [-4.4, 2.07, 0]).box(1.4, 0.012, 2.26, COLORS.crate, [-3.68, 2.57, 0]);
-    b.model('room-hab', [-3.7, 1.1, 0]);
+    const [x0, x1] = [BOX0 + 0.05, BOX1 - 0.05];
+    b.box(x1 - x0, 0.02, 2.36, COLORS.alu, [(x0 + x1) / 2, 2.4, 0]);
+    for (const x of [x0, x1]) b.box(0.01, 1.14, 2.36, COLORS.alu, [x, 1.8, 0]);
   }
 
   // ---------- Fahrgestell und Plattform ----------
@@ -703,9 +704,15 @@
     }
   }
 
+  // Fahrerhaus, nur bei „Durchblick“ durchsichtig
+  function drawCladding(b) {
+    drawCab(b);
+    drawFront(b);
+  }
+
   // Alles, was fest steht und nie durchsichtig wird
   function drawBase(b) {
-    for (const draw of [drawCab, drawFront, drawCabSteps, drawChassis, drawTail, drawStairs]) draw(b);
+    for (const draw of [drawCabSteps, drawChassis, drawTail, drawStairs]) draw(b);
     drawShutterFrames(b);
     drawAttached(b);
   }
@@ -757,12 +764,11 @@
     b.line([1.25, BOX_TOP + 0.003, -1.1], [1.25, BOX_TOP + 0.003, 1.1]);
   }
 
-  // Hülle der Gerätefächer aus Aluminium und Innenraum des Fahrerhauses
+  // Boden und Trennwand der Gerätefächer und Einrichtung des Fahrerhauses aus js/vehicle-models-hab.js
   function drawInside(b) {
-    drawCabInside(b);
+    b.model('room-hab', [-3.7, 1.1, 0]);
     const [x0, x1] = [BOX0 + 0.05, BOX1 - 0.05];
-    b.box(x1 - x0, 0.02, 2.36, DARK, [(x0 + x1) / 2, 1.23, 0]).box(x1 - x0, 1.1, 0.02, COLORS.alu, [(x0 + x1) / 2, 1.78, 0]).box(x1 - x0, 0.02, 2.36, COLORS.alu, [(x0 + x1) / 2, 2.4, 0]);
-    for (const x of [x0, x1]) b.box(0.01, 1.14, 2.36, COLORS.alu, [x, 1.8, 0]);
+    b.box(x1 - x0, 0.02, 2.36, DARK, [(x0 + x1) / 2, 1.23, 0]).box(x1 - x0, 1.1, 0.02, COLORS.alu, [(x0 + x1) / 2, 1.78, 0]);
   }
 
   // Rollladen auf der Seite z; dy verschiebt ihn zum Scharnier
@@ -807,12 +813,13 @@
     ...[0.55, 0.3].map((q) => ({ at: [BOX1 + 0.05, BOX_TOP - 0.03, z * q], ...REARWARD }))
   ]);
 
-  window.Vehicle3D.addVehicle('hab', { doors: DOORS, beacons: BEACONS, rig: RIG, base: drawBase, shell: drawShell, inside: drawInside });
+  window.Vehicle3D.addVehicle('hab', { doors: DOORS, beacons: BEACONS, rig: RIG, base: drawBase, cladding: drawCladding, shell: drawShell, inside: drawInside, lining: drawLining });
 
   // Ganzes Fahrzeug mit geschlossenen Türen, nur für das Vorschaubild in der Auswahl
   window.Vehicle3D.addModels({
     'vehicle-hab'(b) {
       drawBase(b);
+      drawCladding(b);
       drawRig(b);
       drawShell(b);
       b.model('bay-hab-outside', [0, 0, 0]);

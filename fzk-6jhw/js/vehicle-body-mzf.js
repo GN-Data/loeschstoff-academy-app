@@ -2,8 +2,8 @@
  * Mehrzweckfahrzeug 11/1 für die 3D-Ansicht der Fahrzeugkunde (Issue #10), gezeichnet aus Grundkörpern.
  * Maße in Metern: Länge 5,80 mit Trittstufe, Breite 1,93, Höhe 2,55 mit Blaulicht; alles andere ist nach Fotos geschätzt.
  * x von der Front (-2,9) zum Heck (+2,9), y ab Straße, z zur Fahrerseite (+) und Beifahrerseite (-).
- * Getrennte Teile wie beim Gerätewagen: base (Vorderteil, Fahrgestell, Heckrahmen), shell (Seitenwände und Dach hinten),
- * inside (Innenraum), doors (Schiebetür und Hecktüren).
+ * Getrennte Teile wie beim Gerätewagen: base (Fahrgestell, Grill, Heckrahmen), cladding (Vorderteil), shell (Seitenwände und Dach hinten),
+ * inside (Innenraum), lining (Verkleidung innen), doors (Schiebetür und Hecktüren).
  */
 (function() {
   const { COLORS, DEG, plate, chequer, clip, rounded, loft, lettering, dot, tire } = window.Vehicle3D.kit;
@@ -394,7 +394,6 @@
 
   // Alles, was fest steht und nie durchsichtig wird
   function drawBase(b) {
-    drawNose(b);
     drawFront(b);
     drawChassis(b);
     drawTail(b);
@@ -441,17 +440,20 @@
     for (const z of [-1, 1]) panel(b, z, rect(PILLAR, REAR, RAIL - 0.012, RAIL + 0.01), RED, { off: 0.018, thick: 0.02 });
   }
 
-  // Leerer Innenraum: Boden, Trennwand, zwei Sitzbänke mit Tisch
-  function drawInside(b) {
-    b.box(REAR - PILLAR - 0.04, 0.02, 1.8, COLORS.steel, [(REAR + PILLAR) / 2, FLOOR, 0]);
-    chequer(b, 1.15, 1.7, (s, t) => [PARTITION + 0.05 + s, FLOOR + 0.012, -0.85 + t], 0.08);
-    // Wandverkleidung mit den Scheiben von innen
+  // Wandverkleidung innen mit den Scheiben, nur bei „Durchblick“ durchsichtig
+  function drawLining(b) {
     for (const [z, x0, windows] of [[1, PILLAR + 0.02, [[-0.44, 0.72], [0.92, 2.24]]], [-1, DOOR1 + 0.02, [[0.92, 2.24]]]]) {
       panel(b, z, rect(x0, REAR - 0.06, FLOOR, 2.14), COLORS.crate, { off: -0.036, thick: 0.01 });
       for (const [from, to] of windows) panel(b, z, rounded(rect(from, to, 1.37, 2.01), 0.07), GLASS, { off: -0.05, thick: 0.01 });
     }
+  }
+
+  // Leerer Innenraum: Boden, Trennwand, zwei Sitzbänke mit Tisch und Fahrerraum
+  function drawInside(b) {
+    b.box(REAR - PILLAR - 0.04, 0.02, 1.8, COLORS.steel, [(REAR + PILLAR) / 2, FLOOR, 0]);
+    chequer(b, 1.15, 1.7, (s, t) => [PARTITION + 0.05 + s, FLOOR + 0.012, -0.85 + t], 0.08);
     b.box(0.02, 1.5, 1.66, DARK, [PILLAR + 0.015, 1.4, 0]).box(0.03, 1.52, 1.68, COLORS.crate, [PARTITION, 1.4, 0]);
-    b.model('room-mzf', [-0.28, FLOOR + 0.01, 0]); // Bänke, Tisch und Schrank aus js/vehicle-models-mzf-kabine.js
+    b.model('room-mzf', [-0.28, FLOOR + 0.01, 0]); // Bänke, Tisch, Schrank und Fahrerraum aus js/vehicle-models-mzf-kabine.js
   }
 
   // ---------- Türen ----------
@@ -529,12 +531,13 @@
     { at: [2.38, 2.485, 0], size: [0.1, 0.12, 0.1], shine: 0.9, ...BLINK, tap: true, offset: 0.02 }
   ];
 
-  window.Vehicle3D.addVehicle('mzf', { doors: DOORS, beacons: BEACONS, base: drawBase, shell: drawShell, inside: drawInside });
+  window.Vehicle3D.addVehicle('mzf', { doors: DOORS, beacons: BEACONS, base: drawBase, cladding: drawNose, shell: drawShell, inside: drawInside, lining: drawLining });
 
   // Ganzes Fahrzeug mit geschlossenen Türen, nur für das Vorschaubild in der Auswahl
   window.Vehicle3D.addModels({
     'vehicle-mzf'(b) {
       drawBase(b);
+      drawNose(b);
       drawShell(b);
       drawSlidingDoor(b);
       for (const side of [1, -1]) drawRearDoor(b, side);

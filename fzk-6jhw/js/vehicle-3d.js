@@ -1610,13 +1610,15 @@
       if (Math.abs(ghostGap) > 0.005) moving = true;
       this.ghost += Math.abs(ghostGap) > 0.005 ? ghostGap * ease : ghostGap;
       this.ghostGroups().forEach((group) => {
-        const material = group.fill.material;
-        material.transparent = this.ghost > 0.01;
+        const ghost = this.ghost * (1 - (group.ajar || 0)); // offene Türen und Klappen verdecken nichts und bleiben fest
+        const { material } = group.fill;
+        material.transparent = ghost > 0.01;
         material.depthWrite = !material.transparent;
-        material.uniforms.opacity.value = 1 - this.ghost * 0.88;
+        material.uniforms.opacity.value = 1 - ghost * 0.88;
+        if (group.veil) group.veil.visible = material.transparent;
         if (group.hull) group.hull.visible = !material.transparent; // sonst scheint der Umriss dunkel durch
-        group.lines.material.uniforms.opacity.value = 1 - this.ghost * 0.55;
-        group.decals.forEach((mesh) => { mesh.material.opacity = 1 - this.ghost * 0.88; });
+        group.lines.material.uniforms.opacity.value = 1 - ghost * 0.55;
+        group.decals.forEach((mesh) => { mesh.material.opacity = 1 - ghost * 0.88; });
       });
       return moving;
     }
@@ -1643,7 +1645,7 @@
 
     // Teile, die „Durchblick“ durchsichtig macht
     ghostGroups() {
-      return [this.panels, this.shelves, ...(this.vehicle ? [this.vehicle.shell] : []), ...[...this.parts.values()].flatMap((part) => [part.flap?.inner, part.crate]).filter(Boolean)];
+      return [this.panels, this.shelves, ...(this.vehicle ? this.vehicle.ghostGroups() : []), ...[...this.parts.values()].flatMap((part) => [part.flap?.inner, part.crate]).filter(Boolean)];
     }
 
     // Bewegt Klappen, Kisten und Geräte; true, wenn noch ein Gerät auf seinen Einsatz wartet
@@ -1808,7 +1810,10 @@
       this.inside = group(parts.inside);
       this.inside.visible = false;
       this.base = group(parts.base);
-      root.add(this.base, this.shell, this.inside);
+      this.cladding = group(parts.cladding);
+      this.lining = parts.lining ? group(parts.lining) : null; // nicht an jedem Fahrzeug
+      root.add(this.base, this.shell, this.cladding, this.inside);
+      if (this.lining) root.add(this.lining);
       this.lift = null; // Ladebordwand, nicht an jedem Fahrzeug
       if (parts.lift) {
         this.lift = { t: 0, v: 0, open: false, object: group(parts.lift) };
@@ -1818,13 +1823,13 @@
       // Rollläden und Klappen je Bereich: move setzt die Lage zwischen zu (0) und offen (1)
       this.doors = new Map(Object.entries(parts.doors).map(([id, leaves]) => [id, {
         t: 0, v: 0, open: false,
-        leaves: leaves.map(({ draw, hinge, move, lamps = [], load }) => {
+        leaves: leaves.map(({ draw, hinge, move, lamps = [], load, solid = Boolean(load) }) => {
           const object = group(draw);
           object.lamps = lamps.map((lamp) => this.lamp(lamp));
           if (lamps.length > 0) object.add(...object.lamps);
           object.position.set(...hinge);
           root.add(object);
-          return { object, move, load };
+          return { object, move, load, solid };
         })
       }]));
       for (const { text, face, u, v, scale, d = 0 } of unit.signs) {
@@ -1850,9 +1855,24 @@
       this.rig = null; // Stützen und Mast, nicht an jedem Fahrzeug
       if (parts.rig) this.buildRig(parts.rig, group);
       this.containers = new Map();
+      this.ghostGroups().forEach((part) => this.addVeil(part));
       this.ground = this.shadow(unit.size.width + 1.6, unit.size.depth + 1.6);
       root.add(this.ground);
       this.buildAhead();
+    }
+
+    // Damit „Durchblick“ nur die vorderste Lage der Verkleidung zeigt: Ein unsichtbarer Schleier merkt sich erst ihre Tiefe,
+    // danach wird sie gezeichnet. Die Beladung samt ihren Strichen kommt vorher und bleibt deshalb ganz zu sehen.
+    addVeil(group) {
+      const { T } = this;
+      group.veil = new T.Mesh(group.fill.geometry, new T.MeshBasicMaterial({
+        colorWrite: false, transparent: true, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1
+      }));
+      group.veil.visible = false;
+      group.veil.renderOrder = 6;
+      group.fill.renderOrder = 7;
+      [group.lines, ...group.decals].forEach((mesh) => { mesh.renderOrder = 8; });
+      group.add(group.veil);
     }
 
     // Ruft action auf, wenn innerhalb von ms Millisekunden count Tipps kommen
@@ -2108,6 +2128,7 @@
       door.bay.position.set(x, y, z);
       door.bay.rotation.y = turn * DEG;
       door.bay.visible = false;
+      Object.assign(door, { unitId: unit.id, only: Boolean(area.bay.only) });
       door.through = this.doors.get(area.bay.through); // Fach gegenüber, durch das man dieses auch sieht
       if (unit.swing) {
         // Schwenkwand dreht sich um ihre Säule bei x, z
@@ -2122,14 +2143,16 @@
     }
 
     // Zeigt einen Bereich, darin markiert einen Rollcontainer; ohne Bereich ist das Fahrzeug geschlossen.
-    // Rollcontainer aus covered sind verdeckt.
+    // Rollcontainer aus covered sind verdeckt, die Beladung von Gerätefächern daraus bleibt auch bei „Durchblick“ verborgen.
     show(areaId, containerId, ghost, covered = []) {
       const area = this.unit.areas.find((a) => a.id === areaId);
       if (this.lift) this.lift.open = Boolean(area?.lift);
       if (this.rig && area) Object.assign(this.rig, { open: false, hurry: true }); // Fächer öffnen sich nur in Fahrstellung
       if (this.lift?.open || ghost) this.unit.areas.forEach((a) => a.units.forEach((place) => this.buildContainer(place)));
+      if (ghost) this.unit.areas.filter((a) => a.bay).forEach((a) => this.buildBay(a));
       this.doors.forEach((door, id) => {
         door.open = id === areaId;
+        door.covered = covered.includes(id);
         if (door.open && area.bay) this.buildBay(area);
       });
       this.unit.areas.filter((other) => areaId && other.bay?.through === areaId).forEach((other) => this.buildBay(other));
@@ -2200,8 +2223,10 @@
         || this.hit(clientX, clientY, [...this.planes, ...(anyOpen ? [] : this.rig?.touch || [])]))?.object.userData;
     }
 
+    // Alles, was die Beladung verdeckt: Wände, Verkleidung, Türen, Rollläden, Klappen und Ladebordwand
     ghostGroups() {
-      return [this.shell];
+      const leaves = [...this.doors.values()].flatMap((door) => door.leaves.filter((leaf) => !leaf.solid).map((leaf) => leaf.object));
+      return [this.shell, this.cladding, this.lining, this.lift?.object, ...leaves].filter(Boolean);
     }
 
     // Zusätzlich zu Kamera und Türen bewegen sich Stützen und Mast
@@ -2215,24 +2240,33 @@
       if (this.lift) {
         spring(this.lift, 't', 'v', this.lift.open ? 1 : 0, 22);
         this.lift.object.rotation.z = -Math.max(0, Math.min(1.02, this.lift.t)) * 90 * DEG;
+        this.lift.object.ajar = Math.max(0, Math.min(1, this.lift.t));
       }
       this.doors.forEach((door) => {
         spring(door, 't', 'v', door.open ? 1 : 0, 22);
         const t = Math.max(0, Math.min(1, door.t));
         door.leaves.forEach(({ object, move, load }) => {
           move(object, t);
+          object.ajar = t;
           if (load) object.visible = !this.doors.get(load).hidden; // Geräte am Deckel zeichnet das Fach selbst, solange es offen ist
           object.lamps.forEach((lamp) => { lamp.visible = door.open && t > 0.9; }); // Lichtmast leuchtet, sobald er oben ist
         });
         // hidden: Das Fach ist gerade offen und wird mit einzelnen Geräten gezeichnet
-        if (door.bay) door.bay.visible = (t > 0.005 || door.always || door.through?.t > 0.005) && !door.hidden;
+        if (door.bay) door.bay.visible = (t > 0.005 || door.always || door.through?.t > 0.005 || this.seenThrough(door)) && !door.hidden;
         // Die Schwenkwand folgt erst, wenn der Rollladen halb offen ist
         if (door.swing) door.swing.rotation.y = (Math.max(0, t * 2 - 1) - 1) * 90 * DEG;
       });
       // Ohne Ladebordwand sieht man durch jede offene Tür hinein
       const openings = this.lift ? [this.lift] : [...this.doors.values()];
       this.inside.visible = this.ghost > 0.01 || openings.some((opening) => opening.t > 0.005);
+      if (this.lining) this.lining.visible = this.inside.visible;
       return false;
+    }
+
+    // true, wenn man die Beladung hinter dieser Tür bei „Durchblick“ sieht; haben zwei Türen dieselbe Beladung, zählt nur eine davon
+    seenThrough(door) {
+      if (this.ghost <= 0.01 || door.only || door.covered) return false;
+      return ![...this.doors.values()].some((other) => other.only && other.unitId === door.unitId && (other.hidden || other.t > 0.005));
     }
 
     // Kennungen an den Rollcontainern: alle bei „Durchblick“, sonst nur am gewählten
