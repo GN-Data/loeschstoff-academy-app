@@ -1832,6 +1832,9 @@ body.vehicle-open { overflow: hidden; }
   gap: 10px;
 }
 
+/* Listen sind beim Erkunden immer gleich hoch, sonst springt das Modell beim Wechsel ins Gerätefach */
+:where(.vehicle-overlay[data-mode="view"]) .vehicle-panel:has(> .vehicle-list) { height: 40%; }
+
 /* Der untere Bereich beginnt direkt unter dem Griff; die Höhe wählt der Finger */
 .vehicle-split + .vehicle-panel { padding-top: 0; }
 .vehicle-resized .vehicle-panel { flex: 0 1 var(--vehicle-panel-height); height: var(--vehicle-panel-height); max-height: none; }
@@ -1839,6 +1842,12 @@ body.vehicle-open { overflow: hidden; }
 
 .vehicle-tools { display: flex; flex-wrap: wrap; gap: 8px; }
 .vehicle-tools .btn { flex: 1 1 auto; min-height: 44px; white-space: nowrap; }
+
+/* Beim Wechsel zwischen Fahrzeug und Gerätefach blendet die neue Liste weich ein */
+@media (prefers-reduced-motion: no-preference) {
+  .vehicle-continued .vehicle-panel { animation: vehicle-panel-in 0.3s ease-out; }
+}
+@keyframes vehicle-panel-in { from { opacity: 0; } }
 
 /* Jedes Fach ist eine Karte: der Kopf öffnet das Fach, darunter je Gerät eine Zeile mit Bild, Name und Anzahl */
 .vehicle-list { display: grid; gap: 8px; }

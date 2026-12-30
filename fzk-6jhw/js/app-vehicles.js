@@ -104,7 +104,7 @@ if (typeof window !== 'undefined') window.VehicleQuiz = VehicleQuiz;
 
 // Vollbild der Fahrzeugkunde: hält Modus, Frage und 3D-Bühne zusammen.
 // from: Kennung des Fahrzeugs, aus dem man kommt; dann führt der Zurückpfeil zur Auswahl in diesem Fahrzeug
-// running: laufende 3D-Bühne des Fahrzeugs { stage, area }, mit der es weitergeht; bei einem Gerätefach bleibt das Fahrzeug darum stehen
+// running: laufende 3D-Bühne des Fahrzeugs { stage, area, panelHeight }, mit der es weitergeht; bei einem Gerätefach bleibt das Fahrzeug darum stehen
 class VehicleTrainer {
   constructor(app, unit, from = null, running = null) {
     this.app = app;
@@ -132,7 +132,7 @@ class VehicleTrainer {
   open() {
     this.returnFocus = document.activeElement;
     this.root = document.createElement('div');
-    this.root.className = 'vehicle-overlay';
+    this.root.className = `vehicle-overlay${this.running ? ' vehicle-continued' : ''}`;
     this.root.setAttribute('role', 'dialog');
     this.root.setAttribute('aria-modal', 'true');
     this.root.setAttribute('aria-label', `Fahrzeugkunde: ${this.unit.title}`);
@@ -169,6 +169,7 @@ class VehicleTrainer {
     this.bindSplit();
     document.addEventListener('keydown', this.onKey);
     this.draw();
+    if (this.running?.panelHeight) this.resizePanel(this.running.panelHeight); // vom Finger gewählte Höhe behalten
     this.root.querySelector('[data-act="close"]').focus();
     return this.loadStage();
   }
@@ -261,7 +262,7 @@ class VehicleTrainer {
       close: () => { if (this.confirmLeaveExam()) this.close(); },
       back: () => {
         if (!this.confirmLeaveExam()) return;
-        const running = this.running && this.stage ? { stage: this.stage.release() } : null;
+        const running = this.running && this.stage ? { stage: this.stage.release(), panelHeight: this.panelHeight } : null;
         if (running) this.stage = null;
         this.close();
         this.app.openVehicle(this.from, running);
@@ -1229,7 +1230,7 @@ class VehicleOverview extends VehicleTrainer {
   // Ein Gerätefach übernimmt die laufende 3D-Bühne; das Fahrzeug bleibt darum stehen, außer es hat eine eigene Ansicht (bay.alone).
   enterContainer(id) {
     const area = this.areaOf(id);
-    const running = this.stage && area.bay ? { stage: this.stage, area } : null;
+    const running = this.stage && area.bay ? { stage: this.stage, area, panelHeight: this.panelHeight } : null;
     if (running) this.stage = null;
     this.close();
     this.app.openVehicleTrainer(id, this.unit.id, running, area.bay?.unit);
