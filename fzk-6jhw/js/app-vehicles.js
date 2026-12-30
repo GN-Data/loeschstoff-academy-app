@@ -552,7 +552,8 @@ class VehicleTrainer {
     this.fanned = !content && (Boolean(together) || (this.fanned && this.selected === id));
     this.selected = id;
     this.selectedItem = Number(index);
-    this.stage?.focus(id, false, content?.view);
+    // Liegt schon alles nebeneinander, bleibt der Blick auf allen Geräten
+    if (!(this.exploded && this.stage?.laid)) this.stage?.focus(id, false, content?.view);
   }
 
   // Am 3D-Modell angetippt: herausgezogenes Gerät oder Fach; ein Tipp ins Freie legt beim Erkunden alles zurück.

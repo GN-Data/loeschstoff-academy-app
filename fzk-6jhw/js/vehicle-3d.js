@@ -21,6 +21,8 @@
   const COARSE = Math.min(SHARP, 1.5); // so grob darf es in Bewegung höchstens werden, darunter wirkt das Bild verwaschen
   let motionRatio = Math.min(SHARP, 2); // in Bewegung; sinkt, wenn das Gerät nicht flüssig zeichnet
 
+  const LAY_GAP = 0.07; // Abstand in Metern zwischen Geräten, die bei „Alles heraus“ nebeneinander liegen
+
   let threePromise = null;
 
   // Lädt Three.js genau einmal; nach einem Fehler ist ein neuer Versuch möglich
@@ -869,6 +871,7 @@
       this.buildBody();
       this.view = { yaw: 0.6, pitch: 0.2, dist: 6, x: 0, y: 1, z: 0, clip: 30 };
       this.goal = { ...this.view };
+      this.laid = 0; // Abstand der Kamera, solange bei „Alles heraus“ alles nebeneinander liegt, sonst 0
       if (!around) this.enter(host, onPick);
     }
 
@@ -1057,7 +1060,7 @@
         root.add(object);
         const text = item.count > 1 ? `${item.count}× ${item.name}` : item.name;
         object.fill.userData = { id: comp.id, index };
-        const entry = { item, text, object, callout, rest: this.pose(comp.face, item.rest), out: this.pose(comp.face, item.out), t: 0, v: 0 };
+        const entry = { item, text, object, callout, rest: this.pose(comp.face, item.rest), out: this.pose(comp.face, item.out), t: 0, v: 0, laidT: 0, laidV: 0 };
         // Halbe Höhe im herausgezogenen Zustand, damit der Name darunter statt auf dem Gerät steht
         object.quaternion.copy(entry.out.q);
         object.updateWorldMatrix(true, true);
@@ -1262,18 +1265,102 @@
       return { x, y, z, dist: dist * 1.06 };
     }
 
-    // Ganzer Container von der Seite, auf der man gerade steht; wide lässt Platz für ausgefahrene Geräte
+    // Ganzer Container von der Seite, auf der man gerade steht; wide zeigt alle Geräte, am Fahrzeug nebeneinander davor
     showAll(wide = false) {
-      if (wide && this.around?.area.bay.only) { this.resetView(); return; } // nur durch die offene Tür zu sehen
-      if (this.vehicle && !wide) {
+      if (wide && this.around) { this.layOut(); return; }
+      if (this.vehicle) {
         this.moveTo({ yaw: this.goal.yaw, pitch: 0.2, ...this.placeView(this.goal.yaw, 0.2) });
         return;
       }
       this.moveTo({ yaw: this.goal.yaw, pitch: this.unit.pitch ?? (wide ? 0.3 : 0.2), ...this.wholeView(wide ? 1.55 : undefined) });
     }
 
-    // Kameraziel setzen; dreht auf dem kürzeren Weg
+    // Legt alle Geräte ohne Überdeckung vor ein helles Tuch zwischen Kamera und Fahrzeug und rückt die Kamera passend davor
+    layOut() {
+      const { T, around } = this;
+      const { yaw, pitch } = this.vehicle ? this.movedView({ ...this.view, ...around.area.view }) : this.startView();
+      const center = this.vehicle ? this.placeView(yaw, pitch) : this.wholeView();
+      const turned = (y, x) => new T.Quaternion().setFromEuler(new T.Euler(x, y, 0, 'YXZ'));
+      const facing = turned(yaw, -pitch);
+      const [right, up, toward] = [[1, 0, 0], [0, 1, 0], [0, 0, 1]].map((axis) => new T.Vector3(...axis).applyQuaternion(facing));
+
+      // Jedes Gerät von schräg vorn auf die Seite, auf der es herauskommt
+      const tilt = turned(0.35, -0.2).invert();
+      const cells = [...this.parts.values()].flatMap((part) => part.items.map((entry) => {
+        const q = tilt.clone().multiply(turned(FACE_YAW[part.comp.face], 0).invert()).multiply(entry.out.q);
+        const { object } = entry;
+        object.position.set(0, -this.root.position.y, 0);
+        object.quaternion.copy(q);
+        object.updateWorldMatrix(true, true);
+        const box = new T.Box3().setFromObject(object.fill, true);
+        const size = box.getSize(new T.Vector3());
+        const gap = LAY_GAP + size.z * 0.15; // tiefe Geräte ragen zur Kamera und wirken dadurch größer
+        return { entry, q, size, middle: box.getCenter(new T.Vector3()), width: size.x + gap, height: size.y + gap };
+      }));
+
+      const [freeWidth, freeHeight] = this.freeShare();
+      const { width, height } = placeInRows(cells, (this.camera.aspect * freeWidth) / freeHeight);
+
+      // Das Tuch steht vor dem Fahrzeug samt allem, was herausragt; davor schweben die Geräte mit ihrer Mitte in einer Ebene
+      const target = new T.Vector3(center.x, center.y, center.z);
+      const reach = Math.max(...this.outerPoints().map((point) => point.sub(target).dot(toward)));
+      const deepest = Math.max(...cells.map(({ size }) => size.z)) / 2;
+      const cloth = target.clone().addScaledVector(toward, reach + 0.3);
+      target.copy(cloth).addScaledVector(toward, deepest + 0.05);
+      for (const { entry, q, size, middle, x, y } of cells) {
+        entry.laid = {
+          p: target.clone().addScaledVector(right, x - middle.x).addScaledVector(up, y - middle.y).addScaledVector(toward, -middle.z),
+          q: facing.clone().multiply(q)
+        };
+        entry.laid.p.y -= this.root.position.y;
+        entry.laidDrop = size.y / 2 - middle.y;
+      }
+      this.cloth ??= new T.Mesh(undefined, new T.MeshBasicMaterial({ color: 0xf1f5f9, transparent: true, opacity: 0 }));
+      this.cloth.geometry.dispose();
+      this.cells = cells;
+      const dist = this.laidDistance();
+      const behind = 1 + (deepest + 0.05) / dist; // weiter hinten wirkt das Tuch kleiner
+      this.cloth.geometry = new T.PlaneGeometry(width * behind + 0.1, height * behind + 0.1);
+      this.cloth.position.copy(cloth);
+      this.cloth.quaternion.copy(facing);
+      this.scene.add(this.cloth);
+
+      this.moveTo({ yaw, pitch, x: target.x, y: target.y, z: target.z, dist });
+      this.laid = this.goal.dist;
+    }
+
+    // Anteil der Breite und Höhe, der neben der Werkzeugleiste und dem ✕ frei bleibt
+    freeShare() {
+      const { clientWidth, clientHeight } = this.host;
+      return [Math.max(0.5, 1 - 92 / clientWidth), Math.max(0.5, 1 - 28 / clientHeight)];
+    }
+
+    // Abstand, bei dem alle nebeneinander liegenden Geräte ganz zu sehen sind
+    laidDistance() {
+      const [freeWidth, freeHeight] = this.freeShare();
+      const tall = Math.tan(this.camera.fov * DEG / 2);
+      return Math.max(...this.cells.map(({ x, y, size }) => size.z / 2 + Math.max(
+        (Math.abs(x) + size.x / 2) / (tall * this.camera.aspect * freeWidth),
+        (Math.abs(y) + size.y / 2) / (tall * freeHeight))));
+    }
+
+    // Äußerste Punkte von Fahrzeug oder Kabine und den herausgezogenen Geräten
+    outerPoints() {
+      const { T } = this;
+      // Die Kabine reicht mit offenen Türen über ihre Maße hinaus
+      const { width, height, depth } = this.vehicle?.unit.size || {};
+      const { min, max } = this.vehicle ? { min: new T.Vector3(-width / 2, 0, -depth / 2), max: new T.Vector3(width / 2, height, depth / 2) }
+        : new T.Box3().setFromObject(this.body);
+      const corners = [min.x, max.x].flatMap((x) => [min.y, max.y].flatMap((y) => [min.z, max.z].map((z) => {
+        const p = this.vehicle ? this.movedView({ x, y, z, yaw: 0 }) : { x, y, z };
+        return new T.Vector3(p.x, p.y, p.z);
+      })));
+      return [...corners, ...[...this.parts.values()].flatMap((part) => part.items.map((entry) => entry.out.p.clone()))];
+    }
+
+    // Kameraziel setzen; dreht auf dem kürzeren Weg. Nebeneinander liegende Geräte kehren dabei zurück, nur layOut legt sie wieder hin
     moveTo(goal) {
+      this.laid = 0;
       const turn = Math.PI * 2;
       const delta = ((goal.yaw - this.view.yaw + Math.PI) % turn + turn) % turn - Math.PI;
       this.goal = { clip: 30, ...goal, yaw: this.view.yaw + delta };
@@ -1289,7 +1376,7 @@
 
     // Größter Abstand beim Zoomen
     maxDistance() {
-      return this.fitDistance(this.vehicle ? 5 : 1.9);
+      return Math.max(this.fitDistance(this.vehicle ? 5 : 1.9), this.laid);
     }
 
     // ---------- Eingabe ----------
@@ -1357,11 +1444,12 @@
       const parts = [...this.parts.values()];
       const items = parts.filter((part) => !this.covers[part.comp.id]).flatMap((part) => part.items.flatMap((entry) =>
         entry.contentT > 0.5 ? [entry.object.fill, entry.content.fill, entry.sheet] : [entry.object.fill]));
-      const walls = [this.body, ...(this.vehicle ? [this.vehicle.base] : []), ...(this.ghostGoal ? [] : this.ghostGroups())].map((group) => group.fill);
+      const walls = this.laid ? [this.cloth] : [this.body, ...(this.vehicle ? [this.vehicle.base] : []), ...(this.ghostGoal ? [] : this.ghostGroups())].map((group) => group.fill);
       for (const [dx, dy] of [[0, 0], [0, -7], [0, 7], [-7, 0], [7, 0]]) {
         const found = this.hit(clientX + dx, clientY + dy, [...items, ...walls])?.object.userData;
         if (found?.id) return found;
       }
+      if (this.laid) return undefined; // neben den Geräten liegt nur das Tuch
       return this.hit(clientX, clientY, parts.flatMap((part) => part.planes))?.object.userData;
     }
 
@@ -1390,9 +1478,11 @@
       this.camera.aspect = w / h;
       this.camera.updateProjectionMatrix();
       // Bildausschnitt beibehalten, wenn sich die Höhe der Leiste darunter ändert
-      const scale = this.fitDistance(1) / before;
+      const whole = this.laid > 0 && this.goal.dist === this.laid; // Alles heraus, noch nicht selbst gezoomt
+      const scale = whole ? this.laidDistance() / this.laid : this.fitDistance(1) / before;
       this.view.dist *= scale;
       this.goal.dist *= scale;
+      if (whole) this.laid = this.goal.dist;
       // Sofort zeichnen: Die Größenänderung leert das Bild, sonst blitzt der Hintergrund auf
       this.update(0);
       this.renderer.render(this.scene, this.camera);
@@ -1493,6 +1583,14 @@
       };
       if (this.moveParts(spring)) moving = true;
 
+      // Tuch hinter nebeneinander liegenden Geräten
+      if (this.cloth) {
+        const gap = (this.laid ? 0.88 : 0) - this.cloth.material.opacity;
+        if (Math.abs(gap) > 0.005) moving = true;
+        this.cloth.material.opacity += Math.abs(gap) > 0.005 ? gap * ease : gap;
+        this.cloth.visible = this.cloth.material.opacity > 0;
+      }
+
       // „Durchblick“: Platten, Klappen und Kisten ein- oder ausblenden
       const ghostGap = this.ghostGoal - this.ghost;
       if (Math.abs(ghostGap) > 0.005) moving = true;
@@ -1553,13 +1651,18 @@
             out.p = out.p.clone().lerp(entry.contentOut.p, size);
             out.q = out.q.clone().slerp(entry.contentOut.q, Math.min(1, size));
           }
+          if (entry.laid) {
+            spring(entry, 'laidT', 'laidV', this.laid ? 1 : 0);
+            out.p = out.p.clone().lerp(entry.laid.p, entry.laidT);
+            out.q = out.q.clone().slerp(entry.laid.q, Math.max(0, Math.min(1, entry.laidT)));
+          }
           entry.object.position.lerpVectors(entry.rest.p, out.p, entry.t);
           // Solange das Gerät in der Kiste liegt, fährt es mit ihr mit
           if (part.crate) entry.object.position.addScaledVector(part.crate.pull, part.crateT * (1 - entry.t));
           entry.object.quaternion.slerpQuaternions(entry.rest.q, out.q, Math.max(0, Math.min(1, entry.t)));
           const shown = !this.covers[part.comp.id];
           entry.object.visible = shown;
-          entry.marks.visible = shown && go && entry.t > 0.85 && !(entry.contentT > 0.1);
+          entry.marks.visible = shown && go && entry.t > 0.85 && !(entry.contentT > 0.1) && !(entry.laidT > 0.1);
         });
       });
       return waiting;
@@ -1580,12 +1683,14 @@
           const crowded = openCount > 1;
           // Bei mehr als sechs Geräten in einem Fach steht der Name nur am gewählten
           const single = part.items.length <= 6 || this.onlyItem !== null;
-          const show = !this.covers[part.comp.id] && part.open && entry.t > 0.8 && facing && (crowded ? entry === part.items[0] : single);
+          // Liegt alles nebeneinander, steht der Name nur am gewählten Gerät
+          const named = this.laid ? entry.object.halo.visible : facing && (crowded ? entry === part.items[0] : single);
+          const show = !this.covers[part.comp.id] && part.open && entry.t > 0.8 && named;
           entry.callout.hidden = !show;
           if (!show) return;
-          entry.callout.textContent = crowded ? part.comp.name || part.comp.id : entry.text;
+          entry.callout.textContent = crowded && !this.laid ? part.comp.name || part.comp.id : entry.text;
           const p = entry.object.getWorldPosition(new T.Vector3());
-          p.y -= entry.contentT > 0.5 ? entry.contentDrop : entry.drop;
+          p.y -= this.laid ? entry.laidDrop : entry.contentT > 0.5 ? entry.contentDrop : entry.drop;
           p.project(this.camera);
           const half = entry.callout.offsetWidth / 2 + 4;
           const px = Math.max(half, Math.min(w - half, (p.x + 1) / 2 * w));
@@ -1613,6 +1718,43 @@
         node.material?.dispose?.();
       });
     }
+  }
+
+  // Verteilt Zellen { width, height } der Reihe nach auf Zeilen, sodass sie ein Bild mit diesem Seitenverhältnis möglichst groß füllen.
+  // Setzt x und y ihrer Mitte und liefert die Maße des Ganzen.
+  function placeInRows(cells, aspect) {
+    const total = cells.reduce((sum, cell) => sum + cell.width, 0);
+    const widest = Math.max(...cells.map((cell) => cell.width));
+    let best = null;
+    for (let step = 0; step <= 60; step++) {
+      const limit = widest + (total - widest) * (step / 60) + 1e-6;
+      const rows = [];
+      let row = null;
+      for (const cell of cells) {
+        if (!row || row.width + cell.width > limit) rows.push(row = { cells: [], width: 0, height: 0 });
+        row.cells.push(cell);
+        row.width += cell.width;
+        row.height = Math.max(row.height, cell.height);
+      }
+      const width = Math.max(...rows.map((entry) => entry.width));
+      const height = rows.reduce((sum, entry) => sum + entry.height, 0);
+      const size = Math.max(width, height * aspect);
+      if (!best || size < best.size) best = { rows, size, width: size, height: size / aspect, used: height };
+    }
+    // Übriger Platz verteilt sich gleichmäßig zwischen Geräten und Zeilen
+    const rowSpace = (best.height - best.used) / best.rows.length;
+    let y = best.height / 2;
+    for (const row of best.rows) {
+      const space = (best.width - row.width) / row.cells.length;
+      let x = -best.width / 2;
+      for (const cell of row.cells) {
+        cell.x = x + (cell.width + space) / 2;
+        cell.y = y - (row.height + rowSpace) / 2;
+        x += cell.width + space;
+      }
+      y -= row.height + rowSpace;
+    }
+    return best;
   }
 
   // Bühne mit einem ganzen Fahrzeug aus data/fahrzeug-*.js. onPick(id, fachId) meldet einen Bereich, an manchen Stellen mit Fach, oder einen Rollcontainer, ohne Angabe einen Tipp ins Freie.
