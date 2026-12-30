@@ -84,8 +84,14 @@
       id: 'LF-Kabine_8', name: 'Unter der vorderen Sitzbank', face: 'D', at: 0.98, opening: [0.4, 1.88, 0.05, 0.19], view: [1.14, 0.3, 0.9, 0, 0.3], cut: 0.46,
       items: [
         { name: 'Feuerwehrleine', count: 7, model: 'rescue-ropes-7',
-          info: '30 m lange Leine im Beutel, zum Beispiel zum Sichern und Retten von Personen und zum Hochziehen von Geräten. In den drei roten Taschen steckt zusätzlich eine Fluchthaube.',
-          rest: [1.14, 0.09, 1.22, 0, 0, 0], out: [1.14, 0.32, 0.72, 20, 0, 0] }
+          info: '30 m lange Leine im Beutel, zum Beispiel zum Sichern und Retten von Personen und zum Hochziehen von Geräten. In jeder der drei roten Taschen stecken zusätzlich eine Fluchthaube, eine Bandschlinge, eine Rettungsschere und zwei Holzkeile.',
+          rest: [1.14, 0.09, 1.22, 0, 0, 0], out: [1.14, 0.32, 0.72, 20, 0, 0],
+          parts: [
+            { name: 'Fluchthaube', count: 3, model: 'escape-hood-pouch' },
+            { name: 'Bandschlinge', count: 3, model: 'tape-sling' },
+            { name: 'Rettungsschere', count: 3, model: 'rescue-scissors' },
+            { name: 'Holzkeil', count: 6, model: 'wood-wedges-2' }
+          ] }
       ]
     },
     {
@@ -94,7 +100,7 @@
         { name: 'Faltsignal „Feuerwehr“', count: 4, model: 'folded-signs-4',
           info: 'Zusammenklappbares Warnzeichen. Es wird aufgestellt und warnt den Verkehr vor der Einsatzstelle.',
           rest: [1.14, 0.255, 1.16, 0, 0, 0], out: [1.14, 1.12, 1.00, 40, 0, 0],
-          content: { model: 'folded-signs-4-content', out: [0.7, 1.7, 0.95, 70, 0, 0], view: [1.12, 1.62, 1.05, 4] } },
+          parts: [{ name: 'Faltsignal aufgestellt', model: 'folding-sign-open' }] },
         { name: 'Arbeitshandschuhe', count: 4, model: 'work-gloves-4',
           info: 'Vier Paar Handschuhe aus Leder. Sie schützen die Hände bei Arbeiten ohne Brandeinwirkung.',
           rest: [1.05, 0.31, 1.16, 0, 90, 0], out: [1.14, 0.84, 0.95, 40, 60, 0] },
@@ -138,7 +144,12 @@
           rest: [0.21, 0.1, 2.85, 0, 0, 0], out: [0.28, 0.66, 2.44, 15, 10, 0] },
         { name: 'Defibrillator mit Ersatzakku', count: 1, model: 'defibrillator',
           info: 'Für eine Person mit Herz-Kreislauf-Stillstand. Das Gerät prüft den Herzrhythmus, gibt Anweisungen und bei Bedarf einen Schock ab. Zwei Akkus, Elektroden und Elektroden für Kinder sind dabei.',
-          rest: [0.21, 0.28, 2.76, -80, 0, 0], out: [0.34, 1.06, 2.53, 0, 10, 0] },
+          rest: [0.21, 0.28, 2.76, -80, 0, 0], out: [0.34, 1.06, 2.53, 0, 10, 0],
+          parts: [
+            { name: 'Elektroden', model: 'electrodes-adult' },
+            { name: 'Elektroden für Kinder', model: 'electrodes-child' },
+            { name: 'Akku', count: 2, model: 'defibrillator-batteries-2' }
+          ] },
         { name: 'Bordwerkzeug', count: 1, model: 'onboard-tools',
           info: 'Werkzeug des Fahrzeugs in einer schwarzen Tasche.',
           rest: [0.5, 0.36, 2.9, 0, 0, 0], out: [0.82, 0.96, 2.53, 10, 0, 0] },

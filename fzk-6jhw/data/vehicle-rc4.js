@@ -31,8 +31,9 @@
 //   info            kurze Erklärung, entfällt bei Geräten, die sich selbst erklären; infosUnverified: true zeigt den Hinweis „noch nicht fachlich geprüft“
 //   rest / out      Lage im Fach / herausgezogen: [u, v, d, rx, ry, rz], Drehung in Grad
 //   on              Stelle eines früheren Geräts im selben Fach (ab 0), auf dem dieses liegt; kommt jenes allein heraus, fährt dieses mit
-//   content         { model, out, view } Inhalt eines Sets. Er erscheint, wenn das Gerät allein herausgefahren ist:
-//                   Zeichnung (Name endet auf -content, ohne eigenes Vorschaubild), Lage des Geräts dabei und Bildausschnitt
+//   parts           Zubehör: [{ name, count, model }], count nur ab 2. Es liegt neben dem Gerät, wenn man das Gerät antippt; seinen Platz berechnet die Ansicht.
+//                   model zeichnet das Teil flach von vorn (+z) und bei mehreren Stück alle zusammen
+//   picture         eigener Bildname statt <model>-set, wenn dasselbe Gerät woanders anderes Zubehör hat
 //   model           Name eines Geräts aus js/vehicle-models-*.js; 'placeholder', solange ein Bild fehlt.
 //                   Fehlt auch der Name, heißt das Gerät „Gerät unbekannt“ und wird nicht abgefragt.
 //   body            eigene Bauform statt des Gestells: Name aus js/vehicle-models-*.js, Ursprung unten am Fahrgestell

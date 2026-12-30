@@ -57,7 +57,7 @@ const VehicleQuiz = {
       const items = new Map();
       unit.compartments.flatMap((comp) => comp.items).filter((item) => places.has(item.name)).forEach((item) => {
         const count = (items.get(item.name)?.count || 0) + item.count;
-        items.set(item.name, { name: item.name, model: item.model, count: places.get(item.name).length > 1 ? null : count });
+        items.set(item.name, { name: item.name, model: item.model, parts: item.parts, picture: item.picture, count: places.get(item.name).length > 1 ? null : count });
       });
       return { id: unit.id, items: [...items.values()] };
     });
@@ -119,6 +119,7 @@ class VehicleTrainer {
     this.mode = 'view'; // 'view' | 'practice' | 'exam'
     this.selected = null; // geöffnetes Fach
     this.selectedItem = null; // Stelle des markierten Geräts in diesem Fach
+    this.selectedPart = null; // Stelle des markierten Teils in seinem Zubehör
     this.fanned = false; // alle Geräte des Fachs sind draußen, sonst nur das markierte
     this.ghost = false;
     this.exploded = false;
@@ -194,7 +195,7 @@ class VehicleTrainer {
   async loadStage() {
     const host = this.root.querySelector('.vehicle-stage');
     try {
-      const onPick = (id, index, door) => this.pickOnStage(id, index, door);
+      const onPick = (id, index, hit) => this.pickOnStage(id, index, hit);
       const stage = this.running ? window.Vehicle3D.proceed(host, this.unit, onPick, this.running)
         : await window.Vehicle3D.create(host, this.unit, onPick);
       if (this.closed) { stage.dispose(); return; }
@@ -304,6 +305,7 @@ class VehicleTrainer {
       },
       pick: () => this.pickCompartment(value),
       item: () => this.toggleItem(...value.split(':')),
+      part: () => this.togglePart(Number(value)),
       shut: () => this.shutCompartment(),
       detail: () => this.openDetail(value),
       below: () => {
@@ -555,26 +557,33 @@ class VehicleTrainer {
   }
 
   // Öffnet das Fach eines Geräts, dreht den Container dorthin und markiert das Gerät; together: zusammengehörige Geräte kommen gemeinsam,
-  // content: ein Set braucht Platz für seinen Inhalt und kommt allein
+  // ein Gerät mit Zubehör (parts) kommt allein und zeigt jedes Teil einzeln
   selectItem(id, index) {
     const { together, items } = this.compartment(id);
-    const { content } = items[index];
-    if (content && this.exploded) {
+    const { parts } = items[index];
+    if (parts && this.exploded) {
       this.exploded = false;
       this.fromAll = true;
     }
-    this.fanned = !content && (Boolean(together) || (this.fanned && this.selected === id));
+    this.fanned = !parts && (Boolean(together) || (this.fanned && this.selected === id));
     this.selected = id;
     this.selectedItem = Number(index);
+    this.selectedPart = null;
+    if (parts) this.stage?.unpack(id, this.selectedItem);
     // Liegt schon alles nebeneinander, bleibt der Blick auf allen Geräten
-    if (!(this.exploded && this.stage?.laid)) this.stage?.focus(id, false, content?.view);
+    else if (!(this.exploded && this.stage?.laid)) this.stage?.focus(id);
+  }
+
+  // Markiert ein Teil des Zubehörs, am Modell oder in der Liste angetippt; nochmal antippen hebt es auf
+  togglePart(part) {
+    this.selectedPart = this.selectedPart === part ? null : part;
   }
 
   // Am 3D-Modell angetippt: herausgezogenes Gerät oder Fach; ein Tipp ins Freie legt beim Erkunden alles zurück.
   // Ist schon alles eingeräumt, führt er zurück wie der Zurückpfeil. In einer eigenen Ansicht (Kabine, Rollcontainer, Haspel)
   // zählt das nur neben dem Modell; index ist ohne Fach true, wenn der Tipp das Modell getroffen hat.
   // Ein zweiter Eingang (only) schließt sich nur durch einen Tipp auf seine Tür.
-  pickOnStage(id, index, door = false) {
+  pickOnStage(id, index, { part, door } = {}) {
     if (id === null) {
       if (this.mode !== 'view') return;
       const { only } = this.running?.area.bay || {};
@@ -591,7 +600,8 @@ class VehicleTrainer {
       this.pickCompartment(id);
       return;
     }
-    this.toggleItem(id, index);
+    if (part === undefined) this.toggleItem(id, index);
+    else this.togglePart(part);
     this.draw();
   }
 
@@ -601,12 +611,18 @@ class VehicleTrainer {
       if (this.selected === id) {
         this.shutCompartment();
       } else {
+        const { items } = this.compartment(id);
         this.exploded = this.fromAll = false;
-        this.fanned = true;
-        this.selected = id;
-        // Bei nur einem Gerät im Fach ist klar, welches gemeint ist
-        this.selectedItem = this.compartment(id).items.length === 1 ? 0 : null;
-        this.stage?.focus(id);
+        if (items.length === 1 && items[0].parts) {
+          this.selectItem(id, 0);
+        } else {
+          this.fanned = true;
+          this.selected = id;
+          // Bei nur einem Gerät im Fach ist klar, welches gemeint ist
+          this.selectedItem = items.length === 1 ? 0 : null;
+          this.selectedPart = null;
+          this.stage?.focus(id);
+        }
       }
     } else if (this.question?.type === 'where') {
       this.answer(id);
@@ -634,8 +650,8 @@ class VehicleTrainer {
     else if (!this.quiz) panel.innerHTML = this.setupPanel();
     else panel.innerHTML = this.quiz.finished ? this.resultPanel() : this.questionPanel();
     panel.scrollTop = scroll;
-    // Gewähltes Gerät oder Rückmeldung in den sichtbaren Teil holen
-    panel.querySelector('.vehicle-entry.active, .vehicle-feedback')?.scrollIntoView({ block: 'nearest' });
+    // Gewähltes Zubehörteil, Gerät oder Rückmeldung in den sichtbaren Teil holen
+    (panel.querySelector('.vehicle-parts .active') || panel.querySelector('.vehicle-entry.active, .vehicle-feedback'))?.scrollIntoView({ block: 'nearest' });
     // Lange Nummernleiste zur aktuellen Frage rollen
     const number = panel.querySelector('.vehicle-numbers .current');
     if (number) number.parentElement.scrollTop = number.offsetTop - number.offsetHeight;
@@ -709,21 +725,22 @@ class VehicleTrainer {
       open = [quiz.inspect];
     }
     this.stage.setCovers(covers);
-    this.stage.setOpen(open, only ? item : null, this.mode === 'view');
+    this.stage.setOpen(open, only ? item : null);
     this.stage.setGhost(this.ghost);
     this.stage.highlight(marks);
-    this.stage.markItem(item === null ? null : this.selected || open[0], item);
+    this.stage.markItem(item === null ? null : this.selected || open[0], item, this.mode === 'view' ? this.selectedPart : null);
   }
 
   // Vorschaubild eines Geräts; fehlt die Datei, verschwindet das Bild und der Name bleibt
   deviceImage(item) {
-    return `<img src="assets/geraete/${item.model}.webp" alt="" onerror="this.closest('.vehicle-thumb, .vehicle-unit-images span')?.remove()" />`;
+    return `<img src="assets/geraete/${window.Vehicle3D.pictureOf(item)}.webp" alt="" onerror="this.closest('.vehicle-thumb, .vehicle-unit-images span')?.remove()" />`;
   }
 
   // Vergrößertes Vorschaubild mit Namen; ein Tipp irgendwohin schließt es
   zoomContent() {
-    const [id, index] = this.zoom.split(':');
-    const item = this.compartment(id).items[Number(index)];
+    const [id, index, part] = this.zoom.split(':');
+    const device = this.compartment(id).items[Number(index)];
+    const item = part ? device.parts[Number(part)] : device;
     return `
       <span class="vehicle-zoom-card">
         ${this.deviceImage(item)}
@@ -753,9 +770,30 @@ class VehicleTrainer {
               ${this.unverifiedHint()}
             </div>
           ` : ''}
+          ${active && item.parts ? this.partRows(item.parts, `${comp.id}:${index}`) : ''}
         </div>
       `;
     }).join('');
+  }
+
+  // Zubehör des gewählten Geräts; ein Tipp auf den Namen markiert das Teil am Modell
+  partRows(parts, place) {
+    return `
+      <h3 class="vehicle-parts-title">Zubehör</h3>
+      <ul class="vehicle-parts">
+        ${parts.map((part, i) => {
+          const name = this.app.escapeHtml(part.name);
+          return `
+            <li class="vehicle-row${this.selectedPart === i ? ' active' : ''}">
+              <button type="button" class="vehicle-thumb" data-act="zoom" data-value="${place}:${i}" aria-label="Bild vergrößern: ${name}">${this.deviceImage(part)}</button>
+              <button type="button" class="vehicle-name" data-act="part" data-value="${i}" aria-pressed="${this.selectedPart === i}">
+                <span>${name}</span>${part.count > 1 ? `<span class="vehicle-count">${part.count}×</span>` : ''}
+              </button>
+            </li>
+          `;
+        }).join('')}
+      </ul>
+    `;
   }
 
   // Hinweis unter Erklärungen, die noch niemand fachlich geprüft hat

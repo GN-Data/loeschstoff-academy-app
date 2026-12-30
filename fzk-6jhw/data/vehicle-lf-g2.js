@@ -19,17 +19,38 @@
       id: 'LF-G2_1', name: 'Auszug oben', face: 'B', at: 0.03, opening: [3.6, 5.1, 2.02, 2.58], box: 0.72, carrier: 'slide-lf-g2-top', pull: 0.6, view: [4.35, 2.35, 1.6, -10, 0.45],
       items: [
         { name: 'Rettungssäge', count: 1, model: 'rescue-saw',
-          info: 'Motorsäge mit Benzinmotor für Rettungsarbeiten, zum Beispiel zum Öffnen von Dächern. Der Tiefenbegrenzer legt fest, wie tief die Kette schneidet.',
-          rest: [4.3, 2.13, 0.36, 0, 90, 0], out: [4.25, 2.72, -0.7, 0, -20, 0] },
+          info: 'Motorsäge mit Benzinmotor für Rettungsarbeiten, zum Beispiel zum Öffnen von Dächern. Der Tiefenbegrenzer legt fest, wie tief die Kette schneidet. Dabei sind Werkzeug und eine Ersatzkette.',
+          rest: [4.3, 2.13, 0.36, 0, 90, 0], out: [4.25, 2.72, -0.7, 0, -20, 0],
+          parts: [
+            { name: 'Werkzeug', model: 'saw-tool-pouch' },
+            { name: 'Ersatzkette', model: 'chain-box' }
+          ] },
         { name: 'Kettensäge', count: 1, model: 'chainsaw',
-          info: 'Motorsäge mit Benzinmotor zum Sägen von Holz. Nur mit Schnittschutzkleidung und Helm benutzen.',
-          rest: [4.75, 2.17, 0.47, 0, 90, -10], out: [4.85, 2.72, -0.7, 0, -20, 0] },
+          info: 'Motorsäge mit Benzinmotor zum Sägen von Holz. Nur mit Schnittschutzkleidung und Helm benutzen. Dabei sind Werkzeug, eine Ersatzkette, zwei Keile aus Kunststoff und zwei aus Holz.',
+          rest: [4.75, 2.17, 0.47, 0, 90, -10], out: [4.85, 2.72, -0.7, 0, -20, 0],
+          picture: 'chainsaw-lf-set',
+          parts: [
+            { name: 'Werkzeug', model: 'saw-tool-pouch' },
+            { name: 'Ersatzkette', model: 'chain-box' },
+            { name: 'Fällkeil aus Kunststoff', count: 2, model: 'felling-wedges-2' },
+            { name: 'Holzkeil', count: 2, model: 'wood-wedges-2' }
+          ] },
         { name: 'Säbelsäge mit Zubehör', count: 1, model: 'sabre-saw-case',
           info: 'Elektrische Säge mit hin- und hergehendem Sägeblatt. Je nach Blatt schneidet sie Holz oder Metall. Säge und Zubehör liegen im Koffer.',
-          rest: [4.065, 2.13, 0.4, 0, 90, 0], out: [3.95, 2.35, -0.75, 35, 0, 0] },
+          rest: [4.065, 2.13, 0.4, 0, 90, 0], out: [3.95, 2.35, -0.75, 35, 0, 0],
+          parts: [
+            { name: 'Säbelsäge', model: 'sabre-saw' },
+            { name: 'Ersatzsägeblätter', model: 'sabre-blades' },
+            { name: 'Schutzbrille', model: 'safety-goggles' },
+            { name: 'FFP2-Maske', count: 2, model: 'ffp-masks-2' },
+            { name: 'Markierungsstift', model: 'marker-pen' }
+          ] },
         { name: 'Teleskop-Dreibeinstativ', count: 1, model: 'tripod-folded',
-          info: 'Ausziehbares Stativ bis 4,7 m Höhe. Darauf kommt die Scheinwerferbrücke.',
-          rest: [3.7, 2.1, 0.4, 90, 0, 0], out: [3.5, 2.45, -0.75, 0, 0, 0] },
+          info: 'Ausziehbares Stativ bis 4,7 m Höhe. Darauf kommt die Scheinwerferbrücke. Drei Abspannseile sichern es gegen Umkippen.',
+          rest: [3.7, 2.1, 0.4, 90, 0, 0], out: [3.5, 2.45, -0.75, 0, 0, 0],
+          parts: [
+            { name: 'Abspannseil', count: 3, model: 'guy-ropes-3' }
+          ] },
         { name: 'Helmset für die Kettensäge', count: 2, model: 'forestry-helmets-2',
           info: 'Helm mit Gittervisier und Gehörschutz für Arbeiten mit der Kettensäge.',
           rest: [4.705, 2.2, 0.56, 0, 0, 0], out: [4.55, 2.3, -0.8, 0, 0, 0] },
@@ -41,7 +62,10 @@
           rest: [3.83, 2.2, 0.3, 0, 90, 0], out: [3.75, 2.75, -0.75, 25, 0, 0] },
         { name: 'Kombikanister Kettensäge', count: 1, model: 'combi-can',
           info: 'Zwei Kammern in einem Kanister: Kraftstoff und Öl für die Sägekette.',
-          rest: [4.96, 2.18, 0.61, 0, 90, 0], out: [5.3, 2.6, -0.75, 0, -20, 0] }
+          rest: [4.96, 2.18, 0.61, 0, 90, 0], out: [5.3, 2.6, -0.75, 0, -20, 0],
+          parts: [
+            { name: 'Ausgießer', model: 'combi-spout' }
+          ] }
       ]
     },
     {
@@ -49,7 +73,14 @@
       items: [
         { name: 'Trennschleifer', count: 1, model: 'cutoff-saw',
           info: 'Motorgerät mit schnell drehender Trennscheibe für Metall oder Stein. Beim Trennen entstehen Funken, deshalb Schutzbrille tragen und den Brandschutz sicherstellen.',
-          rest: [4.24, 1.33, 0.36, 0, 90, 0], out: [4.2, 1.95, -0.75, 0, -20, 0] },
+          rest: [4.24, 1.33, 0.36, 0, 90, 0], out: [4.2, 1.95, -0.75, 0, -20, 0],
+          parts: [
+            { name: 'Ersatzscheibe', model: 'diamond-disc' },
+            { name: 'Werkzeug für den Scheibenwechsel', model: 'disc-tools' },
+            { name: 'Werkzeugtasche mit Schlüsseln und Schraubendreher', model: 'cutoff-tool-pouch' },
+            { name: 'FFP-Maske', count: 4, model: 'ffp-masks-4' },
+            { name: 'Schutzbrille', model: 'safety-goggles' }
+          ] },
         { name: 'Kabeltrommel 50 m', count: 2, model: 'cable-reels-blue-2',
           info: 'Bringt Strom vom Stromerzeuger zum Gerät. Eine Trommel hat eine fest verbaute Deltabox. Das Kabel immer ganz abrollen, sonst kann es zu heiß werden.',
           rest: [4.84, 1.39, 0.44, 0, 0, 0], out: [4.95, 1.6, -0.85, 0, -25, 0] },

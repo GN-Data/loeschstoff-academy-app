@@ -100,6 +100,12 @@
     b.cyl(0.02, 0.03, BRASS, [x + 0.06, y + 0.02, z], [0, 90, 0], { seg: 16 }).cyl(0.012, 0.05, BRASS, [x + 0.09, y + 0.02, z], [0, 90, 0], { seg: 12 }).cyl(0.01, 0.05, COLORS.black, [x - 0.065, y, z], [0, 90, 0], { seg: 12 });
   }
 
+  // Aufgerollter Luftschlauch mit einer Kupplung aus Messing an jedem Ende
+  function airHose(b, color, r, turns) {
+    b.tube(coil(r, r, turns, 0.02 * turns, 0.004), 0.0105, color);
+    for (const s of [-1, 1]) b.cyl(0.013, 0.045, BRASS, [r, s * 0.024, s * 0.01 * turns], [90, 0, 0], { seg: 12 });
+  }
+
   // Schäkel in U-Form mit Bolzen, Bogen oben
   function shackle(b, x, y, z, size, color) {
     const r = size * 0.32;
@@ -113,6 +119,12 @@
     const part = b.empty();
     draw(part);
     b.merge(part, p, r);
+  }
+
+  // Stahlseil, in der Mitte umgelegt, an jedem Ende ein Auge mit Hülse
+  function wireRope(b) {
+    b.tube([[-0.1, -0.1, 0], [-0.105, 0.12, 0], [-0.07, 0.2, 0], [0, 0.23, 0], [0.07, 0.2, 0], [0.105, 0.12, 0], [0.1, -0.1, 0]], 0.009, COLORS.steel);
+    for (const x of [-0.1, 0.1]) rod(b, 0.013, -0.13, -0.08, COLORS.white, x).tube([[x, -0.12, 0], [x - 0.032, -0.18, 0], [x - 0.028, -0.23, 0], [x, -0.25, 0], [x + 0.028, -0.23, 0], [x + 0.032, -0.18, 0], [x, -0.12, 0]], 0.009, COLORS.steel);
   }
 
   // Glassäge: gelber T-Griff links, Holm mit schwarzem Griff, Sägeblatt und Handschutz rechts
@@ -201,6 +213,11 @@
       b.box(0.005, 0.01, 0.1, COLORS.black, [s * 0.07, 0.012, -0.05]);
     }
     b.box(0.13, 0.006, 0.006, COLORS.black, [0, 0.022, 0]);
+  }
+
+  // Schwarzer Griff eines Splitterschutz-Schilds, um turn gedreht
+  function shieldGrip(b, x, y, turn) {
+    place(b, (part) => part.box(0.15, 0.03, 0.008, COLORS.black, [0, 0, 0]).tube([[-0.06, 0, 0.004], [-0.04, 0, 0.028], [0.04, 0, 0.028], [0.06, 0, 0.004]], 0.011, DARK), [x, y, 0.004], [0, 0, turn]);
   }
 
   // Schlanker roter Werkzeugkoffer, hochkant; grip ist die Seite des Griffs
@@ -490,8 +507,8 @@
       }
     },
 
-    // Schwarze Rolltasche des Hebekissen-Sets, liegt entlang x; im Vorschaubild mit dem ganzen Inhalt
-    'lifting-bag-kit'(b, preview = false) {
+    // Schwarze Rolltasche des Hebekissen-Sets, liegt entlang x
+    'lifting-bag-kit'(b) {
       const [l, h, d] = [0.56, 0.3, 0.24];
       b.box(l, h - 0.03, d, COLORS.black, [0, 0, 0]).box(l - 0.03, h, d - 0.03, COLORS.black, [0, 0, 0]).box(l - 0.08, 0.012, d - 0.07, DARK, [0, h / 2, 0]);
       for (const s of [-1, 1]) {
@@ -505,69 +522,67 @@
       // Vorderes Ende mit weißen Pfeilen und Griff
       for (const y of [0.04, -0.05]) plate(b, [[0, -0.035], [0, 0.035], [-0.045, 0]], 0.004, COLORS.white, [l / 2 + 0.002, y, 0.03], [0, 90, 0]);
       b.tube([[l / 2, -0.09, -0.06], [l / 2 + 0.022, -0.08, -0.06], [l / 2 + 0.022, 0.08, -0.06], [l / 2, 0.09, -0.06]], 0.011, COLORS.grey);
-      if (preview) b.model('lifting-bag-content', [0, 0, 0]);
     },
 
-    // Inhalt des Hebekissen-Sets, ausgelegt um die Rolltasche
-    'lifting-bag-content'(b) {
-      liftingBag(b, 0.38, '14 t', [0.6, 0.1, -0.12]);
-      liftingBag(b, 0.38, '14 t', [0.68, 0.04, 0.02]);
-      liftingBag(b, 0.27, '5,7 t', [-0.16, -0.33, 0.14]);
-      controller(b, [0.1, -0.34, 0.16]);
-      regulator(b, [0.31, -0.36, 0.16]);
-      // Verbindungsschlauch schwarz, Füllschläuche gelb und rot
-      [[0.5, COLORS.black, 0.085, 3], [0.71, COLORS.yellow, 0.095, 4], [0.93, COLORS.red, 0.095, 6]].forEach(([x, color, r, turns]) => {
-        b.tube(coil(r, r, turns, 0.02 * turns, 0.004).map(([u, v, w]) => [x + u, -0.36 + v, 0.16 + w]), 0.0105, color);
-        for (const q of [-1, 1]) b.cyl(0.013, 0.045, BRASS, [x + r, -0.36 + q * 0.024, 0.16 + q * 0.01 * turns], [90, 0, 0], { seg: 12 });
-      });
+    // Teile des Hebekissen-Sets: Kissen, Steuerorgan, Druckminderer und Schläuche
+    'lifting-bags-large-2'(b) {
+      liftingBag(b, 0.38, '14 t', [-0.05, 0.05, -0.04]);
+      liftingBag(b, 0.38, '14 t', [0.05, -0.05, 0]);
     },
+    'lifting-bag-small': (b) => liftingBag(b, 0.27, '5,7 t', [0, 0, 0]),
+    'lifting-bag-controller': (b) => controller(b, [0, 0, 0]),
+    'pressure-regulator': (b) => regulator(b, [0, 0, 0]),
+    'air-hose-black': (b) => airHose(b, COLORS.black, 0.085, 3),
+    'air-hose-yellow': (b) => airHose(b, COLORS.yellow, 0.095, 4),
+    'air-hose-red': (b) => airHose(b, COLORS.red, 0.095, 6),
 
     // Orange Blechkiste des Greifzugs, hochkant
-    'winch-case'(b, preview = false) {
-      if (preview) b.model('winch-content', [0, 0, 0]);
+    'winch-case'(b) {
       b.box(0.19, 0.33, 0.38, WINCH, [0, 0, 0]).box(0.196, 0.02, 0.386, 0xd97712, [0, 0.12, 0]);
       b.tube([[-0.05, 0.05, 0.19], [-0.05, 0.03, 0.21], [0.05, 0.03, 0.21], [0.05, 0.05, 0.19]], 0.008, WINCH);
       b.box(0.11, 0.06, 0.004, 0xd97712, [0, 0.05, 0.192]).box(0.06, 0.025, 0.004, COLORS.white, [0, 0.085, 0.193]);
       for (const s of [-1, 1]) b.box(0.025, 0.025, 0.392, DARK, [s * 0.085, -0.155, 0]);
     },
 
-    // Inhalt der Greifzug-Kiste: Greifzug, Hebelstange, Seil auf der Spindel, Seile mit Augen und Werkzeugkiste
-    'winch-content'(b) {
-      // Greifzug aus Aluminium mit Hebeln und gelbem Schild
-      place(b, (part) => {
-        plate(part, [[-0.18, -0.045], [-0.09, -0.055], [0.18, -0.055], [0.18, 0.035], [0.14, 0.05], [0.07, 0.05], [0.055, 0.07], [-0.03, 0.07], [-0.05, 0.03], [-0.18, 0.03]], 0.07, COLORS.steel, [0, 0, 0]);
-        part.box(0.05, 0.05, 0.004, COLORS.yellow, [-0.105, -0.008, 0.038]).box(0.05, 0.012, 0.005, COLORS.black, [-0.105, 0.01, 0.038]).cyl(0.012, 0.016, COLORS.black, [-0.16, -0.008, 0.038], undefined, { seg: 14 });
-        part.box(0.016, 0.11, 0.02, COLORS.steel, [-0.085, 0.08, 0]).cyl(0.012, 0.08, COLORS.steel, [0.05, 0.1, 0], [90, 0, -30], { seg: 14 }).box(0.03, 0.045, 0.02, COLORS.yellow, [0.105, 0.07, 0], [0, 0, 15]);
-        for (const [x, y] of [[-0.06, -0.042], [0.08, -0.042], [0.165, -0.04], [0.165, 0.02], [0.02, 0.055]]) part.cyl(0.006, 0.012, DARK, [x, y, 0.036], undefined, { seg: 8 });
-      }, [0.36, 0.05, 0.15]);
-      b.cyl(0.013, 0.46, COLORS.steel, [0.4, -0.1, 0.15], [0, 90, 0], { seg: 16 });
-      for (const x of [0.17, 0.63]) b.cyl(0.017, 0.045, DARK, [x, -0.1, 0.15], [0, 90, 0], { seg: 16 });
-      // Stahlseil auf der orangen Spindel mit Lasthaken
-      place(b, (part) => {
-        part.ring(0.075, 0.016, WINCH, [0, 0, 0]);
-        for (let i = 0; i < 4; i++) part.ring(0.094 + i * 0.012, 0.009, i % 2 ? COLORS.grey : COLORS.steel, [0, 0, (i % 2 - 0.5) * 0.012]);
-        for (const a of [40, 160, 280]) part.box(0.012, 0.075, 0.034, COLORS.steel, [Math.sin(a * DEG) * 0.11, Math.cos(a * DEG) * 0.11, 0], [0, 0, -a]);
-        part.tube([[0.1, -0.09, 0.02], [0.14, -0.1, 0.02], [0.17, -0.085, 0.02]], 0.008, COLORS.steel);
-        part.tube([[0.17, -0.085, 0.02], [0.2, -0.06, 0.02], [0.225, -0.08, 0.02], [0.22, -0.112, 0.02], [0.19, -0.12, 0.02]], 0.01, WINCH);
-      }, [-0.02, -0.33, 0.15]);
-      // Orange Werkzeugkiste, offen, mit Tuch, Hammer und Ölflasche
-      place(b, (part) => {
-        part.box(0.22, 0.09, 0.012, WINCH, [0, 0.09, -0.05]).box(0.22, 0.012, 0.1, WINCH, [0, -0.06, 0]).box(0.22, 0.1, 0.01, 0xd97712, [0, -0.01, -0.05]).box(0.22, 0.03, 0.01, WINCH, [0, -0.045, 0.05]);
-        for (const s of [-1, 1]) part.box(0.01, 0.1, 0.1, WINCH, [s * 0.11, -0.01, 0]).box(0.05, 0.012, 0.01, 0xd97712, [0.03, 0.09 + s * 0.02, -0.042]);
-        cloth(part, [0.19, 0.03, 0.05], COLORS.white, [0, 0.022, -0.025]);
-        part.cyl(0.022, 0.12, COLORS.foil, [0.03, -0.022, 0.018], [0, 90, 0], { seg: 18 }).cyl(0.008, 0.03, COLORS.white, [-0.045, -0.022, 0.018], [0, 90, 0], { seg: 10 });
-        part.cyl(0.007, 0.15, WOOD, [-0.005, 0.012, 0.02], [0, 90, 0], { seg: 10 }).box(0.022, 0.06, 0.022, DARK, [-0.085, 0.004, 0.02]);
-      }, [0.42, -0.34, 0.15]);
-      // Zwei Stahlseile, an jedem Ende eine Öse mit Hülse
-      for (const [x, z] of [[0.7, 0.13], [0.735, 0.17]]) {
-        b.tube([[x, -0.24, z], [x - 0.005, 0.02, z], [x + 0.03, 0.13, z], [x + 0.1, 0.17, z], [x + 0.17, 0.13, z], [x + 0.205, 0.02, z], [x + 0.2, -0.24, z]], 0.008, COLORS.steel);
-        for (const end of [x, x + 0.2]) rod(b, 0.012, -0.24, -0.2, COLORS.white, end, z).tube([[end, -0.24, z], [end - 0.03, -0.3, z], [end - 0.026, -0.35, z], [end, -0.37, z], [end + 0.026, -0.35, z], [end + 0.03, -0.3, z], [end, -0.24, z]], 0.008, COLORS.steel);
-      }
+    // Greifzug aus Aluminium mit Hebeln und gelbem Schild
+    'cable-puller'(part) {
+      plate(part, [[-0.18, -0.045], [-0.09, -0.055], [0.18, -0.055], [0.18, 0.035], [0.14, 0.05], [0.07, 0.05], [0.055, 0.07], [-0.03, 0.07], [-0.05, 0.03], [-0.18, 0.03]], 0.07, COLORS.steel, [0, 0, 0]);
+      part.box(0.05, 0.05, 0.004, COLORS.yellow, [-0.105, -0.008, 0.038]).box(0.05, 0.012, 0.005, COLORS.black, [-0.105, 0.01, 0.038]).cyl(0.012, 0.016, COLORS.black, [-0.16, -0.008, 0.038], undefined, { seg: 14 });
+      part.box(0.016, 0.11, 0.02, COLORS.steel, [-0.085, 0.08, 0]).cyl(0.012, 0.08, COLORS.steel, [0.05, 0.1, 0], [90, 0, -30], { seg: 14 }).box(0.03, 0.045, 0.02, COLORS.yellow, [0.105, 0.07, 0], [0, 0, 15]);
+      for (const [x, y] of [[-0.06, -0.042], [0.08, -0.042], [0.165, -0.04], [0.165, 0.02], [0.02, 0.055]]) part.cyl(0.006, 0.012, DARK, [x, y, 0.036], undefined, { seg: 8 });
+    },
+
+    // Hebelstange des Greifzugs
+    'winch-lever'(b) {
+      b.cyl(0.013, 0.46, COLORS.steel, [0, 0, 0], [0, 90, 0], { seg: 16 });
+      for (const x of [-0.23, 0.23]) b.cyl(0.017, 0.045, DARK, [x, 0, 0], [0, 90, 0], { seg: 16 });
+    },
+
+    // Stahlseil auf der orangen Spindel mit Lasthaken
+    'winch-cable'(part) {
+      part.ring(0.075, 0.016, WINCH, [0, 0, 0]);
+      for (let i = 0; i < 4; i++) part.ring(0.094 + i * 0.012, 0.009, i % 2 ? COLORS.grey : COLORS.steel, [0, 0, (i % 2 - 0.5) * 0.012]);
+      for (const a of [40, 160, 280]) part.box(0.012, 0.075, 0.034, COLORS.steel, [Math.sin(a * DEG) * 0.11, Math.cos(a * DEG) * 0.11, 0], [0, 0, -a]);
+      part.tube([[0.1, -0.09, 0.02], [0.14, -0.1, 0.02], [0.17, -0.085, 0.02]], 0.008, COLORS.steel);
+      part.tube([[0.17, -0.085, 0.02], [0.2, -0.06, 0.02], [0.225, -0.08, 0.02], [0.22, -0.112, 0.02], [0.19, -0.12, 0.02]], 0.01, WINCH);
+    },
+
+    // Orange Werkzeugkiste des Greifzugs, offen, mit Tuch, Hammer und Ölflasche
+    'winch-toolbox'(part) {
+      part.box(0.22, 0.09, 0.012, WINCH, [0, 0.09, -0.05]).box(0.22, 0.012, 0.1, WINCH, [0, -0.06, 0]).box(0.22, 0.1, 0.01, 0xd97712, [0, -0.01, -0.05]).box(0.22, 0.03, 0.01, WINCH, [0, -0.045, 0.05]);
+      for (const s of [-1, 1]) part.box(0.01, 0.1, 0.1, WINCH, [s * 0.11, -0.01, 0]).box(0.05, 0.012, 0.01, 0xd97712, [0.03, 0.09 + s * 0.02, -0.042]);
+      cloth(part, [0.19, 0.03, 0.05], COLORS.white, [0, 0.022, -0.025]);
+      part.cyl(0.022, 0.12, COLORS.foil, [0.03, -0.022, 0.018], [0, 90, 0], { seg: 18 }).cyl(0.008, 0.03, COLORS.white, [-0.045, -0.022, 0.018], [0, 90, 0], { seg: 10 });
+      part.cyl(0.007, 0.15, WOOD, [-0.005, 0.012, 0.02], [0, 90, 0], { seg: 10 }).box(0.022, 0.06, 0.022, DARK, [-0.085, 0.004, 0.02]);
+    },
+
+    // Zwei Stahlseile mit Augen
+    'wire-ropes-eyes-2'(b) {
+      for (const [x, y, z] of [[-0.03, 0.01, 0], [0.05, -0.01, 0.022]]) place(b, wireRope, [x, y, z]);
     },
 
     // THL-Kiste: gelochte Aluminiumkiste mit schwarzem Griffbrett und rotem Tuch
-    'thl-box'(b, preview = false) {
-      if (preview) b.model('thl-content', [0, 0, 0]);
+    'thl-box'(b) {
       const [w, h, d] = [0.36, 0.18, 0.44];
       b.box(w, 0.012, d, COLORS.steel, [0, -h / 2, 0]).box(w - 0.03, 0.05, d - 0.03, COLORS.red, [0, h / 2 - 0.035, 0]);
       for (const s of [-1, 1]) b.box(0.01, h, d, COLORS.steel, [s * w / 2, 0, 0]).box(w, h, 0.01, COLORS.steel, [0, 0, s * d / 2]).box(w + 0.02, 0.014, 0.018, COLORS.alu, [0, h / 2, s * d / 2]).box(0.018, 0.014, d, COLORS.alu, [s * w / 2, h / 2, 0]);
@@ -577,64 +592,58 @@
       b.box(0.035, 0.004, d - 0.02, COLORS.black, [0, h / 2 + 0.004, 0]);
     },
 
-    // Inhalt der THL-Kiste, ausgelegt neben und unter der Kiste
-    'thl-content'(b) {
-      // Schutzdeckenset: rote Tasche mit Griff, davor die zusammengelegten Decken
-      place(b, (set) => {
-        set.box(0.46, 0.34, 0.02, COLORS.red, [0, 0.03, -0.03]).tube([[-0.06, 0.2, -0.03], [-0.045, 0.225, -0.03], [0.045, 0.225, -0.03], [0.06, 0.2, -0.03]], 0.01, COLORS.black);
-        place(set, (part) => cover(part, 0.24, 0.1), [-0.09, -0.06, 0.02], [0, 0, 5]);
-        place(set, (part) => cover(part, 0.2, 0.09), [0.13, -0.07, 0.0], [0, 0, -4]);
-        place(set, (part) => cover(part, 0.2, 0.09), [-0.07, -0.15, 0.045]);
-        place(set, (part) => cover(part, 0.2, 0.09), [0.11, -0.15, 0.03], [0, 0, 6]);
-      }, [0.5, 0.05, 0.1]);
-      place(b, glassSaw, [0.06, -0.3, 0.2]);
-      [0.45, 0.3, 0.2].forEach((h, i) => place(b, (part) => pryBar(part, h), [0.8 + i * 0.075, 0.22 - h / 2, 0.15]));
-      place(b, trimLever, [0.33, -0.32, 0.2]);
-      place(b, sideCutter, [0.42, -0.29, 0.2]);
-      place(b, stepDrill, [0.52, -0.3, 0.2]);
-      // Automatischer Glaskörner und Maßband
-      place(b, (part) => {
-        rod(part, 0.008, -0.05, 0.03, COLORS.steel);
-        rod(part, 0.0095, 0.03, 0.055, COLORS.steel);
-        rod(part, 0.003, -0.07, -0.05, COLORS.steel, 0, 0, 8);
-      }, [0.6, -0.3, 0.2]);
-      b.box(0.066, 0.062, 0.034, COLORS.yellow, [0.68, -0.3, 0.2]).cyl(0.022, 0.036, COLORS.black, [0.68, -0.3, 0.2], undefined, { seg: 20 }).box(0.022, 0.003, 0.018, COLORS.steel, [0.722, -0.329, 0.2]);
-      // Klebeband auf dem Abroller, Schutzbrillen, Reinigungstuch
-      b.ring(0.038, 0.013, 0xc9a877, [0.8, -0.3, 0.2]).cyl(0.026, 0.03, COLORS.red, [0.8, -0.3, 0.2], undefined, { seg: 20 }).box(0.022, 0.1, 0.02, COLORS.red, [0.835, -0.34, 0.2], [0, 0, 28]);
-      place(b, rescueKnife, [0.255, -0.48, 0.2]);
-      place(b, goggles, [0.42, -0.52, 0.2], [0, -14, 0]);
-      place(b, goggles, [0.6, -0.52, 0.2], [0, -14, 0]);
-      cloth(b, [0.17, 0.03, 0.13], 0x7fb2dd, [0.79, -0.52, 0.2], { r: [50, 0, 0] });
-      for (const x of [-0.1, 0.1]) place(b, clusterHook, [x, -0.5, 0.2]);
-      place(b, ropeRatchet, [0.95, -0.36, 0.2]);
+    // Teile der THL-Kiste
+    'edge-covers'(b) {
+      b.box(0.46, 0.34, 0.02, COLORS.red, [0, 0.03, -0.03]).tube([[-0.06, 0.2, -0.03], [-0.045, 0.225, -0.03], [0.045, 0.225, -0.03], [0.06, 0.2, -0.03]], 0.01, COLORS.black);
+      place(b, (part) => cover(part, 0.24, 0.1), [-0.09, -0.06, 0.02], [0, 0, 5]);
+      place(b, (part) => cover(part, 0.2, 0.09), [0.13, -0.07, 0.0], [0, 0, -4]);
+      place(b, (part) => cover(part, 0.2, 0.09), [-0.07, -0.15, 0.045]);
+      place(b, (part) => cover(part, 0.2, 0.09), [0.11, -0.15, 0.03], [0, 0, 6]);
     },
+    'glass-saw': (b) => glassSaw(b),
+    'pry-bars-3'(b) {
+      [0.45, 0.3, 0.2].forEach((h, i) => place(b, (part) => pryBar(part, h), [(i - 1) * 0.075, 0.22 - h / 2, 0]));
+    },
+    'trim-lever': (b) => trimLever(b),
+    'side-cutter': (b) => sideCutter(b),
+    'step-drill': (b) => stepDrill(b),
+    'glass-punch'(b) {
+      rod(b, 0.008, -0.05, 0.03, COLORS.steel);
+      rod(b, 0.0095, 0.03, 0.055, COLORS.steel);
+      rod(b, 0.003, -0.07, -0.05, COLORS.steel, 0, 0, 8);
+    },
+    'tape-measure'(b) {
+      b.box(0.066, 0.062, 0.034, COLORS.yellow, [0, 0, 0]).cyl(0.022, 0.036, COLORS.black, [0, 0, 0], undefined, { seg: 20 }).box(0.022, 0.003, 0.018, COLORS.steel, [0.042, -0.029, 0]);
+    },
+    'packing-tape'(b) {
+      b.ring(0.038, 0.013, 0xc9a877, [0, 0, 0]).cyl(0.026, 0.03, COLORS.red, [0, 0, 0], undefined, { seg: 20 }).box(0.022, 0.1, 0.02, COLORS.red, [0.035, -0.04, 0], [0, 0, 28]);
+    },
+    'rescue-knife': (b) => rescueKnife(b),
+    'safety-goggles': (b) => place(b, goggles, [0, 0, 0], [14, -14, 0]),
+    'cleaning-cloth': (b) => cloth(b, [0.17, 0.03, 0.13], 0x7fb2dd, [0, 0, 0], { r: [50, 0, 0] }),
+    'cluster-hooks-2'(b) { for (const x of [-0.11, 0.11]) place(b, clusterHook, [x, 0, 0]); },
+    'rope-ratchet': (b) => ropeRatchet(b),
 
-    // Splitterschutz-Set: rote Tasche mit Griff und Klettverschluss; im Vorschaubild daneben die beiden durchsichtigen Schilde
-    'splinter-set'(b, preview = false) {
+    // Splitterschutz-Set: rote Tasche mit Griff und Klettverschluss
+    'splinter-set'(b) {
       const bag = b.empty();
       bag.box(0.5, 0.4, 0.03, COLORS.red, [0, 0, 0]).box(0.48, 0.42, 0.022, COLORS.red, [0, 0, 0]).line([-0.24, 0.18, 0.016], [0.24, 0.18, 0.016], COLORS.darkRed).line([-0.24, -0.18, 0.016], [0.24, -0.18, 0.016], COLORS.darkRed);
       for (const y of [-0.14, 0, 0.14]) bag.box(0.03, 0.06, 0.006, COLORS.black, [0.225, y, 0.016]);
       bag.tube([[-0.07, 0.2, 0], [-0.065, 0.24, 0], [-0.04, 0.255, 0], [0.04, 0.255, 0], [0.065, 0.24, 0], [0.07, 0.2, 0]], 0.011, COLORS.black);
       b.merge(bag, [0, 0, 0], [0, 90, 0]);
-      if (preview) b.model('splinter-content', [0, 0, 0]);
     },
 
-    // Inhalt des Splitterschutz-Sets: rechteckiger und dreieckiger Schild neben der Tasche
-    'splinter-content'(set) {
-      const b = set.empty();
-      const grip = (x, y, z, turn) => {
-        const part = b.empty();
-        part.box(0.15, 0.03, 0.008, COLORS.black, [0, 0, 0]).tube([[-0.06, 0, 0.004], [-0.04, 0, 0.028], [0.04, 0, 0.028], [0.06, 0, 0.004]], 0.011, DARK);
-        b.merge(part, [x, y, z], [0, 0, turn]);
-      };
-      plate(b, [[0.02, -0.06], [0.04, -0.08], [0.6, -0.08], [0.62, -0.06], [0.62, 0.31], [0.6, 0.33], [0.04, 0.33], [0.02, 0.31]], 0.008, SHIELD, [0, 0, -0.02]);
-      grip(0.32, 0.27, -0.016, 0);
-      grip(0.08, 0.14, -0.016, 90);
-      grip(0.56, 0.14, -0.016, 90);
-      plate(b, [[-0.17, -0.42], [0.42, -0.34], [0.43, -0.31], [0.23, -0.11], [0.19, -0.09], [0.14, -0.1], [-0.18, -0.38]], 0.008, SHIELD, [0, 0, 0.04]);
-      grip(0.03, -0.25, 0.044, 40);
-      grip(0.26, -0.21, 0.044, -52);
-      set.merge(b, [0.06, -0.12, -0.32], [0, 90, 0]);
+    // Durchsichtige Schilde des Splitterschutz-Sets
+    'splinter-shield-square'(b) {
+      plate(b, [[-0.3, -0.18], [-0.28, -0.2], [0.28, -0.2], [0.3, -0.18], [0.3, 0.18], [0.28, 0.2], [-0.28, 0.2], [-0.3, 0.18]], 0.008, SHIELD);
+      shieldGrip(b, 0, 0.15, 0);
+      shieldGrip(b, -0.24, 0.01, 90);
+      shieldGrip(b, 0.24, 0.01, 90);
+    },
+    'splinter-shield-triangle'(b) {
+      plate(b, [[-0.3, -0.16], [0.29, -0.08], [0.3, -0.05], [0.1, 0.15], [0.06, 0.17], [0.01, 0.16], [-0.31, -0.12]], 0.008, SHIELD);
+      shieldGrip(b, -0.1, 0.01, 40);
+      shieldGrip(b, 0.13, 0.05, -52);
     },
 
     // Koffer des Akkuschraubers, rund gewölbt

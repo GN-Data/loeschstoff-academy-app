@@ -29,7 +29,10 @@
           rest: [1.21, 1.875, 1.24, 0, 0, 0], out: [1.2, 2.1, -0.1, 70, 0, 0] },
         { name: 'Saugkorb A', count: 1, model: 'suction-strainer',
           info: 'Sitzt am Ende der Saugleitung im Wasser und hält grobe Teile zurück. Der Schutzkorb dazu hängt unter dem Auszug.',
-          rest: [1.435, 1.985, 1.27, 0, 0, 0], out: [1.6, 2.2, 0.0, 15, 0, 0] },
+          rest: [1.435, 1.985, 1.27, 0, 0, 0], out: [1.6, 2.2, 0.0, 15, 0, 0],
+          parts: [
+            { name: 'Schutzkorb', model: 'strainer-guard' }
+          ] },
         { name: 'Mehrzweckleine', count: 2, model: 'utility-ropes-2',
           info: 'Leine zum Sichern und Ziehen von Gegenständen. Sie dient nicht zum Retten oder Selbstretten von Personen.',
           rest: [1.0, 1.93, 1.58, 0, 0, 0], out: [0.95, 2.55, 0.2, 60, 0, 0] },

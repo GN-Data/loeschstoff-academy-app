@@ -37,7 +37,12 @@
       items: [
         { name: 'CSA Form 2 Anzug-Set', count: 4, model: 'chemical-suit-set',
           info: 'Schutzanzug für Einsätze mit gefährlichen Stoffen. Er schützt gegen feste und begrenzt gegen flüssige Stoffe, aber nicht gegen Gase und Hitze. Zum Set gehören auch ein Unterziehanzug und Schnittschutzhandschuhe zum Überziehen.',
-          rest: [0.3, 0.253, 0.2, -90, 0, 0], out: [0.24, 0.55, -0.5, -12, 12, 0] },
+          rest: [0.3, 0.253, 0.2, -90, 0, 0], out: [0.24, 0.55, -0.5, -12, 12, 0],
+          parts: [
+            { name: 'Schutzanzug', model: 'chemical-suit-orange' },
+            { name: 'Unterziehanzug', model: 'under-suit-blue' },
+            { name: 'Schnittschutzhandschuhe', model: 'cut-gloves' }
+          ] },
         { name: 'Einmalschutzhandschuhe', count: 4, model: 'disposable-gloves',
           rest: [0.6, 0.243, 0.2, 0, 0, 0], out: [0.75, 0.52, -0.45, 12, 45, 0] }
       ]
@@ -91,7 +96,10 @@
       items: [
         { name: 'Faltbare Auffangwanne', count: 1, model: 'folding-basin',
           info: 'Fängt auslaufende Flüssigkeiten auf, zum Beispiel unter einem undichten Behälter. Zum Einsatz wird sie auseinandergefaltet. Vier Seile mit Karabinern halten die Ecken.',
-          rest: [1.075, 0.7, 0.2, 0, 90, 0], out: [1.22, 0.99, -0.45, 0, -20, 0] },
+          rest: [1.075, 0.7, 0.2, 0, 90, 0], out: [1.22, 0.99, -0.45, 0, -20, 0],
+          parts: [
+            { name: 'Seil mit Karabiner', count: 4, model: 'basin-ropes-4' }
+          ] },
         { name: 'Plastikeimer 10 L blau', count: 3, model: 'buckets',
           rest: [0.7, 0.72, 0.235, 0, 0, 90], out: [0.44, 0.99, -0.45, 14, 0, 0] },
         { name: 'Mülltüten 120 L (Rolle)', count: 1, model: 'bin-bags',

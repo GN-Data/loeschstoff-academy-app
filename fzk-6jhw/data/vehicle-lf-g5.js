@@ -62,7 +62,12 @@
         { name: 'Tauchpumpe TP8 mit Zubehör', count: 1, model: 'pump-crate',
           info: 'Elektrische Pumpe für überflutete Keller und Schächte. In der Kiste liegen auch ein B-Schlauch 20 m, der Kantenschutz und das Stromkabel mit Personenschutzschalter.',
           rest: [6.64, 1.082, 0.38, 0, 0, 0], out: [6.7, 1.2, -0.55, 15, -20, 0],
-          content: { model: 'pump-crate-content', out: [6.85, 1.5, -1.5, 0, 0, 0], view: [6.85, 1.4, 1.1, -4] } }
+          parts: [
+            { name: 'Tauchpumpe TP8', model: 'submersible-pump-large' },
+            { name: 'B-Schlauch 20 m', model: 'hose-b-roll' },
+            { name: 'Kantenschutz', model: 'edge-guard' },
+            { name: 'Stromkabel mit Personenschutzschalter', model: 'power-cable-prcd' }
+          ] }
       ]
     },
     {

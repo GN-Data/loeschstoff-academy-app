@@ -38,7 +38,7 @@
         { name: 'Rauchschutzvorhang', count: 2, model: 'smoke-curtains-2',
           info: 'Wird in den Türrahmen geklemmt und hält Brandrauch zurück. Beide stecken in einer gemeinsamen roten Tasche. Einer passt für Türen von 90 bis 150 cm Breite, der andere für 80 bis 140 cm.',
           rest: [6.215, 1.65, 0.32, 0, 0, 0], out: [6.1, 1.75, -0.65, 0, -50, 0],
-          content: { model: 'smoke-curtain-content', out: [6.35, 1.75, -0.8, 0, 0, 0], view: [5.75, 1.75, 1.3, -4] } }
+          parts: [{ name: 'Rauchschutzvorhang entfaltet', model: 'smoke-curtain-open' }] }
       ]
     }
   ]

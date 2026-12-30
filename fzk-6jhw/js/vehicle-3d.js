@@ -22,6 +22,8 @@
   let motionRatio = Math.min(SHARP, 2); // in Bewegung; sinkt, wenn das Gerät nicht flüssig zeichnet
 
   const LAY_GAP = 0.07; // Abstand in Metern zwischen Geräten, die bei „Alles heraus“ nebeneinander liegen
+  const PART_SHARE = 0.3; // so groß ist jedes Zubehörteil im Vergleich zu seinem Gerät mindestens
+  const MAX_PART_SCALE = 2.4; // stärker wird ein Teil dafür nicht vergrößert
 
   let threePromise = null;
 
@@ -141,6 +143,11 @@
         fragmentShader: 'uniform float opacity; varying vec3 vColor; void main() { gl_FragColor = vec4(vColor, opacity); }'
       })
     };
+  }
+
+  // Drehung um die Hochachse und danach nach oben oder unten, im Bogenmaß
+  function turned(T, y, x) {
+    return new T.Quaternion().setFromEuler(new T.Euler(x, y, 0, 'YXZ'));
   }
 
   // Farbe mit den Werten, die auch am Bildschirm ankommen sollen
@@ -1070,16 +1077,10 @@
         callout.hidden = true;
         this.labelLayer.append(callout);
         root.add(object);
-        const text = item.count > 1 ? `${item.count}× ${item.name}` : item.name;
+        const text = calloutText(item);
         object.fill.userData = { id: comp.id, index };
-        // Unsichtbarer Rahmen um das ganze Gerät als Tippfläche
-        object.fill.geometry.computeBoundingBox();
-        const { boundingBox } = object.fill.geometry;
-        const frame = new T.Mesh(new T.BoxGeometry(...boundingBox.getSize(new T.Vector3()).addScalar(0.04).toArray()), new T.MeshBasicMaterial({ visible: false }));
-        boundingBox.getCenter(frame.position);
-        frame.userData = object.fill.userData;
-        object.add(frame);
-        const entry = { item, text, object, frame, callout, rest: this.pose(comp.face, item.rest), out: this.pose(comp.face, item.out), t: 0, v: 0, laidT: 0, laidV: 0 };
+        const frame = this.touchFrame(object);
+        const entry = { item, text, object, frame, callout, rest: this.pose(comp.face, item.rest), out: this.pose(comp.face, item.out), t: 0, v: 0, laidT: 0, laidV: 0, partsT: 0, partsV: 0 };
         // Halbe Höhe im herausgezogenen Zustand, damit der Name darunter statt auf dem Gerät steht
         object.quaternion.copy(entry.out.q);
         object.updateWorldMatrix(true, true);
@@ -1089,40 +1090,40 @@
         object.updateWorldMatrix(true, true);
         entry.top = new T.Box3().setFromObject(object.fill, true).max.y - root.position.y;
         this.addMotionMarks(comp, entry, root);
-        if (item.content) this.addContent(comp, entry);
         part.items.push(entry);
       });
       this.parts.set(comp.id, part);
     }
 
-    // Inhalt eines Sets: kommt aus dem Gerät, sobald es allein herausgefahren ist
-    addContent(comp, entry) {
-      const { T, root } = this;
-      const { model, out } = entry.item.content;
-      entry.content = new ModelBuilder(T, this.style).model(model).build();
-      entry.content.fill.userData = entry.object.fill.userData;
-      entry.contentOut = this.pose(comp.face, out);
-      entry.contentT = 0;
-      entry.contentV = 0;
-      entry.object.add(entry.content);
-      // Helles Tuch dahinter, damit sich der Inhalt vom Fahrzeug abhebt; zum Messen steht das Set mit seiner Seite nach vorn
-      const yaw = FACE_YAW[comp.face];
-      const front = new T.Group();
-      front.rotation.y = -yaw;
-      root.add(front);
-      front.add(entry.object);
-      entry.object.position.copy(entry.contentOut.p);
-      entry.object.quaternion.copy(entry.contentOut.q);
-      entry.object.updateWorldMatrix(true, true);
-      const box = new T.Box3().setFromObject(entry.content.fill, true).expandByObject(entry.object.fill, true);
-      const [size, middle] = [box.getSize(new T.Vector3()), box.getCenter(new T.Vector3())];
-      entry.contentDrop = root.position.y + entry.contentOut.p.y - box.min.y + 0.05;
-      entry.sheet = new T.Mesh(new T.PlaneGeometry(size.x + 0.3, size.y + 0.3), new T.MeshBasicMaterial({ color: 0xf1f5f9, transparent: true, opacity: 0 }));
-      entry.sheet.position.set(middle.x, middle.y - root.position.y, box.min.z - 0.03).applyAxisAngle(new T.Vector3(0, 1, 0), yaw);
-      entry.sheet.rotation.y = yaw;
-      entry.sheet.userData = entry.object.fill.userData;
-      root.remove(front);
-      root.add(entry.object, entry.sheet);
+    // Unsichtbarer Rahmen um das ganze Gerät oder Teil als Tippfläche samt Lücken
+    touchFrame(object) {
+      const { T } = this;
+      object.fill.geometry.computeBoundingBox();
+      const { boundingBox } = object.fill.geometry;
+      const frame = new T.Mesh(new T.BoxGeometry(...boundingBox.getSize(new T.Vector3()).addScalar(0.04).toArray()), new T.MeshBasicMaterial({ visible: false }));
+      boundingBox.getCenter(frame.position);
+      frame.userData = object.fill.userData;
+      object.add(frame);
+      return frame;
+    }
+
+    // Zubehör eines Geräts als einzelne Teile; gezeichnet wird es erst, wenn man das Gerät zum ersten Mal allein öffnet
+    accessories(entry) {
+      const { T, style, root } = this;
+      entry.parts ??= (entry.item.parts || []).map(({ name, count, model }, part) => {
+        const object = new ModelBuilder(T, style).model(model).build();
+        object.halo = new T.Mesh(object.fill.geometry, style.halo);
+        object.halo.visible = object.visible = false;
+        object.add(object.halo);
+        object.fill.userData = { ...entry.object.fill.userData, part };
+        root.add(object);
+        const callout = document.createElement('div');
+        callout.className = 'vehicle-callout vehicle-callout-part';
+        callout.hidden = true;
+        this.labelLayer.append(callout);
+        return { text: calloutText({ name, count }), object, frame: this.touchFrame(object), callout };
+      });
+      return entry.parts;
     }
 
     // Blauer Pfeil und gestrichelte Linien vom Fach zum Gerät, wie in einer Explosionszeichnung
@@ -1160,9 +1161,8 @@
 
     // ---------- Steuerung von außen ----------
 
-    // Öffnet genau die genannten Fächer, alle anderen schließen sich; mit onlyItem kommt nur dieses Gerät heraus, mit unpack auch sein Inhalt
-    setOpen(ids, onlyItem = null, unpack = false) {
-      this.unpack = unpack && onlyItem !== null;
+    // Öffnet genau die genannten Fächer, alle anderen schließen sich; mit onlyItem kommt nur dieses Gerät heraus
+    setOpen(ids, onlyItem = null) {
       this.onlyItem = onlyItem;
       this.parts.forEach((part, id) => { part.open = ids.includes(id); });
       this.wake();
@@ -1213,13 +1213,17 @@
       this.wake();
     }
 
-    // Hinterlegt ein Gerät gelb; ohne Angabe wird die Markierung entfernt
-    markItem(id = null, index = 0) {
+    // Hinterlegt ein Gerät oder mit partIndex ein Teil seines Zubehörs gelb; ohne Angabe wird die Markierung entfernt
+    markItem(id = null, index = 0, partIndex = null) {
+      const mark = ({ object, callout }, on) => {
+        object.halo.visible = on;
+        object.fill.material.uniforms.marked.value = on ? 1 : 0;
+        callout.classList.toggle('marked', on);
+      };
       this.parts.forEach((part) => part.items.forEach((entry, i) => {
         const on = part.comp.id === id && i === index;
-        entry.object.halo.visible = on;
-        entry.object.fill.material.uniforms.marked.value = on ? 1 : 0;
-        entry.callout.classList.toggle('marked', on);
+        mark(entry, on && partIndex === null);
+        entry.parts?.forEach((piece, k) => mark(piece, on && partIndex === k));
       }));
       this.wake();
     }
@@ -1303,29 +1307,80 @@
 
     // Legt alle Geräte ohne Überdeckung vor ein helles Tuch zwischen Kamera und Fahrzeug und rückt die Kamera passend davor
     layOut() {
-      const { T, around } = this;
-      const { yaw, pitch } = this.vehicle ? this.movedView({ ...this.view, ...around.area.view }) : this.startView();
+      const { yaw, pitch } = this.vehicle ? this.movedView({ ...this.view, ...this.around.area.view }) : this.startView();
       const center = this.vehicle ? this.placeView(yaw, pitch) : this.wholeView();
-      const turned = (y, x) => new T.Quaternion().setFromEuler(new T.Euler(x, y, 0, 'YXZ'));
-      const facing = turned(yaw, -pitch);
-      const [right, up, toward] = [[1, 0, 0], [0, 1, 0], [0, 0, 1]].map((axis) => new T.Vector3(...axis).applyQuaternion(facing));
-
-      // Jedes Gerät von schräg vorn auf die Seite, auf der es herauskommt
-      const tilt = turned(0.35, -0.2).invert();
-      const cells = [...this.parts.values()].flatMap((part) => part.items.map((entry) => {
-        const q = tilt.clone().multiply(turned(FACE_YAW[part.comp.face], 0).invert()).multiply(entry.out.q);
-        const { object } = entry;
-        object.position.set(0, -this.root.position.y, 0);
-        object.quaternion.copy(q);
-        object.updateWorldMatrix(true, true);
-        const box = new T.Box3().setFromObject(object.fill, true);
-        const size = box.getSize(new T.Vector3());
-        const gap = LAY_GAP + size.z * 0.15; // tiefe Geräte ragen zur Kamera und wirken dadurch größer
-        return { entry, q, size, middle: box.getCenter(new T.Vector3()), width: size.x + gap, height: size.y + gap };
-      }));
-
+      const cells = [...this.parts.values()].flatMap((part) => part.items.map((entry) => this.layCell(entry, part.comp.face, entry.out.q)));
       const [freeWidth, freeHeight] = this.freeShare();
       const { width, height } = placeInRows(cells, (this.camera.aspect * freeWidth) / freeHeight);
+      this.unpacked = null;
+      this.spread(cells, { yaw, pitch, center, width, height });
+    }
+
+    // Legt ein Gerät mit seinem Zubehör genauso hin, jedes Teil mit seinem Namen darunter
+    unpack(id, index) {
+      const { comp, items } = this.parts.get(id);
+      const entry = items[index];
+      const [u0, u1, v0, v1] = comp.opening;
+      const main = this.layCell(entry, comp.face, entry.out.q);
+      const largest = Math.max(main.size.x, main.size.y);
+      const cells = [main, ...this.accessories(entry).map((piece) => {
+        const cell = this.layCell(piece, 'A', new this.T.Quaternion());
+        // Kleine Teile größer zeichnen, sonst erkennt man sie neben dem Gerät nicht
+        const scale = Math.min(MAX_PART_SCALE, Math.max(1, PART_SHARE * largest / Math.max(cell.size.x, cell.size.y)));
+        return { ...cell, scale, size: cell.size.multiplyScalar(scale), middle: cell.middle.multiplyScalar(scale) };
+      })];
+
+      // Platz für die Namen: Sie sind auf dem Bildschirm immer gleich groß, in Metern hängt das vom Abstand ab
+      const dense = cells.length > 8 && this.host.clientWidth < 500;
+      this.labelLayer.classList.toggle('vehicle-callouts-dense', dense);
+      const space = dense ? 3 : 10;
+      const labels = cells.map(({ entry: { callout, text } }) => {
+        const { hidden } = callout;
+        callout.hidden = false;
+        callout.textContent = text;
+        const size = [callout.offsetWidth + space, callout.offsetHeight + space];
+        callout.hidden = hidden;
+        return size;
+      });
+      const [freeWidth, freeHeight] = this.freeShare();
+      let meter = 0; // Meter je Bildpunkt
+      let whole;
+      for (let round = 0; round < 8; round++) {
+        cells.forEach((cell, i) => {
+          const [w, h] = labels[i].map((px) => px * meter);
+          cell.width = Math.max(cell.size.x + LAY_GAP / 2, w);
+          cell.height = cell.size.y + h + LAY_GAP / 2;
+          cell.label = h;
+        });
+        whole = placeInRows(cells, (this.camera.aspect * freeWidth) / freeHeight);
+        meter = whole.height / freeHeight / Math.max(1, this.host.clientHeight);
+      }
+      cells.forEach((cell) => { cell.y += cell.label / 2; });
+      this.unpacked = entry;
+      this.spread(cells, { yaw: FACE_YAW[comp.face] + 0.02, pitch: 0.06, center: this.toLocal(comp.face, (u0 + u1) / 2, (v0 + v1) / 2, comp.at), ...whole });
+      this.labelLayer.classList.toggle('vehicle-callouts-dense', dense); // spread hat die Kennung entfernt
+    }
+
+    // Lage und Maße eines Geräts oder Teils, von schräg vorn auf die Seite face, auf der es herauskommt
+    layCell(entry, face, turn) {
+      const { T } = this;
+      const { object } = entry;
+      const q = turned(T, 0.35, -0.2).invert().multiply(turned(T, FACE_YAW[face], 0).invert()).multiply(turn);
+      object.position.set(0, -this.root.position.y, 0);
+      object.quaternion.copy(q);
+      object.scale.setScalar(1);
+      object.updateWorldMatrix(true, true);
+      const box = new T.Box3().setFromObject(object.fill, true);
+      const size = box.getSize(new T.Vector3());
+      const gap = LAY_GAP + size.z * 0.15; // tiefe Geräte ragen zur Kamera und wirken dadurch größer
+      return { entry, q, size, middle: box.getCenter(new T.Vector3()), width: size.x + gap, height: size.y + gap, label: 0, scale: 1 };
+    }
+
+    // Verteilt die Zellen vor dem Tuch und rückt die Kamera davor
+    spread(cells, { yaw, pitch, center, width, height }) {
+      const { T } = this;
+      const facing = turned(T, yaw, -pitch);
+      const [right, up, toward] = [[1, 0, 0], [0, 1, 0], [0, 0, 1]].map((axis) => new T.Vector3(...axis).applyQuaternion(facing));
 
       // Das Tuch steht vor dem Fahrzeug samt allem, was herausragt; davor schweben die Geräte mit ihrer Mitte in einer Ebene
       const target = new T.Vector3(center.x, center.y, center.z);
@@ -1333,10 +1388,11 @@
       const deepest = Math.max(...cells.map(({ size }) => size.z)) / 2;
       const cloth = target.clone().addScaledVector(toward, reach + 0.3);
       target.copy(cloth).addScaledVector(toward, deepest + 0.05);
-      for (const { entry, q, size, middle, x, y } of cells) {
+      for (const { entry, q, size, middle, x, y, scale } of cells) {
         entry.laid = {
           p: target.clone().addScaledVector(right, x - middle.x).addScaledVector(up, y - middle.y).addScaledVector(toward, -middle.z),
-          q: facing.clone().multiply(q)
+          q: facing.clone().multiply(q),
+          scale
         };
         entry.laid.p.y -= this.root.position.y;
         entry.laidDrop = size.y / 2 - middle.y;
@@ -1365,9 +1421,9 @@
     laidDistance() {
       const [freeWidth, freeHeight] = this.freeShare();
       const tall = Math.tan(this.camera.fov * DEG / 2);
-      return Math.max(...this.cells.map(({ x, y, size }) => size.z / 2 + Math.max(
+      return Math.max(...this.cells.map(({ x, y, size, label }) => size.z / 2 + Math.max(
         (Math.abs(x) + size.x / 2) / (tall * this.camera.aspect * freeWidth),
-        (Math.abs(y) + size.y / 2) / (tall * freeHeight))));
+        (Math.abs(y - label / 2) + (size.y + label) / 2) / (tall * freeHeight))));
     }
 
     // Äußerste Punkte von Fahrzeug oder Kabine und den herausgezogenen Geräten
@@ -1384,9 +1440,10 @@
       return [...corners, ...[...this.parts.values()].flatMap((part) => part.items.map((entry) => entry.out.p.clone()))];
     }
 
-    // Kameraziel setzen; dreht auf dem kürzeren Weg. Nebeneinander liegende Geräte kehren dabei zurück, nur layOut legt sie wieder hin
+    // Kameraziel setzen; dreht auf dem kürzeren Weg. Nebeneinander liegende Geräte kehren dabei zurück, nur spread legt sie wieder hin
     moveTo(goal) {
       this.laid = 0;
+      this.labelLayer.classList.remove('vehicle-callouts-dense');
       const turn = Math.PI * 2;
       const delta = ((goal.yaw - this.view.yaw + Math.PI) % turn + turn) % turn - Math.PI;
       this.goal = { clip: 30, ...goal, yaw: this.view.yaw + delta };
@@ -1453,7 +1510,7 @@
         if (!tapped) return;
         const hit = this.pick(e.clientX, e.clientY);
         if (hit?.tap) hit.tap();
-        else if (hit) this.onPick(hit.id, hit.index, hit.door);
+        else if (hit) this.onPick(hit.id, hit.index, hit);
         else if (e.timeStamp - pressed < 400) this.onPick(null, this.hitsBody(e.clientX, e.clientY)); // kurzer Tipp daneben, kein Festhalten
       };
       this.canvas.addEventListener('pointerup', release, { signal });
@@ -1464,12 +1521,17 @@
       }, { passive: false, signal });
     }
 
-    // Gerät oder Fach unter dem Finger als { id, index }, die offene Tür am Fahrzeug als { id: null, door: true }. Ein Gerät zählt, wenn es zu sehen ist, auch in seinem Fach;
+    // Zubehörteile, die gerade neben ihrem Gerät liegen
+    laidParts(entry) {
+      return this.laid && entry === this.unpacked ? entry.parts : [];
+    }
+
+    // Gerät oder Fach unter dem Finger als { id, index }, beim Zubehör mit part, die offene Tür am Fahrzeug als { id: null, door: true }. Ein Gerät zählt, wenn es zu sehen ist, auch in seinem Fach;
     // knapp daneben reicht, weil manche Geräte schmal sind. Bei Geräten, die draußen sind, zählt der ganze Rahmen samt Lücken.
     pick(clientX, clientY) {
       const parts = [...this.parts.values()];
       const items = parts.filter((part) => !this.covers[part.comp.id]).flatMap((part) => part.items.flatMap((entry) =>
-        entry.contentT > 0.5 ? [entry.object.fill, entry.content.fill, entry.sheet] : [entry.object.fill]));
+        [entry, ...this.laidParts(entry)].map(({ object }) => object.fill)));
       const crates = parts.filter((part) => part.crate && !this.covers[part.comp.id]).map((part) => part.crate.fill); // von allen Seiten antippbar
       if (!this.laid) items.push(...parts.filter((part) => part.comp.flap?.model).map((part) => part.flap.inner.fill));
       const walls = this.laid ? [this.cloth] : [this.body, ...(this.vehicle ? [this.vehicle.base] : []), ...(this.ghostGoal ? [] : this.ghostGroups())].map((group) => group.fill);
@@ -1482,7 +1544,7 @@
         if (found?.index !== undefined || found?.lid) return found;
         crate = crate || (found?.id && found);
       }
-      const frames = parts.flatMap((part) => part.items.filter((entry) => part.open && entry.t > 0.8 && entry.object.visible).map((entry) => entry.frame));
+      const frames = parts.flatMap((part) => part.items.filter((entry) => part.open && entry.t > 0.8 && entry.object.visible).flatMap((entry) => [entry, ...this.laidParts(entry)].map(({ frame }) => frame)));
       const framed = this.hit(clientX, clientY, [...frames, ...crates, ...walls])?.object.userData;
       if (framed?.id || crate) return framed?.id ? framed : crate;
       if (this.laid) return undefined; // neben den Geräten liegt nur das Tuch
@@ -1524,10 +1586,19 @@
       this.view.dist *= scale;
       this.goal.dist *= scale;
       if (whole) this.laid = this.goal.dist;
+      if (whole && this.unpacked) this.unpackAgain();
       // Sofort zeichnen: Die Größenänderung leert das Bild, sonst blitzt der Hintergrund auf
       this.update(0);
       this.renderer.render(this.scene, this.camera);
       this.wake();
+    }
+
+    // Verteilt Gerät und Zubehör nach einer Größenänderung neu; liegt schon alles, springt der Blick gleich mit
+    unpackAgain() {
+      const still = this.unpacked.laidT > 0.98;
+      const [id, part] = [...this.parts].find(([, { items }]) => items.includes(this.unpacked));
+      this.unpack(id, part.items.indexOf(this.unpacked));
+      if (still) Object.assign(this.view, this.goal);
     }
 
     // Stellt die Auflösung ein; die Striche behalten ihre Breite
@@ -1658,7 +1729,7 @@
       let near = Infinity;
       this.parts.forEach((part) => part.items.forEach((entry) => {
         if (entry.t < 0.02) return;
-        for (const { fill } of [entry.object, ...(entry.contentT > 0.02 ? [entry.content] : [])]) {
+        for (const { object: { fill } } of [entry, ...(entry.partsT > 0.02 ? entry.parts : [])]) {
           fill.updateWorldMatrix(true, false);
           matrix.multiplyMatrices(camera.matrixWorldInverse, fill.matrixWorld);
           if (!fill.geometry.boundingBox) fill.geometry.computeBoundingBox();
@@ -1701,20 +1772,8 @@
           if (wanted && !go) waiting = true;
           spring(entry, 't', 'v', go ? 1 : 0);
           const out = { p: entry.out.p, q: entry.out.q };
-          if (entry.content) {
-            // Der Inhalt folgt, wenn das Gerät fast draußen ist, und verschwindet vor dem Einräumen
-            const unpack = go && this.unpack;
-            if (unpack && entry.t <= 0.8) waiting = true;
-            spring(entry, 'contentT', 'contentV', unpack && entry.t > 0.8 ? 1 : 0);
-            const size = Math.max(0, entry.contentT);
-            entry.content.visible = entry.sheet.visible = size > 0.02 && !this.covers[part.comp.id];
-            entry.sheet.material.opacity = Math.min(1, size) * 0.88;
-            entry.content.scale.setScalar(Math.max(0.02, size));
-            out.p = out.p.clone().lerp(entry.contentOut.p, size);
-            out.q = out.q.clone().slerp(entry.contentOut.q, Math.min(1, size));
-          }
           if (entry.laid) {
-            spring(entry, 'laidT', 'laidV', this.laid ? 1 : 0);
+            spring(entry, 'laidT', 'laidV', this.laid && (!this.unpacked || this.unpacked === entry) ? 1 : 0);
             out.p = out.p.clone().lerp(entry.laid.p, entry.laidT);
             out.q = out.q.clone().slerp(entry.laid.q, Math.max(0, Math.min(1, entry.laidT)));
           }
@@ -1732,7 +1791,21 @@
           }
           const shown = !this.covers[part.comp.id];
           entry.object.visible = shown;
-          entry.marks.visible = shown && go && entry.t > 0.85 && !(entry.contentT > 0.1) && !(entry.laidT > 0.1);
+          entry.marks.visible = shown && go && entry.t > 0.85 && !(entry.laidT > 0.1);
+          if (entry.parts) {
+            // Das Zubehör kommt aus dem Gerät, wenn es fast draußen ist, und verschwindet vor dem Einräumen
+            const unpack = go && this.laid > 0 && this.unpacked === entry;
+            if (unpack && entry.t <= 0.8) waiting = true;
+            spring(entry, 'partsT', 'partsV', unpack && entry.t > 0.8 ? 1 : 0);
+            const size = Math.max(0, entry.partsT);
+            for (const { object, laid } of entry.parts) {
+              object.visible = shown && size > 0.02;
+              if (!object.visible) continue;
+              object.position.lerpVectors(entry.object.position, laid.p, size);
+              object.quaternion.copy(laid.q);
+              object.scale.setScalar(Math.max(0.02, size) * laid.scale);
+            }
+          }
         });
       });
       return waiting;
@@ -1741,8 +1814,6 @@
     // Setzt die Namen an die ausgefahrenen Geräte
     placeCallouts() {
       const { T } = this;
-      const w = this.host.clientWidth;
-      const h = this.host.clientHeight;
       const view = new T.Vector3(Math.sin(this.view.yaw), 0, Math.cos(this.view.yaw));
       const openCount = [...this.parts.values()].filter((part) => part.open).length;
       this.parts.forEach((part) => {
@@ -1753,20 +1824,28 @@
           const crowded = openCount > 1;
           // Bei mehr als sechs Geräten in einem Fach steht der Name nur am gewählten
           const single = part.items.length <= 6 || this.onlyItem !== null;
-          // Liegt alles nebeneinander, steht der Name nur am gewählten Gerät
-          const named = this.laid ? entry.object.halo.visible : facing && (crowded ? entry === part.items[0] : single);
+          // Liegt alles nebeneinander, steht der Name nur am gewählten Gerät, beim Zubehör an jedem Teil
+          const unpacked = this.laid > 0 && this.unpacked === entry;
+          const named = this.laid ? unpacked || entry.object.halo.visible : facing && (crowded ? entry === part.items[0] : single);
           const show = !this.covers[part.comp.id] && part.open && entry.t > 0.8 && named;
-          entry.callout.hidden = !show;
-          if (!show) return;
-          entry.callout.textContent = crowded && !this.laid ? part.comp.name || part.comp.id : entry.text;
-          const p = entry.object.getWorldPosition(new T.Vector3());
-          p.y -= this.laid ? entry.laidDrop : entry.contentT > 0.5 ? entry.contentDrop : entry.drop;
-          p.project(this.camera);
-          const half = entry.callout.offsetWidth / 2 + 4;
-          const px = Math.max(half, Math.min(w - half, (p.x + 1) / 2 * w));
-          entry.callout.style.transform = `translate(-50%, 0) translate(${px.toFixed(1)}px, ${Math.min(h - 40, (1 - p.y) / 2 * h).toFixed(1)}px)`;
+          this.placeCallout(entry, show, crowded && !this.laid ? part.comp.name || part.comp.id : entry.text, this.laid ? entry.laidDrop : entry.drop);
+          entry.parts?.forEach((piece) => this.placeCallout(piece, show && unpacked && entry.partsT > 0.8, piece.text, piece.laidDrop));
         });
       });
+    }
+
+    // Setzt einen Namen um drop unter das Gerät oder blendet ihn aus
+    placeCallout({ object, callout }, show, text, drop) {
+      callout.hidden = !show;
+      if (!show) return;
+      const { clientWidth: w, clientHeight: h } = this.host;
+      callout.textContent = text;
+      const p = object.getWorldPosition(new this.T.Vector3());
+      p.y -= drop;
+      p.project(this.camera);
+      const half = callout.offsetWidth / 2 + 4;
+      const px = Math.max(half, Math.min(w - half, (p.x + 1) / 2 * w));
+      callout.style.transform = `translate(-50%, 0) translate(${px.toFixed(1)}px, ${Math.min(h - callout.offsetHeight - 4, (1 - p.y) / 2 * h).toFixed(1)}px)`;
     }
 
     // Gibt Grafikspeicher und Beobachter frei
@@ -1788,6 +1867,11 @@
         node.material?.dispose?.();
       });
     }
+  }
+
+  // Anzahl und Name am Modell; ein festes Leerzeichen hält „14 t“ zusammen
+  function calloutText({ name, count }) {
+    return `${count > 1 ? `${count}× ` : ''}${name}`.replace(/(?<=\d) (?=(?:t|m|g|mm)\b)/g, '\u00a0');
   }
 
   // Verteilt Zellen { width, height } der Reihe nach auf Zeilen, sodass sie ein Bild mit diesem Seitenverhältnis möglichst groß füllen.
@@ -2083,7 +2167,7 @@
         this.doors.get(area.id).always = true;
       });
       const jobs = [
-        ...[...new Set(items.flatMap((item) => [item.model, item.content?.model]).filter(Boolean))].map((name) => () => drawn(this.T, name)),
+        ...[...new Set(items.flatMap((item) => [item.model, ...(item.parts || []).map((part) => part.model)]))].map((name) => () => drawn(this.T, name)),
         ...areas.filter((area) => area.bay).flatMap((area) => [
           () => { this.buildBay(area); this.warm(this.doors.get(area.id).bay); },
           ...area.bay.unit.compartments.map(() => () => this.bayStage(area).buildNext()),
@@ -2316,8 +2400,8 @@
     }
   }
 
-  // Zeichnet ein Gerät allein und liefert das Bild als Daten-Adresse; genutzt von scripts/geraete-bilder.js
-  async function preview(model, width, height, margin = 1.12) {
+  // Zeichnet ein Gerät allein und liefert das Bild als Daten-Adresse; parts sind Modelle seines Zubehörs, die daneben stehen. Genutzt von scripts/geraete-bilder.js
+  async function preview(model, width, height, margin = 1.12, parts = []) {
     const T = await loadThree();
     const renderer = new T.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
     renderer.setPixelRatio(1);
@@ -2325,18 +2409,23 @@
     const style = createStyle(T);
     style.screen.value.set(width, height);
     style.pixel.value = width / 480;
-    const builder = new ModelBuilder(T, style);
-    MODELS[model](builder, true);
-    const object = builder.build({ closed: builder.decals.length > 0 });
     // Fahrzeuge zeigt das Bild von schräg vorn auf die Fahrerseite, das Licht kommt dann von vorn, damit diese Seite hell ist
     const vehicle = model.startsWith('vehicle-');
     if (vehicle) style.sun.value.set(0.05, 0.62, 0.8);
-    object.rotation.set(...(vehicle ? [0.2, 0.62, 0] : [0.28, -0.5, 0]));
-    object.updateMatrixWorld(true);
     const scene = new T.Scene();
-    scene.add(object);
-    // Kamera so weit weg, dass das ganze Gerät mit etwas Rand ins Bild passt
-    const box = new T.Box3().setFromObject(object.fill, true);
+    const pieces = [model, ...parts].map((name) => {
+      const builder = new ModelBuilder(T, style);
+      MODELS[name](builder, true);
+      const object = builder.build({ closed: builder.decals.length > 0 });
+      object.rotation.set(...(vehicle ? [0.2, 0.62, 0] : [0.28, -0.5, 0]));
+      object.updateMatrixWorld(true);
+      scene.add(object);
+      const box = new T.Box3().setFromObject(object.fill, true);
+      return { object, size: box.getSize(new T.Vector3()), middle: box.getCenter(new T.Vector3()) };
+    });
+    if (parts.length > 0) arrangePreview(pieces, width / height);
+    // Kamera so weit weg, dass alles mit etwas Rand ins Bild passt
+    const box = pieces.reduce((all, { object }) => all.expandByObject(object.fill, true), new T.Box3());
     const center = box.getCenter(new T.Vector3());
     const size = box.getSize(new T.Vector3());
     const camera = new T.PerspectiveCamera(26, width / height, 0.05, 20);
@@ -2351,8 +2440,39 @@
     return url;
   }
 
+  // Ordnet das Zubehör im Vorschaubild neben oder unter dem Gerät an, je nachdem, wo mehr Platz bleibt. Das Bild ist symbolisch, die Größen passen deshalb nur ungefähr
+  function arrangePreview([main, ...rest], aspect) {
+    const put = ({ object, middle }, x, y, scale) => {
+      object.scale.setScalar(scale);
+      object.position.set(x - middle.x * scale, y - middle.y * scale, -middle.z * scale);
+      object.updateMatrixWorld(true);
+    };
+    // Bild der Höhe 1: Das Gerät bekommt die größere Hälfte
+    const wide = main.size.x / main.size.y > aspect;
+    const share = rest.length > 3 ? 0.5 : 0.6;
+    const [w, h] = wide ? [aspect, share] : [aspect * share, 1];
+    put(main, wide ? 0 : (w - aspect) / 2, wide ? (1 - h) / 2 : 0, 0.94 * Math.min(w / main.size.x, h / main.size.y));
+    const [restW, restH] = wide ? [aspect, 1 - h] : [aspect - w, 1];
+    // Gleich große Felder für alle Teile, so viele Spalten, dass sie möglichst groß werden
+    const fit = (cols) => Math.min(restW / cols, restH / Math.ceil(rest.length / cols));
+    const cols = rest.map((_, i) => i + 1).reduce((best, n) => (fit(n) > fit(best) ? n : best), 1);
+    const rows = Math.ceil(rest.length / cols);
+    rest.forEach((piece, i) => {
+      const inRow = Math.min(cols, rest.length - Math.floor(i / cols) * cols);
+      const x = ((i % cols) + 0.5 - inRow / 2) * (restW / cols) + (wide ? 0 : (aspect - restW) / 2);
+      const y = (wide ? 0.5 - h : 0.5) - (Math.floor(i / cols) + 0.5) * (restH / rows);
+      put(piece, x, y, 0.86 * Math.min(restW / cols / piece.size.x, restH / rows / piece.size.y));
+    });
+  }
+
+  // Name des Vorschaubilds: Geräte mit Zubehör haben ein eigenes, auf dem es mit zu sehen ist
+  function pictureOf({ model, parts, picture }) {
+    return picture || (parts ? `${model}-set` : model);
+  }
+
   window.Vehicle3D = {
     preview,
+    pictureOf,
     addModels,
     addVehicle,
     kit: { COLORS, DEG, coil, windings, plate, chequer, cloth, clip, rounded, loft, lettering, dot, tire, truckWheel }, // Hilfen zum Zeichnen der Geräte und Fahrzeuge

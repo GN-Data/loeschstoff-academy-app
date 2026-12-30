@@ -35,8 +35,15 @@
       id: 'LF-G4_2', name: 'Rechts', face: 'B', at: 0.06, opening: [2.82, 3.48, 1.16, 2.58], view: [3.1, 1.95, 1.4, -10],
       items: [
         { name: 'Wassersauger', count: 1, model: 'wet-vacuum-trolley',
-          info: 'Saugt Wasser vom Boden auf, das für Tauchpumpen zu flach steht. Er steht auf einer Karre mit zwei Rädern. Saugschlauch und Zubehör liegen oben in der schwarzen Wanne.',
-          rest: [3.15, 1.79, 0.36, 0, 0, 0], out: [3.1, 1.85, -0.7, 0, -25, 0] }
+          info: 'Saugt Wasser vom Boden auf, das für Tauchpumpen zu flach steht. Er steht auf einer Karre mit zwei Rädern. Saugschlauch, Handrohr, C-Schlauch und Kugelabsperrhahn liegen oben in der schwarzen Wanne. Das Saugrohr mit der Bodendüse ist hinten an der Rückwand befestigt.',
+          rest: [3.15, 1.79, 0.36, 0, 0, 0], out: [3.1, 1.85, -0.7, 0, -25, 0],
+          parts: [
+            { name: 'Saugschlauch', model: 'suction-hose-grey' },
+            { name: 'Handrohr', model: 'suction-hand-tube' },
+            { name: 'Saugrohr mit Bodendüse', model: 'suction-tube-nozzle' },
+            { name: 'C-Schlauch', model: 'c-hose-yellow' },
+            { name: 'Kugelabsperrhahn', model: 'ball-valve' }
+          ] }
       ]
     }
   ]

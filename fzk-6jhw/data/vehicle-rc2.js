@@ -77,7 +77,12 @@
       items: [
         { name: 'Zubehör für Wassersauger', count: 1, model: 'vacuum-kit',
           info: 'Metallkiste mit dem Zubehör für den Wassersauger. Darin liegen der Saugschlauch mit Handgriff, zwei Saugrohre aus Edelstahl und die Bodensaugdüse.',
-          rest: [0.85, 0.285, 0.13, 0, 0, 0], out: [0.85, 0.36, -0.5, 0, -24, 0] }
+          rest: [0.85, 0.285, 0.13, 0, 0, 0], out: [0.85, 0.36, -0.5, 0, -24, 0],
+          parts: [
+            { name: 'Saugschlauch mit Handgriff', model: 'suction-hose-black' },
+            { name: 'Saugrohr', count: 2, model: 'suction-tubes-2' },
+            { name: 'Bodensaugdüse', model: 'floor-nozzle' }
+          ] }
       ]
     },
     {

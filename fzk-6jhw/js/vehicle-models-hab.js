@@ -390,30 +390,27 @@
     },
 
     // Zubehör der Säge: Flasche Kettenöl, Karton mit Ersatzkette, orange Tasche mit Schlüssel
-    'electric-chainsaw-content'(target) {
-      const b = target.empty();
-      const slab = (w, d, y) => rounded([[-w / 2, -d / 2], [w / 2, -d / 2], [w / 2, d / 2], [-w / 2, d / 2]], 0.02).map(([x, z]) => [x - 0.24, y, z]);
+    'chain-oil'(b) {
+      const slab = (w, d, y) => rounded([[-w / 2, -d / 2], [w / 2, -d / 2], [w / 2, d / 2], [-w / 2, d / 2]], 0.02).map(([x, z]) => [x, y, z]);
       loft(b, [slab(0.11, 0.07, -0.1), slab(0.115, 0.075, -0.09), slab(0.115, 0.075, 0.05), slab(0.05, 0.045, 0.09)], COLORS.grey);
-      b.cyl(0.027, 0.035, DARK, [-0.24, 0.105, 0], [90, 0, 0]).box(0.085, 0.09, 0.003, COLORS.white, [-0.24, -0.02, 0.038]).box(0.085, 0.022, 0.004, ORANGE, [-0.24, 0.015, 0.038]);
-      b.box(0.12, 0.13, 0.045, 0xe6dcc3, [-0.07, -0.035, 0]).box(0.12, 0.03, 0.047, ORANGE, [-0.07, 0.015, 0]);
-      for (let i = 0; i < 6; i++) b.cyl(0.006, 0.003, COLORS.grey, [-0.115 + i * 0.018, -0.045, 0.0235], undefined, { seg: 8 });
-      plate(b, rounded([[-0.12, -0.1], [0.12, -0.1], [0.12, 0.08], [-0.12, 0.08]], 0.04), 0.014, ORANGE, [0.16, 0, 0]);
-      b.box(0.02, 0.19, 0.017, DARK, [0.18, -0.01, 0]).box(0.24, 0.008, 0.016, DARK, [0.16, -0.094, 0]);
-      b.cyl(0.006, 0.14, COLORS.steel, [0.1, 0, 0.014], [90, 0, 0]).cyl(0.013, 0.07, COLORS.steel, [0.1, -0.07, 0.016], [0, 90, 0]);
-      target.merge(b, [0.02, -0.3, 0]); // unter der Säge
+      b.cyl(0.027, 0.035, DARK, [0, 0.105, 0], [90, 0, 0]).box(0.085, 0.09, 0.003, COLORS.white, [0, -0.02, 0.038]).box(0.085, 0.022, 0.004, ORANGE, [0, 0.015, 0.038]);
+    },
+    'chain-box'(b) {
+      b.box(0.12, 0.13, 0.045, 0xe6dcc3, [0, 0, 0]).box(0.12, 0.03, 0.047, ORANGE, [0, 0.05, 0]);
+      for (let i = 0; i < 6; i++) b.cyl(0.006, 0.003, COLORS.grey, [-0.045 + i * 0.018, -0.01, 0.0235], undefined, { seg: 8 });
+    },
+    'saw-tool-pouch'(b) {
+      plate(b, rounded([[-0.12, -0.1], [0.12, -0.1], [0.12, 0.08], [-0.12, 0.08]], 0.04), 0.014, ORANGE, [0, 0, 0]);
+      b.box(0.02, 0.19, 0.017, DARK, [0.02, -0.01, 0]).box(0.24, 0.008, 0.016, DARK, [0, -0.094, 0]);
+      b.cyl(0.006, 0.14, COLORS.steel, [-0.06, 0, 0.014], [90, 0, 0]).cyl(0.013, 0.07, COLORS.steel, [-0.06, -0.07, 0.016], [0, 90, 0]);
     },
 
-    // Zwei rote Taschen mit Höhensicherungsgeräten; im Vorschaubild ein Gerät
-    'fall-arresters-2'(b, preview = false) {
-      if (preview) { fallArrester(b, 0); return; }
+    // Zwei rote Taschen der Höhensicherungsgeräte
+    'fall-arresters-2'(b) {
       rollBag(b, -0.115, 4);
       rollBag(b, 0.115, -5);
     },
-    'fall-arresters-content'(b) {
-      const part = b.empty();
-      for (const x of [-0.12, 0.12]) fallArrester(part, x);
-      b.merge(part, [0, -0.36, 0.05]); // unter den Taschen
-    },
+    'fall-arresters-pair'(b) { for (const x of [-0.14, 0.14]) fallArrester(b, x); },
 
     // ---------- Kiste 4 ----------
 

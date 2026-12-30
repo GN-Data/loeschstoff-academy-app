@@ -16,6 +16,7 @@
   const CANVAS = 0xe9e3d2;
   const STRAP = 0x2456c8; // blaue Haltegurte
   const TOOL_BLUE = 0x2d5f86;
+  const MACHINE = 0xe2452a; // Gehäuse des Akkuschraubers
   const HOSE = 0xece6d6;
   const PURPLE = 0xa8328f; // Kennzeichnung der Kupplungen
   const GREEN = 0x1f8a4c;
@@ -205,8 +206,8 @@
   // Akkuschrauber, steht auf dem Akku, Bohrfutter nach +x
   function drill(b, p, turn = [0, 0, 0]) {
     part(b, p, turn, (g) => {
-      g.cyl(0.032, 0.13, TOOL_BLUE, [0, 0.1, 0], [0, 90, 0]).cyl(0.026, 0.05, DARK, [0.09, 0.1, 0], [0, 90, 0], { front: 0.018 }).cyl(0.006, 0.05, COLORS.steel, [0.135, 0.1, 0], [0, 90, 0]);
-      plate(g, rounded([[-0.03, -0.03], [0.012, -0.03], [0.03, 0.085], [-0.02, 0.085]], 0.01), 0.036, TOOL_BLUE);
+      g.cyl(0.032, 0.13, MACHINE, [0, 0.1, 0], [0, 90, 0]).cyl(0.026, 0.05, DARK, [0.09, 0.1, 0], [0, 90, 0], { front: 0.018 }).cyl(0.006, 0.05, COLORS.steel, [0.135, 0.1, 0], [0, 90, 0]);
+      plate(g, rounded([[-0.03, -0.03], [0.012, -0.03], [0.03, 0.085], [-0.02, 0.085]], 0.01), 0.036, MACHINE);
       g.box(0.1, 0.045, 0.065, DARK, [0, -0.045, 0]).box(0.012, 0.028, 0.012, RED, [0.026, 0.055, 0]);
     });
   }
@@ -281,6 +282,9 @@
       for (const k of [0.3, 0.55, 0.8]) g.tube(Array.from({ length: 7 }, (_, i) => { const a = i * 30 * DEG; return [Math.cos(a) * w * k * 0.5, 0.102, d / 2 - Math.sin(a) * d * k]; }), 0.0012, 0x8a5f36);
     });
   }
+
+  // Schäkel des Abschleppseils mit Bolzen
+  const towShackle = (s) => s.tube([[-0.03, -0.035, 0], [-0.034, 0.02, 0], [0, 0.055, 0], [0.034, 0.02, 0], [0.03, -0.035, 0]], 0.013, STEEL_DARK).cyl(0.012, 0.1, COLORS.steel, [0, -0.035, 0], [0, 90, 0]).cyl(0.018, 0.012, COLORS.grey, [0.052, -0.035, 0], [0, 90, 0], { seg: 6 }).ring(0.013, 0.004, COLORS.yellow, [-0.034, 0.02, 0], [90, 0, 0]);
 
   // ---------- Geräte G3, G5 und Klappfach ----------
 
@@ -479,14 +483,14 @@
     },
 
     // Vakuummatratze im orangen Packsack, oben zugebunden, dahinter die Handpumpe mit Schlauch; steht entlang y
-    'vacuum-mattress'(b, preview = false) {
+    'vacuum-mattress'(b) {
       sack(b, [[-0.36, 0.2, 0.09], [-0.34, 0.24, 0.115], [-0.1, 0.25, 0.13], [0.15, 0.245, 0.125], [0.26, 0.21, 0.11], [0.31, 0.1, 0.06], [0.335, 0.07, 0.045], [0.37, 0.12, 0.08], [0.395, 0.1, 0.06]], ORANGE);
       for (const [x, y, u, v] of [[-0.15, 0.24, -0.05, 0.3], [0, 0.2, 0.0, 0.3], [0.14, 0.22, 0.05, 0.3], [-0.2, -0.1, -0.1, 0.05], [0.18, -0.2, 0.08, -0.05]]) b.line([x, y, 0.125], [u, v, y > 0.1 ? 0.06 : 0.135], 0xb8430c);
       b.tube([[0.07, 0.335, 0.03], [0.2, 0.31, 0.05], [0.26, 0.15, 0.03], [0.27, -0.1, 0.01], [0.24, -0.33, 0.02]], 0.009, 0xd9520c);
       b.ring(0.06, 0.008, 0xd9520c, [0, 0.325, 0], [90, 0, 0]);
-      if (preview) part(b, [0.46, -0.08, 0.05], [0, 0, 0], footPump);
-      else part(b, [-0.02, -0.05, -0.17], [0, 180, 0], footPump);
+      part(b, [-0.02, -0.05, -0.17], [0, 180, 0], footPump);
     },
+    'hand-pump': footPump,
 
     // Platzhalter Flaschenzugsatz: gelbe Reisetasche mit schwarzen Kanten und Gurten, lang entlang x
     'pulley-kit-bag'(b) {
@@ -564,21 +568,15 @@
 
     'door-case-tools': (b, preview = false) => part(b, [0, 0, 0], preview ? [38, -16, 0] : [0, 0, 0], (g) => hardCase(g, 0.57, 0.17, 0.44)),
 
-    // Koffer mit den Maschinen; im Vorschaubild steht der Inhalt davor
-    'door-case-machine'(b, preview = false) {
-      if (!preview) { hardCase(b, 0.5, 0.15, 0.38); return; }
-      part(b, [0, 0, 0], [68, 0, 0], (g) => hardCase(g, 0.5, 0.15, 0.38));
-      drill(b, [-0.13, -0.18, 0.24]);
-      millingTool(b, [0.13, -0.2, 0.22]);
-    },
+    'door-case-machine': (b, preview = false) => part(b, [0, 0, 0], preview ? [38, -16, 0] : [0, 0, 0], (g) => hardCase(g, 0.5, 0.15, 0.38)),
 
-    // Inhalt des Koffers: Akkuschrauber, Handfräse und Einspannvorrichtung zum Ziehen von Schließzylindern
-    'door-machine-content'(b) {
-      drill(b, [-0.24, 0.02, 0]);
-      millingTool(b, [0.12, 0.13, 0]);
-      b.box(0.2, 0.03, 0.03, COLORS.steel, [0.12, -0.02, 0]).cyl(0.012, 0.16, COLORS.grey, [0.12, -0.06, 0], [90, 0, 0]).cyl(0.016, 0.02, DARK, [0.12, 0.03, 0], [90, 0, 0], { seg: 6 });
-      for (const x of [0.045, 0.195]) b.cyl(0.009, 0.1, COLORS.steel, [x, -0.07, 0], [90, 0, 0]);
-      b.box(0.17, 0.018, 0.035, COLORS.grey, [0.12, -0.13, 0]);
+    // Inhalt des zweiten Koffers: Akkuschrauber, Handfräse und Einspannvorrichtung zum Ziehen von Schließzylindern
+    'cordless-drill': (b) => drill(b, [0, -0.03, 0]),
+    'milling-tool': (b) => millingTool(b, [0, 0, 0]),
+    'cylinder-puller'(b) {
+      b.box(0.2, 0.03, 0.03, COLORS.steel, [0, 0.05, 0]).cyl(0.012, 0.16, COLORS.grey, [0, 0.01, 0], [90, 0, 0]).cyl(0.016, 0.02, DARK, [0, 0.1, 0], [90, 0, 0], { seg: 6 });
+      for (const x of [-0.075, 0.075]) b.cyl(0.009, 0.1, COLORS.steel, [x, 0, 0], [90, 0, 0]);
+      b.box(0.17, 0.018, 0.035, COLORS.grey, [0, -0.06, 0]);
     },
 
     // Vorschlaghammer: Holzstiel, eckiger Stahlkopf oben
@@ -603,6 +601,11 @@
       });
     },
 
+    // Was am Schlauchpaket angekuppelt ist, und die Tasche einer Fluchthaube
+    'manifold-c-cc': (b) => manifoldC(b, [0, 0, 0], [70, 0, 0]),
+    'hollow-nozzle-red': (b) => hollowNozzle(b, [0, 0, 0], [0, -14, 0], { head: RED, lever: RED }),
+    'escape-hood-pouch': (b) => part(b, [0, 0, 0], [70, 0, 0], (g) => hoodPouch(g, [0, 0, 0])),
+
     // Zehn dunkle Absperrstangen, eng gebündelt entlang y; im Vorschaubild drei kürzere
     'barrier-stakes-iron-10'(b, preview = false) {
       if (preview) for (const x of [-0.1, 0, 0.1]) ironStake(b, x, 0, 0.7, 0);
@@ -616,11 +619,13 @@
         for (const [r, y] of [[0.145, 0.05], [0.13, 0.075], [0.15, 0.1]]) g.ring(r, 0.012, COLORS.grey, [-0.06, y, 0], [90, 0, 0]);
         g.tube([[0.08, 0.1, 0.02], [0.14, 0.12, 0.03], [0.17, 0.125, 0.0], [0.14, 0.12, -0.03], [0.08, 0.1, -0.02]], 0.011, COLORS.grey);
         for (const z of [-0.09, 0.1]) {
-          part(g, [0.16, 0.1, z], [-60, 0, 12], (s) => s.tube([[-0.03, -0.035, 0], [-0.034, 0.02, 0], [0, 0.055, 0], [0.034, 0.02, 0], [0.03, -0.035, 0]], 0.013, STEEL_DARK).cyl(0.012, 0.1, COLORS.steel, [0, -0.035, 0], [0, 90, 0]).cyl(0.018, 0.012, COLORS.grey, [0.052, -0.035, 0], [0, 90, 0], { seg: 6 }).ring(0.013, 0.004, COLORS.yellow, [-0.034, 0.02, 0], [90, 0, 0]));
+          part(g, [0.16, 0.1, z], [-60, 0, 12], towShackle);
         }
         g.tube([[-0.07, 0.05, 0.176], [-0.068, 0.05, 0.215], [0.068, 0.05, 0.215], [0.07, 0.05, 0.176]], 0.009, DARK);
       });
     },
+
+    'tow-shackles-2'(b) { for (const x of [-0.08, 0.08]) part(b, [x, 0, 0], [0, 0, 0], towShackle); },
 
     // ---------- G1, unten ----------
 
@@ -755,7 +760,7 @@
       for (const [x, u] of [[-0.09, -0.12], [0.02, 0.04], [0.1, 0.07]]) b.line([x, 0.3, 0.16], [u, 0.18, 0.195], 0xb8430c).line([x, -0.3, 0.19], [u, -0.35, 0.185], 0xb8430c);
     },
 
-    // Zwei Rauchschutzvorhänge in einer gemeinsamen roten Tasche: zwei Hälften, hinten am Rücken zusammengenäht wie ein Buch, steht hochkant entlang y; im Vorschaubild mit dem entfalteten Vorhang
+    // Zwei Rauchschutzvorhänge in einer gemeinsamen roten Tasche: zwei Hälften, hinten am Rücken zusammengenäht wie ein Buch, steht hochkant entlang y; im Vorschaubild eine Hälfte
     'smoke-curtains-2'(b, preview = false) {
       // Eine Hälfte ab dem Rücken bei x = 0 nach außen, Klappe mit Reißverschluss auf der Seite +z
       const half = (g, s) => {
@@ -766,9 +771,7 @@
         g.box(0.1, 0.05, 0.004, COLORS.white, [s * 0.18, -0.4, 0.038]);
       };
       if (preview) {
-        // Entfalteter Vorhang, davor eine Hälfte der Tasche
-        smokeCurtain(b);
-        part(b, [-0.52, -0.42, 0.3], [-6, 24, 4], (g) => half(g, 1));
+        part(b, [0, 0, 0], [-6, 24, 4], (g) => half(g, 1));
         return;
       }
       // Zugeklappt: Rücken hinten, beide Hälften nach vorn, außen die Klappen
@@ -781,8 +784,8 @@
       band(b, [[-0.05, 0.36, 0.08], [-0.03, 0.46, 0.1], [0.02, 0.49, 0.09], [0.05, 0.42, 0.06]], 0.035, 0.006, DARK, [0, 0, 1]);
     },
 
-    // Entfalteter Rauchschutzvorhang links neben der Tasche
-    'smoke-curtain-content': (b) => part(b, [-0.8, 0.05, 0], [0, 0, 0], smokeCurtain),
+    // Entfalteter Rauchschutzvorhang
+    'smoke-curtain-open': (b) => smokeCurtain(b),
 
     // ---------- G5 ----------
 
@@ -852,15 +855,6 @@
         recessedGrip(g, [0, h - 0.09, d / 2 + 0.01]);
         beltFront(g, -w / 2 - 0.01, w / 2 + 0.01, 0.14, d / 2 + 0.014);
       });
-    },
-
-    // Inhalt der Kiste: Tauchpumpe, B-Schlauch, Kabel mit Personenschutzschalter und Kantenschutz
-    'pump-crate-content'(b) {
-      b.model('submersible-pump-large', [-0.34, 0, 0]);
-      part(b, [0.02, 0.08, 0], [0, 0, 0], (g) => hoseRoll(g, 0.14, 0.1, NEON, 0.062));
-      b.tube(coil(0.1, 0.075, 4, 0.05).map(([x, y, z]) => [x + 0.34, y + 0.1, z]), 0.008, COLORS.black);
-      b.box(0.07, 0.11, 0.045, COLORS.yellow, [0.3, -0.09, 0]).box(0.04, 0.03, 0.004, DARK, [0.3, -0.07, 0.024]).cyl(0.03, 0.07, RED, [0.42, -0.08, 0], [0, 90, 0]);
-      for (const y of [-0.155, -0.12]) plate(b, [[-0.13, -0.012], [0.13, -0.012], [0.13, 0.012], [-0.13, 0.012]], 0.09, y < -0.13 ? DARK : 0x59636f, [0.0, y, 0]);
     },
 
     // Vier Schlauchtragekörbe hintereinander, Breite entlang x; im Vorschaubild einer

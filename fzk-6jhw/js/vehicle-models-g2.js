@@ -209,7 +209,7 @@
     },
 
     // Abstützsystem in langer gelber Tasche mit schwarzen Seiten und Trageband
-    'support-bag'(b, preview = false) {
+    'support-bag'(b) {
       for (const [x, z] of [[0.015, -0.052], [-0.015, 0.052]]) {
         const bag = b.empty();
         bag.box(0.23, 0.98, 0.07, COLORS.black, [0, 0, 0]).box(0.2, 0.96, 0.014, COLORS.yellow, [0, 0, 0.04]).box(0.2, 0.96, 0.014, COLORS.yellow, [0, 0, -0.04]);
@@ -219,26 +219,27 @@
       }
       // Trageschlaufe der oberen Tasche
       b.tube([[-0.06, 0.2, 0.1], [-0.06, 0.1, 0.13], [-0.06, -0.04, 0.145], [-0.06, -0.18, 0.13], [-0.06, -0.28, 0.1]], 0.011, COLORS.black);
-      if (preview) b.model('support-content', [0, 0, 0]);
     },
 
-    // Inhalt der Stab-Fast-Taschen: drei Stützen, Sicherungskeil und Hakenmesser
-    'support-content'(b) {
+    // Teile der Stab-Fast-Taschen: drei Stützen, Sicherungskeil und Hakenmesser
+    'support-struts-3'(b) {
       [0xcdc2a0, 0x3fae62, 0x3b86b8].forEach((color, i) => {
         const part = b.empty();
         strut(part, color);
-        b.merge(part, [0.3 + i * 0.22, 0, 0.05], [0, 0, 0]);
+        b.merge(part, [(i - 1) * 0.2, 0, 0], [0, 0, 0]);
       });
-      // Sicherungskeil, zusammengeklappt: schwarzes Profil mit Metallblock und Gabel
-      b.box(0.075, 0.42, 0.05, DARK, [0.93, 0.18, 0.05]).box(0.08, 0.1, 0.06, COLORS.grey, [0.93, -0.06, 0.05]).box(0.06, 0.05, 0.03, COLORS.black, [0.93, 0.4, 0.05]);
-      for (const s of [-1, 1]) b.box(0.013, 0.08, 0.05, COLORS.steel, [0.93 + s * 0.033, 0.42, 0.05]);
-      b.cyl(0.008, 0.08, COLORS.steel, [0.93, 0.44, 0.05], [0, 90, 0], { seg: 10 });
-      // Hakenmesser: gelbes Rohr, rote Spitze und schwarzer Bügel mit Zähnen
-      const pry = b.empty();
-      pry.cyl(0.012, 0.42, COLORS.yellow, [0, -0.02, 0], [90, 0, 0], { seg: 14 }).box(0.03, 0.07, 0.02, COLORS.yellow, [0, 0.2, 0]).box(0.02, 0.012, 0.03, COLORS.yellow, [-0.01, -0.232, 0]);
-      plate(pry, [[-0.012, 0.22], [0.014, 0.22], [0.02, 0.3], [0.004, 0.285], [-0.012, 0.28]], 0.012, COLORS.red, [0, 0, 0]);
-      pry.tube([[0, 0.215, 0.012], [0.05, 0.19, 0.012], [0.082, 0.13, 0.012], [0.082, 0.07, 0.012]], 0.011, COLORS.black).box(0.03, 0.035, 0.02, COLORS.black, [0.072, 0.055, 0.012], [0, 0, 20]).cyl(0.007, 0.03, COLORS.steel, [0, 0.215, 0.01], undefined, { seg: 10 });
-      b.merge(pry, [1.04, 0.13, 0.05], [0, 0, 0]);
+    },
+    // Zusammengeklappt: schwarzes Profil mit Metallblock und Gabel
+    'support-wedge'(b) {
+      b.box(0.075, 0.42, 0.05, DARK, [0, 0, 0]).box(0.08, 0.1, 0.06, COLORS.grey, [0, -0.24, 0]).box(0.06, 0.05, 0.03, COLORS.black, [0, 0.22, 0]);
+      for (const s of [-1, 1]) b.box(0.013, 0.08, 0.05, COLORS.steel, [s * 0.033, 0.24, 0]);
+      b.cyl(0.008, 0.08, COLORS.steel, [0, 0.26, 0], [0, 90, 0], { seg: 10 });
+    },
+    // Gelbes Rohr, rote Spitze und schwarzer Bügel mit Zähnen
+    'hook-knife'(b) {
+      b.cyl(0.012, 0.42, COLORS.yellow, [0, -0.02, 0], [90, 0, 0], { seg: 14 }).box(0.03, 0.07, 0.02, COLORS.yellow, [0, 0.2, 0]).box(0.02, 0.012, 0.03, COLORS.yellow, [-0.01, -0.232, 0]);
+      plate(b, [[-0.012, 0.22], [0.014, 0.22], [0.02, 0.3], [0.004, 0.285], [-0.012, 0.28]], 0.012, COLORS.red, [0, 0, 0]);
+      b.tube([[0, 0.215, 0.012], [0.05, 0.19, 0.012], [0.082, 0.13, 0.012], [0.082, 0.07, 0.012]], 0.011, COLORS.black).box(0.03, 0.035, 0.02, COLORS.black, [0.072, 0.055, 0.012], [0, 0, 20]).cyl(0.007, 0.03, COLORS.steel, [0, 0.215, 0.01], undefined, { seg: 10 });
     },
 
     // Vier Feuerpatschen; im Vorschaubild eine

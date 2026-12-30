@@ -64,7 +64,11 @@
         { name: 'Stab-Fast-System', count: 1, model: 'support-bag',
           info: 'Stützen zum Stabilisieren, zum Beispiel für ein verunfalltes Fahrzeug. In den beiden gelben Taschen liegen drei Standardstützen, ein Sicherungskeil und ein Hakenmesser.',
           rest: [0.21, 0.8, 0.57, -90, 0, 0], out: [-0.42, 1.2, -0.35, 0, 0, 0],
-          content: { model: 'support-content', out: [0.12, 1.2, -1.2, 0, 0, 0], view: [0.62, 1.2, 1.05, 4] } },
+          parts: [
+            { name: 'Standardstütze', count: 3, model: 'support-struts-3' },
+            { name: 'Sicherungskeil', model: 'support-wedge' },
+            { name: 'Hakenmesser', model: 'hook-knife' }
+          ] },
         { name: 'Feuerpatsche mit Stiel', count: 4, model: 'fire-beaters',
           info: 'Zum Ausschlagen von kleinen Bodenfeuern, zum Beispiel bei einem Wiesenbrand.',
           rest: [0.62, 0.731, 0.565, -90, 0, 0], out: [-0.1, 1.2, -0.35, 0, 0, 0] },
@@ -98,8 +102,12 @@
       id: 'G2_5', name: 'Rechts, oberer Halter', face: 'A', opening: [0.97, 1.24, 0.82, 1.0], view: [1.0, 0.95, 0.75, 17],
       items: [
         { name: 'Teleskop-Dreibeinstativ 4,7 m', count: 1, model: 'tripod-single',
-          info: 'Standfuß für Beleuchtung. Die drei Beine ganz spreizen, die Mitte lässt sich nach oben ausziehen. So leuchtet das Licht von oben und blendet weniger. Das Stativ wird immer abgespannt.',
-          rest: [1.105, 0.9, 0.56, 90, 0, 0], out: [1.0, 0.95, -0.45, 0, 0, 0] }
+          info: 'Standfuß für Beleuchtung. Die drei Beine ganz spreizen, die Mitte lässt sich nach oben ausziehen. So leuchtet das Licht von oben und blendet weniger. Das Stativ wird immer abgespannt. Dafür sind drei Seile und Erdnägel dabei.',
+          rest: [1.105, 0.9, 0.56, 90, 0, 0], out: [1.0, 0.95, -0.45, 0, 0, 0],
+          parts: [
+            { name: 'Abspannseil', count: 3, model: 'guy-ropes-3' },
+            { name: 'Erdnagel', count: 3, model: 'ground-pegs-3' }
+          ] }
       ]
     },
     {
@@ -108,7 +116,7 @@
         { name: 'Faltsignal „Feuerwehr“', count: 2, model: 'folded-signs',
           info: 'Zusammenklappbares Warnzeichen. Es wird aufgestellt und warnt den Verkehr vor der Einsatzstelle.',
           rest: [1.105, 0.74, 0.47, -90, 0, 0], out: [1.0, 0.9, -0.35, 0, 0, 0],
-          content: { model: 'folding-sign-content', out: [0.2, 1.0, -0.9, 0, 0, 0], view: [0.66, 1.02, 0.95, 4] } }
+          parts: [{ name: 'Faltsignal aufgestellt', model: 'folding-sign-open' }] }
       ]
     },
     {

@@ -20,7 +20,11 @@
         { name: 'Kettensäge elektrisch', count: 1, model: 'electric-chainsaw',
           info: 'Motorsäge mit Elektromotor, zum Beispiel zum Sägen aus dem Korb. Den Strom liefert der Stromerzeuger. Dabei sind Kettenöl, eine Ersatzkette und das Werkzeug. Nur mit Schnittschutzkleidung und Helm benutzen.',
           rest: [0.27, 0.68, 0.47, 0, 90, 0], out: [0.14, 1.24, -0.5, 0, -10, 0],
-          content: { model: 'electric-chainsaw-content', out: [0.5, 1.2, -1.0, 0, 0, 0], view: [0.5, 1.08, 0.8, 4] } },
+          parts: [
+            { name: 'Kettenöl', model: 'chain-oil' },
+            { name: 'Ersatzkette', model: 'chain-box' },
+            { name: 'Werkzeug', model: 'saw-tool-pouch' }
+          ] },
         { name: 'Schnittschutzjacke XXL', count: 1, model: 'saw-jacket',
           info: 'Gehört zur Schutzkleidung für Arbeiten mit der Kettensäge.',
           rest: [0.265, 0.77, 0.6, 0, 0, 0], out: [0.86, 1.14, -0.5, 25, -12, 0] },
@@ -52,7 +56,9 @@
         { name: 'Höhensicherungsgerät', count: 2, model: 'fall-arresters-2',
           info: 'Sichert Personen im Korb gegen Absturz. Das Gurtband läuft bei Bewegungen mit und blockiert bei einem Sturz. Jedes Gerät liegt in einer roten Tasche.',
           rest: [1.22, 0.67, 0.33, 0, 0, 0], out: [1.2, 1.12, -0.5, 30, 14, 0],
-          content: { model: 'fall-arresters-content', out: [1.0, 1.25, -1.0, 0, 0, 0], view: [1.0, 1.05, 0.9, -4] } }
+          parts: [
+            { name: 'Höhensicherungsgerät', count: 2, model: 'fall-arresters-pair' }
+          ] }
       ]
     },
     {
@@ -60,10 +66,16 @@
       items: [
         { name: 'Verteiler B-CBC mit Handrädern', count: 1, model: 'manifold-wheels',
           info: 'Teilt eine B-Leitung auf drei Abgänge auf: zweimal C und einmal B. Mit den Handrädern werden die Abgänge einzeln geöffnet. Am B-Abgang sitzt ein Übergangsstück auf C.',
-          rest: [0.68, 0.11, 0.27, 0, 0, 0], out: [0.25, 0.95, -0.5, 45, 0, 0] },
+          rest: [0.68, 0.11, 0.27, 0, 0, 0], out: [0.25, 0.95, -0.5, 45, 0, 0],
+          parts: [
+            { name: 'Übergangsstück B-C', model: 'adapter-b-c' }
+          ] },
         { name: 'Verteiler B-CBC mit Kugelhähnen', count: 1, model: 'manifold-levers',
           info: 'Teilt eine B-Leitung auf drei Abgänge auf: zweimal C und einmal B. Die Hebel öffnen und schließen die Abgänge. Am B-Abgang sitzt ein Übergangsstück auf C.',
-          rest: [0.7, 0.11, 0.62, 0, 0, 0], out: [0.76, 0.7, -0.5, 45, 0, 0] },
+          rest: [0.7, 0.11, 0.62, 0, 0, 0], out: [0.76, 0.7, -0.5, 45, 0, 0],
+          parts: [
+            { name: 'Übergangsstück B-C', model: 'adapter-b-c' }
+          ] },
         { name: 'Rückflussverhinderer', count: 1, model: 'check-valve',
           info: 'Verhindert, dass Löschwasser in das Trinkwassernetz zurückfließt. Der Pfeil zeigt die Fließrichtung.',
           rest: [0.9, 0.17, 0.57, 0, 0, 0], out: [1.28, 0.95, -0.5, 0, 0, 0] },

@@ -57,7 +57,12 @@
           rest: [0.91, 0.895, 0.27, 0, 0, 0], out: [0.64, 1.05, -0.5, 28, 14, 0] },
         { name: 'Defibrillator mit Ersatzakku', count: 1, model: 'defibrillator',
           info: 'Für eine Person mit Herz-Kreislauf-Stillstand. Das Gerät prüft den Herzrhythmus, gibt Anweisungen und bei Bedarf einen Schock ab. Akku, Elektroden und Elektroden für Kinder sind dabei. Der Ersatzakku steckt in der länglichen schwarzen Tasche, die hinten fest am Trageriemen hängt.',
-          rest: [1.27, 0.937, 0.27, 0, 0, 0], out: [1.13, 1.06, -0.5, 0, 14, 0] }
+          rest: [1.27, 0.937, 0.27, 0, 0, 0], out: [1.13, 1.06, -0.5, 0, 14, 0],
+          parts: [
+            { name: 'Elektroden', model: 'electrodes-adult' },
+            { name: 'Elektroden für Kinder', model: 'electrodes-child' },
+            { name: 'Akku', count: 2, model: 'defibrillator-batteries-2' }
+          ] }
       ]
     },
     {

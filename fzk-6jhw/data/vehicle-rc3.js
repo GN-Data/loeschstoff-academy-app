@@ -83,7 +83,7 @@
         { name: 'Faltsignal „Feuerwehr“', count: 2, model: 'folding-signs',
           info: 'Zusammenklappbares Warnzeichen. Es wird aufgestellt und warnt den Verkehr vor der Einsatzstelle.',
           rest: [0.4, 0.51, 0.12, 0, 0, 0], out: [0.8, 0.5, -0.36, 0, 50, 0],
-          content: { model: 'folding-sign-wide-content', out: [0, 0.75, -0.7, 0, 0, 0], view: [0.45, 0.78, 1.0, 4] } },
+          parts: [{ name: 'Faltsignal aufgestellt', model: 'folding-sign-open' }] },
         { name: 'Streuwagen', count: 1, model: 'spreader',
           info: 'Verteilt das Bindemittel beim Schieben gleichmäßig auf einer größeren Fläche. Mit dem Hebel am Griff wird die Öffnung unten im Behälter bedient.',
           rest: [0.4, 0.655, 0.27, 205, 0, 0], out: [0.82, 1.2, -0.4, 0, 24, 0] },

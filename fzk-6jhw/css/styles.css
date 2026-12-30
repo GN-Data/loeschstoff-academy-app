@@ -1823,6 +1823,12 @@ body.vehicle-open { overflow: hidden; }
 
 .vehicle-callout.marked { background: #FFD84A; }
 
+/* Namen des Zubehörs sind kleiner, damit auf dem Handy viele nebeneinander passen */
+.vehicle-callout-part { max-width: 112px; padding: 1px 6px; border-width: 1.5px; font-size: 0.68rem; line-height: 1.15; hyphens: auto; overflow-wrap: break-word; }
+/* Viele Teile auf schmaler Bühne: kleinere Namen, damit die Teile selbst erkennbar bleiben */
+.vehicle-callouts-dense .vehicle-callout { max-width: 104px; padding: 0 4px; border-width: 1px; font-size: 0.6rem; line-height: 1.1; }
+.vehicle-callouts-dense .vehicle-callout-part { max-width: 72px; }
+
 .vehicle-panel {
   flex: 0 0 auto;
   max-height: 40%;
@@ -1873,6 +1879,9 @@ body.vehicle-open { overflow: hidden; }
 .vehicle-name { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex: 1; min-width: 0; min-height: 48px; padding: 6px 10px; border: 0; background: none; color: var(--text-main); font: inherit; font-size: 0.9rem; font-weight: 700; line-height: 1.25; text-align: left; overflow-wrap: anywhere; cursor: pointer; touch-action: manipulation; }
 .vehicle-thumb:focus-visible, .vehicle-name:focus-visible { outline-offset: -3px; }
 .vehicle-list .explanation-box { margin: 6px 0 0; }
+.vehicle-parts-title { margin: 10px 2px 6px; font-size: 0.86rem; }
+.vehicle-parts { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap: 6px; margin: 0; padding: 0; list-style: none; }
+.vehicle-entry.active .vehicle-parts .vehicle-row:not(.active) { border-color: var(--vehicle-line); }
 .vehicle-count { flex: none; padding: 2px 9px; border: 1px solid var(--border-color); border-radius: 99px; background: var(--bg-card); font-size: 0.8rem; font-weight: 800; }
 .vehicle-area-title { flex: 1; color: var(--text-main); font-size: 0.9rem; font-weight: 700; }
 .vehicle-places { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 8px; }

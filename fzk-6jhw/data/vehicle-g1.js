@@ -68,8 +68,14 @@
       id: 'G1_5', name: 'Schwenkwand hinten unten', face: 'C', at: 0.74, box: 0.34, swing: true, opening: [1.2, 2.02, 0.74, 1.02], view: [1.61, 0.98, 0.76, 20],
       items: [
         { name: 'Kettensäge', count: 1, model: 'chainsaw',
-          info: 'Motorsäge mit Benzinmotor zum Sägen von Holz. Nur mit Schnittschutzkleidung und Helm benutzen.',
-          rest: [1.656, 0.872, 0.975, 0, 0, 0], out: [1.42, 1.28, 0.35, 0, 0, 0] },
+          info: 'Motorsäge mit Benzinmotor zum Sägen von Holz. Nur mit Schnittschutzkleidung und Helm benutzen. Dabei sind Werkzeug, eine Ersatzkette, zwei Alukeile und ein Ausgießer.',
+          rest: [1.656, 0.872, 0.975, 0, 0, 0], out: [1.42, 1.28, 0.35, 0, 0, 0],
+          parts: [
+            { name: 'Werkzeug', model: 'saw-tool-pouch' },
+            { name: 'Ersatzkette', model: 'chain-box' },
+            { name: 'Alukeil', count: 2, model: 'felling-wedges-alu-2' },
+            { name: 'Ausgießer', model: 'combi-spout' }
+          ] },
         { name: 'Kombikanister Kettensäge', count: 1, model: 'combi-can',
           info: 'Zwei Kammern in einem Kanister: Kraftstoff und Öl für die Sägekette.',
           rest: [1.366, 0.88, 0.857, 0, 0, 0], out: [1.98, 0.95, 0.35, 0, 0, 0] },
@@ -120,19 +126,51 @@
         { name: 'Hebekissen-Set', count: 1, model: 'lifting-bag-kit',
           info: 'Hebt schwere Lasten mit Druckluft an. In der Rolltasche liegen zwei Hebekissen mit 14 t und eins mit 5,7 t, Druckminderer, Doppel-Steuerorgan (12,4 bar), ein schwarzer Verbindungsschlauch vom Druckminderer zum Steuerorgan und zwei Füllschläuche in Gelb und Rot.',
           rest: [0.19, 1.2, 0.93, 0, -90, 0], out: [0.1, 1.08, -0.4, 0, -55, 0],
-          content: { model: 'lifting-bag-content', out: [0.28, 1.42, -1.5, 0, 0, 0], view: [0.62, 1.22, 1.05, -4] } },
+          parts: [
+            { name: 'Hebekissen 14 t', count: 2, model: 'lifting-bags-large-2' },
+            { name: 'Hebekissen 5,7 t', model: 'lifting-bag-small' },
+            { name: 'Steuerorgan', model: 'lifting-bag-controller' },
+            { name: 'Druckminderer', model: 'pressure-regulator' },
+            { name: 'Verbindungsschlauch schwarz', model: 'air-hose-black' },
+            { name: 'Füllschlauch gelb', model: 'air-hose-yellow' },
+            { name: 'Füllschlauch rot', model: 'air-hose-red' }
+          ] },
         { name: 'Greifzug mit Zubehör', count: 1, model: 'winch-case',
           info: 'Seilzug von Hand, 1.600 daN Zugkraft. In der Kiste liegen auch Hammer, Öl, ein Stahlseil auf der Spindel, zwei Stahlseile mit Augen und die Hebelstange. Umlenkrolle und Kantenreiter liegen im Regal darüber.',
           rest: [0.47, 1.19, 0.83, 0, 0, 0], out: [0.36, 1.38, -0.35, 0, 0, 0],
-          content: { model: 'winch-content', out: [0.24, 1.38, -1.5, 0, 0, 0], view: [0.62, 1.22, 1.05, -4] } },
+          parts: [
+            { name: 'Greifzug', model: 'cable-puller' },
+            { name: 'Hebelstange', model: 'winch-lever' },
+            { name: 'Stahlseil auf Spindel', model: 'winch-cable' },
+            { name: 'Stahlseil mit Augen', count: 2, model: 'wire-ropes-eyes-2' },
+            { name: 'Werkzeugkiste mit Hammer und Öl', model: 'winch-toolbox' }
+          ] },
         { name: 'THL-Kiste', count: 1, model: 'thl-box',
           info: 'Werkzeug für die Technische Hilfeleistung. Inhalt: Schutzdeckenset zum Abdecken scharfer Kanten, Glas- und Rettungssäge, drei Hebeleisen, Türverkleidungs-Lösehebel, Seitenschneider, Stufenbohrer, Seilzugratsche, zwei Cluster-Haken, Rettungsmesser, automatischer Glaskörner, zwei Schutzbrillen, Maßband 3 m, Abroller mit Klebeband und Reinigungstuch.',
           rest: [0.84, 1.12, 0.83, 0, 0, 0], out: [0.72, 1.02, -0.15, 20, 0, 0],
-          content: { model: 'thl-content', out: [0.21, 1.45, -1.5, 0, 0, 0], view: [0.62, 1.22, 1.05, -4] } },
+          parts: [
+            { name: 'Schutzdeckenset', model: 'edge-covers' },
+            { name: 'Glas- und Rettungssäge', model: 'glass-saw' },
+            { name: 'Hebeleisen', count: 3, model: 'pry-bars-3' },
+            { name: 'Türverkleidungs-Lösehebel', model: 'trim-lever' },
+            { name: 'Seitenschneider', model: 'side-cutter' },
+            { name: 'Stufenbohrer', model: 'step-drill' },
+            { name: 'Seilzugratsche', model: 'rope-ratchet' },
+            { name: 'Cluster-Haken', count: 2, model: 'cluster-hooks-2' },
+            { name: 'Rettungsmesser', model: 'rescue-knife' },
+            { name: 'Glaskörner automatisch', model: 'glass-punch' },
+            { name: 'Schutzbrille', count: 2, model: 'safety-goggles-2' },
+            { name: 'Maßband 3 m', model: 'tape-measure' },
+            { name: 'Klebeband auf Abroller', model: 'packing-tape' },
+            { name: 'Reinigungstuch', model: 'cleaning-cloth' }
+          ] },
         { name: 'Splitterschutz-Set', count: 1, model: 'splinter-set',
           info: 'Schützt eingeklemmte Personen, wenn mit dem Rettungsgerät gearbeitet wird. In der Tasche sind zwei durchsichtige Schilde, ein rechteckiges und ein dreieckiges, je 60 × 40 cm. Sie werden zwischen Arbeitsbereich und Person gehalten.',
           rest: [1.13, 1.25, 0.83, 0, 0, 0], out: [0.8, 1.5, -0.1, 0, -75, 0],
-          content: { model: 'splinter-content', out: [0.3, 1.4, -1.5, 0, -90, 0], view: [0.62, 1.22, 1.05, -4] } }
+          parts: [
+            { name: 'Schild rechteckig', model: 'splinter-shield-square' },
+            { name: 'Schild dreieckig', model: 'splinter-shield-triangle' }
+          ] }
       ]
     },
     {
@@ -140,10 +178,17 @@
       items: [
         { name: 'Akkuschrauber', count: 1, model: 'drill-case',
           info: 'Im Koffer liegt auch ein Satz Metallbohrer.',
-          rest: [0.15, 0.83, 0.77, 0, 0, 0], out: [0.12, 0.92, -0.35, 0, 35, 0] },
+          rest: [0.15, 0.83, 0.77, 0, 0, 0], out: [0.12, 0.92, -0.35, 0, 35, 0],
+          parts: [
+            { name: 'Metallbohrer-Set', model: 'metal-drills' }
+          ] },
         { name: 'Winkelschleifer', count: 1, model: 'grinder-case',
           info: 'Zum Trennen von Metall. Im Koffer liegen Ersatzscheiben und zwei Schutzbrillen.',
-          rest: [0.27, 0.83, 0.77, 0, 0, 0], out: [0.52, 0.92, -0.35, 0, 35, 0] }
+          rest: [0.27, 0.83, 0.77, 0, 0, 0], out: [0.52, 0.92, -0.35, 0, 35, 0],
+          parts: [
+            { name: 'Ersatzscheiben', model: 'cutting-discs' },
+            { name: 'Schutzbrille', count: 2, model: 'safety-goggles-2' }
+          ] }
       ]
     },
     {
