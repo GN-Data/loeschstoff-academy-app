@@ -16,6 +16,8 @@
 //   units:  Rollcontainer mit Platz: { id, x, z, place }, von hinten gesehen, erst die vordere Reihe, je Reihe von links nach rechts
 //   bay:    Gerätefach hinter Rollladen oder Klappe mit Platz am Fahrzeug: { id, x, y, z, turn }, turn dreht es um die Hochachse (Grad)
 //           always: true, wenn die Beladung ohne Tür immer zu sehen ist
+//           only: Kennungen der Fächer, wenn man durch diese Tür nur einen Teil von einem Fach mit eigener Ansicht sieht;
+//           der Bereich ist dann ein zweiter Eingang und zählt bei Übung und Prüfung nicht extra
 //           alone: true, wenn das Fach eine eigene Ansicht ohne das Fahrzeug braucht, weil Dach und Wände die Sicht nehmen
 (window.DEFAULT_VEHICLES = window.DEFAULT_VEHICLES || []).push({
   id: 'gw',

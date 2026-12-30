@@ -508,8 +508,9 @@
   }
 
   const DOORS = {
+    Kabine: [], // Fahrerraum: eigene Ansicht, ohne bewegliche Tür am Fahrzeug
     // Schiebetür: erst ein Stück nach außen, dann an der Schiene nach hinten
-    Kabine: [{ draw: drawSlidingDoor, hinge: [0, 0, 0], move: (object, t) => { object.position.set(1.27 * Math.max(0, t - 0.12) / 0.88, 0, -0.09 * Math.min(1, t / 0.15)); } }],
+    Schiebetür: [{ draw: drawSlidingDoor, hinge: [0, 0, 0], move: (object, t) => { object.position.set(1.27 * Math.max(0, t - 0.12) / 0.88, 0, -0.09 * Math.min(1, t / 0.15)); } }],
     GR: [1, -1].map((side) => {
       const hinge = [REAR + 0.045, 0, side * (LEAF[2] + 0.015)];
       return { draw: (b) => drawRearDoor(b, side, hinge), hinge, move: (object, t) => { object.rotation.y = -side * t * 112 * DEG; } };

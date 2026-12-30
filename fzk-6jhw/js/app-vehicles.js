@@ -743,7 +743,7 @@ class VehicleTrainer {
   // Erklärung zu Rollladen, Klappe oder Tür eines Gerätefachs, aus den Bereichen des Fahrzeugs
   bayInfo() {
     const area = (window.DEFAULT_VEHICLES || []).flatMap((vehicle) => vehicle.areas).find((entry) => entry.bay?.id === this.unit.id);
-    return area ? `<div class="explanation-box">💡 ${this.app.escapeHtml(area.info)}</div>` : '';
+    return area ? `<div class="explanation-box">💡 ${this.app.escapeHtml(this.unit.info || area.info)}</div>` : '';
   }
 
   // Knöpfe zum Schließen und zum vorigen und nächsten Eintrag, am Ende geht es von vorn los
@@ -1006,7 +1006,7 @@ class VehicleTrainer {
 class VehicleOverview extends VehicleTrainer {
   constructor(app, vehicle, running = null) {
     const withUnit = (place) => ({ ...place, unit: vehicleUnit(place.id) });
-    const areas = vehicle.areas.map((area) => ({ ...area, bay: area.bay && withUnit(area.bay), units: (area.units || []).map(withUnit) }));
+    const areas = vehicle.areas.map((area) => ({ ...area, bay: area.bay && { ...area.bay, unit: bayUnit(area) }, units: (area.units || []).map(withUnit) }));
     super(app, { ...vehicle, areas, compartments: [] }, null, running);
     this.container = null; // markierter Rollcontainer im GR
     this.setScope(this.scopes()[0]?.[0] || 'all'); // ohne Beladung gibt es noch keinen Bereich zum Üben
@@ -1022,7 +1022,7 @@ class VehicleOverview extends VehicleTrainer {
   scopes() {
     const { areas } = this.unit;
     // Beim ganzen Fahrzeug steht für ein Gerätefach der Name seines Bereichs
-    const bays = (list) => list.filter((area) => area.bay).map((area) => ({ ...area.bay.unit, id: area.id }));
+    const bays = (list) => list.filter((area) => area.bay && !area.bay.only).map((area) => ({ ...area.bay.unit, id: area.id }));
     const containers = areas.flatMap((area) => area.units.map((place) => place.unit)).sort((a, b) => a.id.localeCompare(b.id));
     return [
       ...[
@@ -1129,8 +1129,9 @@ class VehicleOverview extends VehicleTrainer {
   }
 
   // Bei einer Frage am Modell angetippt: Antwort, oder das Heck mit den Rollcontainern öffnet sich
-  answerOnStage(id) {
+  answerOnStage(tapped) {
     if (this.question?.type !== 'where' || this.state.solved) return;
+    const id = tapped && this.areaOf(tapped)?.bay?.only ? this.areaOf(this.areaOf(tapped).bay.id).id : tapped; // zweiter Eingang zählt als sein Bereich
     if (id !== null && this.compartment(id)) { this.pickCompartment(id); return; }
     const inside = this.unit.areas.find((area) => area.id === id)?.units.some((place) => this.compartment(place.id));
     if (id !== null && !inside) return;
@@ -1187,7 +1188,7 @@ class VehicleOverview extends VehicleTrainer {
     const { alone } = this.area.bay;
     const enter = () => {
       // Auf langsamen Geräten noch warten, sonst springt die Schwenkwand
-      if (calm || alone || this.stage.isOpen(this.selected)) this.enterContainer(this.area.bay.id);
+      if (calm || alone || this.stage.isOpen(this.selected)) this.enterContainer(this.area.id);
       else this.opening = setTimeout(enter, 50);
     };
     this.opening = setTimeout(enter, calm ? 0 : alone ? VEHICLE_DIVE_DELAY : VEHICLE_OPEN_DELAY);
@@ -1231,7 +1232,7 @@ class VehicleOverview extends VehicleTrainer {
     const running = this.stage && area.bay ? { stage: this.stage, area } : null;
     if (running) this.stage = null;
     this.close();
-    this.app.openVehicleTrainer(id, this.unit.id, running);
+    this.app.openVehicleTrainer(id, this.unit.id, running, area.bay?.unit);
   }
 
   // Am 3D-Modell angetippt: Rollcontainer oder Bereich.
@@ -1341,6 +1342,13 @@ function vehicleUnit(id) {
   return (window.DEFAULT_VEHICLE_UNITS || []).find((unit) => unit.id === id);
 }
 
+// Beladung eines Gerätefachs am Fahrzeug; bei einem zweiten Eingang (only) nur die Fächer, die man dort sieht
+function bayUnit({ title, info, bay }) {
+  const unit = vehicleUnit(bay.id);
+  if (!bay.only) return unit;
+  return { ...unit, title, info, quiz: false, compartments: unit.compartments.filter((comp) => bay.only.includes(comp.id)) };
+}
+
 // Nur erweitern, wenn js/app.js schon geladen ist (Reihenfolge in index.html)
 if (typeof FeuerwehrApp !== 'undefined') {
   // Reiter „🚒 Fahrzeuge“: je Fahrzeug eine Karte; Rollcontainer und Gerätefächer stehen darin (#10)
@@ -1370,8 +1378,7 @@ if (typeof FeuerwehrApp !== 'undefined') {
   };
 
   // Öffnet einen Rollcontainer im Vollbild; from führt zurück zum Fahrzeug
-  FeuerwehrApp.prototype.openVehicleTrainer = function(unitId, from = null, running = null) {
-    const unit = vehicleUnit(unitId);
+  FeuerwehrApp.prototype.openVehicleTrainer = function(unitId, from = null, running = null, unit = vehicleUnit(unitId)) {
     if (!unit || this.vehicleTrainer) return;
     this.vehicleTrainer = new VehicleTrainer(this, unit, from, running);
     this.vehicleTrainer.open();

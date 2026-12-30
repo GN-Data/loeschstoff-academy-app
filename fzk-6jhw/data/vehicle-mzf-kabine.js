@@ -62,7 +62,7 @@
       items: [
         { name: 'Kfz-Einspeisekabel 20\u00a0m', count: 1, model: 'feed-cable',
           info: 'Versorgt das Fahrzeug im Stand mit Strom.',
-          rest: [1.275, 0.12, 2.65, -90, 0, 0], out: [0.42, 0.56, 2.1, 0, -55, 0] }
+          rest: [1.275, 0.12, 2.65, -90, 0, 0], out: [0.42, 0.56, 2.2, 0, -55, 0] }
       ]
     },
     {
@@ -70,7 +70,7 @@
       items: [
         { name: 'Warnweste', count: 7, model: 'safety-vests-7',
           info: 'Damit man auf und neben der Straße gesehen wird.',
-          rest: [0.76, 0.12, 1.48, 0, 0, 0], out: [1.36, 0.6, 1.0, 25, 60, 0] }
+          rest: [0.76, 0.12, 1.48, 0, 0, 0], out: [1.36, 0.6, 1.2, 25, 60, 0] }
       ]
     },
     {

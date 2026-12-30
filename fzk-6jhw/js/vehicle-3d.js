@@ -1254,6 +1254,7 @@
 
     // Ganzer Container von der Seite, auf der man gerade steht; wide lässt Platz für ausgefahrene Geräte
     showAll(wide = false) {
+      if (wide && this.around?.area.bay.only) { this.resetView(); return; } // nur durch die offene Tür zu sehen
       if (this.vehicle && !wide) {
         this.moveTo({ yaw: this.goal.yaw, pitch: 0.2, ...this.placeView(this.goal.yaw, 0.2) });
         return;
