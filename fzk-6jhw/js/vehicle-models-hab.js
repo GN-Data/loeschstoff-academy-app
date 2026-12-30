@@ -260,6 +260,48 @@
     b.merge(part, [-0.72, 0, s * 1.76], [0, 90, 0]);
   }
 
+  // Schaltfeld des Stromerzeugers in einer Nische unter gelber Haube: Sicherungen hinter einer Klappe, zwei große graue und drei blaue Steckdosen
+  function powerPanel(b) {
+    const [GREY, CAP, PLUG, CABLE] = [0x8d979f, 0x5d6b69, 0x1f5fb8, 0x23282e];
+    // Haube, Seitenwand und schwarze Rückwand
+    b.box(0.22, 0.012, 0.42, POWER, [-0.21, 0.262, 0]).box(0.22, 0.03, 0.012, POWER, [-0.21, 0.252, 0.206]).box(0.012, 0.27, 0.4, POWER, [-0.306, 0.125, 0]);
+    b.box(0.198, 0.268, 0.008, DARK, [-0.201, 0.118, 0.064]);
+    // Klappe mit Rahmen, dahinter die Sicherungen, links Taster und Betriebsstundenzähler
+    b.box(0.158, 0.072, 0.012, 0xaab4b2, [-0.183, 0.205, 0.074]).box(0.15, 0.054, 0.014, 0x3b4750, [-0.183, 0.206, 0.075]);
+    for (let i = 0; i < 9; i++) b.box(0.013, 0.026, 0.006, COLORS.white, [-0.243 + i * 0.015, 0.2, 0.084]).box(0.007, 0.012, 0.008, COLORS.foil, [-0.243 + i * 0.015, 0.215, 0.086]);
+    for (const x of [-0.235, -0.13]) b.box(0.018, 0.014, 0.014, COLORS.black, [x, 0.24, 0.08]).cyl(0.007, 0.012, COLORS.black, [x, 0.172, 0.082], undefined, { seg: 14 });
+    for (const y of [0.225, 0.2]) b.cyl(0.008, 0.008, COLORS.black, [-0.28, y, 0.07], undefined, { seg: 14 });
+    b.box(0.022, 0.012, 0.004, COLORS.white, [-0.28, 0.176, 0.07]);
+    // Kabel im schwarzen Wellrohr
+    const conduit = (points, radius) => {
+      b.tube(points, radius, CABLE);
+      const curve = new b.T.CatmullRomCurve3(points.map((q) => new b.T.Vector3(...q)));
+      const count = Math.round(curve.getLength() / 0.011);
+      for (let i = 1; i < count; i++) {
+        const [at, way] = [curve.getPointAt(i / count), curve.getTangentAt(i / count)];
+        b.ring(radius, 0.0014, COLORS.black, at.toArray(), [-Math.asin(way.y) / DEG, Math.atan2(way.x, way.z) / DEG, 0]);
+      }
+    };
+    // Graue Steckdose links mit abgewinkeltem Stecker, rechts mit geschlossenem Deckel und Lasche
+    const [y, left, right] = [0.118, -0.254, -0.159];
+    b.cyl(0.046, 0.03, GREY, [left, y, 0.083], undefined, { seg: 28 }).cyl(0.049, 0.014, GREY, [left, y, 0.102], undefined, { seg: 14 }).cyl(0.034, 0.05, GREY, [left, y, 0.128], undefined, { seg: 24 }).cyl(0.038, 0.012, 0x7a848c, [left, y, 0.136], undefined, { seg: 14 }).cyl(0.02, 0.03, GREY, [left + 0.008, y - 0.014, 0.156], [70, 0, 0], { seg: 18 });
+    b.box(0.03, 0.02, 0.012, GREY, [left - 0.044, y + 0.004, 0.115]);
+    b.cyl(0.044, 0.03, CAP, [right, y, 0.083], undefined, { seg: 28 }).cyl(0.047, 0.02, CAP, [right, y, 0.106], undefined, { seg: 14 }).cyl(0.041, 0.024, 0x6d7c7a, [right, y, 0.107], undefined, { seg: 28 }).box(0.05, 0.01, 0.005, 0xb9803a, [right + 0.022, y, 0.121]).box(0.014, 0.018, 0.005, 0xb9803a, [right, y, 0.121]);
+    // Drei blaue Steckdosen mit abgewinkelten Steckern, darunter hängen ihre grauen Deckel
+    const row = [-0.262, -0.2, -0.138];
+    for (const x of row) {
+      b.cyl(0.029, 0.03, PLUG, [x, 0.04, 0.083], undefined, { seg: 22 }).cyl(0.031, 0.01, PLUG, [x, 0.04, 0.1], undefined, { seg: 22 }).cyl(0.022, 0.05, PLUG, [x, 0.036, 0.125], [12, 0, 0], { seg: 20 });
+      b.box(0.034, 0.05, 0.034, PLUG, [x - 0.004, 0.022, 0.158], [18, 0, -8]).box(0.014, 0.004, 0.014, COLORS.yellow, [x + 0.004, 0.058, 0.128], [12, 0, 0]).cyl(0.011, 0.012, COLORS.white, [x - 0.008, -0.007, 0.168], [80, 0, 0], { seg: 14 });
+      const cap = b.empty();
+      cap.cyl(0.03, 0.02, CAP, [0, 0, 0], undefined, { seg: 14 }).cyl(0.024, 0.022, 0x3f4a49, [0, 0, 0], undefined, { seg: 22 }).cyl(0.013, 0.024, CAP, [0, 0, 0], undefined, { seg: 18 });
+      b.merge(cap, [x + 0.026, -0.035, 0.216], [22, 12, 0]);
+    }
+    // Alle Kabel laufen links unten zu einem Bündel zusammen
+    conduit([[left + 0.008, y - 0.026, 0.16], [left + 0.016, 0.06, 0.2], [left + 0.006, -0.02, 0.228], [-0.278, -0.1, 0.23], [-0.285, -0.225, 0.228]], 0.0105);
+    row.forEach((x, i) => conduit([[x - 0.008, -0.01, 0.17], [x - 0.012, -0.03, 0.195], [-0.262 + i * 0.012, -0.08, 0.222], [-0.268 + i * 0.013, -0.225, 0.226]], 0.0065));
+    for (const q of [-0.1, -0.17]) b.box(0.058, 0.007, 0.028, COLORS.black, [-0.268, q, 0.226]);
+  }
+
   // Unterlegkeil aus Stahlblech: schräge Lauffläche mit Löchern, Rückwand und Boden, dazu die Kette
   function chock(b) {
     const CHOCK = 0xe08a1e;
@@ -722,25 +764,24 @@
       b.merge(g, [0, 0, 0], [0, 0, 0]);
     },
 
-    // Stromerzeuger: gelbes Gehäuse auf Alurahmen, schwarzes Band mit Bedienfeld, Lüftungsschlitze, links die blauen Steckdosen
-    'generator-hab'(b) {
-      b.box(0.64, 0.03, 0.44, COLORS.alu, [0, -0.255, 0]).box(0.62, 0.22, 0.42, POWER, [0, -0.13, 0]).box(0.42, 0.26, 0.42, POWER, [0.1, 0.13, 0]).box(0.2, 0.2, 0.36, POWER, [-0.21, 0.1, -0.03]).box(0.2, 0.025, 0.42, DARK, [-0.21, 0.255, 0]);
+    // Stromerzeuger: gelbes Gehäuse auf Alurahmen, schwarzes Band mit Bedienfeld, Lüftungsschlitze, links das Schaltfeld mit fünf Steckdosen; im Vorschaubild zum Betrachter gedreht
+    'generator-hab'(b, preview) {
+      const g = b.empty();
+      g.box(0.64, 0.03, 0.44, COLORS.alu, [0, -0.255, 0]).box(0.62, 0.22, 0.42, POWER, [0, -0.13, 0]).box(0.42, 0.26, 0.42, POWER, [0.1, 0.13, 0]).box(0.2, 0.28, 0.27, POWER, [-0.21, 0.12, -0.075]);
       const front = 0.212;
-      // Schaltfeld mit Sicherungen und Steckdosen
-      b.box(0.19, 0.09, 0.012, DARK, [-0.21, 0.19, 0.155]);
-      for (let i = 0; i < 6; i++) b.box(0.016, 0.03, 0.006, COLORS.white, [-0.28 + i * 0.027, 0.195, 0.164]);
-      for (const [x, y] of [[-0.27, 0.06], [-0.2, 0.06], [-0.13, 0.06]]) b.cyl(0.03, 0.05, BLUE, [x, y, 0.175], [20, 0, 0], { seg: 20 }).cyl(0.022, 0.054, 0x1b5fa8, [x, y, 0.176], [20, 0, 0], { seg: 18 });
+      powerPanel(g);
       // Schwarzes Band mit Anzeige, Zündschloss und Griff
-      plate(b, [[-0.1, -0.02], [0.312, -0.02], [0.312, 0.09], [0.08, 0.09], [0.03, 0.055], [-0.1, 0.055]], 0.012, DARK, [0, 0, front]);
-      b.box(0.06, 0.05, 0.008, COLORS.black, [0.19, 0.035, front + 0.008]).box(0.045, 0.028, 0.004, 0x54626e, [0.19, 0.04, front + 0.013]).cyl(0.013, 0.02, COLORS.steel, [0.265, 0.045, front + 0.01], undefined, { seg: 14 });
-      const slots = (x, y, n, w, h, dx, dy) => { for (let i = 0; i < n; i++) b.box(w, h, 0.006, COLORS.black, [x + i * dx, y + i * dy, front]); };
-      slots(-0.07, 0.115, 6, 0.05, 0.01, 0, 0.022);
+      plate(g, [[-0.1, -0.02], [0.312, -0.02], [0.312, 0.09], [0.08, 0.09], [0.03, 0.055], [-0.1, 0.055]], 0.012, DARK, [0, 0, front]);
+      g.box(0.06, 0.05, 0.008, COLORS.black, [0.19, 0.035, front + 0.008]).box(0.045, 0.028, 0.004, 0x54626e, [0.19, 0.04, front + 0.013]).cyl(0.013, 0.02, COLORS.steel, [0.265, 0.045, front + 0.01], undefined, { seg: 14 });
+      const slots = (x, y, n, w, h, dx, dy) => { for (let i = 0; i < n; i++) g.box(w, h, 0.006, COLORS.black, [x + i * dx, y + i * dy, front]); };
+      slots(-0.05, 0.075, 8, 0.055, 0.01, 0, 0.02);
       slots(-0.235, -0.05, 4, 0.13, 0.009, 0, -0.018);
       slots(0.0, -0.1, 5, 0.01, 0.08, 0.02, 0);
       slots(0.17, -0.1, 4, 0.01, 0.08, 0.02, 0);
-      b.cyl(0.032, 0.006, COLORS.black, [-0.25, -0.185, front], undefined, { seg: 22 }).box(0.07, 0.05, 0.006, COLORS.black, [0.25, -0.2, front]).cyl(0.018, 0.012, 0x7d8f6a, [0.25, -0.2, front + 0.004], undefined, { seg: 16 });
-      for (const x of [-0.13, 0.2]) b.cyl(0.016, 0.03, COLORS.steel, [x, -0.235, front + 0.01], undefined, { seg: 14 });
-      b.line([-0.1, -0.02, front + 0.002], [-0.1, 0.25, front + 0.002]).line([-0.31, -0.022, front], [0.31, -0.022, front]);
+      g.cyl(0.032, 0.006, COLORS.black, [-0.19, -0.185, front], undefined, { seg: 22 }).box(0.07, 0.05, 0.006, COLORS.black, [0.25, -0.2, front]).cyl(0.018, 0.012, 0x7d8f6a, [0.25, -0.2, front + 0.004], undefined, { seg: 16 });
+      for (const x of [-0.13, 0.2]) g.cyl(0.016, 0.03, COLORS.steel, [x, -0.235, front + 0.01], undefined, { seg: 14 });
+      g.line([-0.1, -0.02, front + 0.002], [-0.1, 0.25, front + 0.002]).line([-0.31, -0.022, front], [0.31, -0.022, front]);
+      b.merge(g, [0, 0, 0], [0, preview ? 26 : 0, 0]);
     },
 
     // Unterlegkeil aus orangem Stahlblech mit Kette
