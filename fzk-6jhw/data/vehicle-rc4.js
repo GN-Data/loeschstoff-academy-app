@@ -24,6 +24,8 @@
 //   carrier         Zeichnung eines eigenen Auszugs oder einer eigenen Wanne statt der grauen Kiste, nur zusammen mit box; Ursprung unten in der Mitte
 //   pull            wie weit Kiste oder Auszug herausfährt, ohne Angabe 0.24
 //   together        true: Die Geräte des Fachs gehören zusammen und kommen auch beim Antippen eines Geräts gemeinsam heraus
+//   detail          Kennung einer eigenen Ansicht (Datei data/vehicle-<kennung>.js mit quiz: false), in der man das Fach abgenommen von allen Seiten ansieht;
+//                   sie steht nur hier und gehört zu keinem Bereich des Fahrzeugs
 //   info            kurze Erklärung, entfällt bei Geräten, die sich selbst erklären; infosUnverified: true zeigt den Hinweis „noch nicht fachlich geprüft“
 //   rest / out      Lage im Fach / herausgezogen: [u, v, d, rx, ry, rz], Drehung in Grad
 //   content         { model, out, view } Inhalt eines Sets, nur auf der Seite A. Er erscheint, wenn das Gerät allein herausgefahren ist:
@@ -34,6 +36,7 @@
 //   bay             true: Gerätefach im Fahrzeug statt Rollcontainer; seinen Platz bekommt es in data/fahrzeug-<kennung>.js
 //   yaw / pitch     Blickwinkel und Neigung auf den ganzen Container (Bogenmaß); radius: Bildausschnitt dabei, kleiner ist näher
 //   swing           { x, z, body } Schwenkwand: Drehachse und Bauform, aufgeschwenkt gezeichnet; ihre Fächer tragen swing: true
+//   word            Wort für das Modell in Hinweisen, ohne Angabe „Container“ oder „Fahrzeug“
 //   quiz            false: keine Fragen, weil es weniger als vier verschiedene Geräte gibt
 // Container ohne feste Beladung: compartments: [] und eine Erklärung als info beim Rollcontainer.
 (window.DEFAULT_VEHICLE_UNITS = window.DEFAULT_VEHICLE_UNITS || []).push({

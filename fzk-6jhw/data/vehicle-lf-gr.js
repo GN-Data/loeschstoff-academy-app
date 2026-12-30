@@ -44,7 +44,7 @@
       ]
     },
     {
-      id: 'LF-GR_2', name: 'Haspel Standard links', face: 'D', at: -0.3, opening: [-0.95, 0.15, 0.05, 1.5], view: [-0.38, 0.75, 1.3, -12, 0.25],
+      id: 'LF-GR_2', name: 'Haspel Standard links', detail: 'LF-Haspel-Standard', face: 'D', at: -0.3, opening: [-0.95, 0.15, 0.05, 1.5], view: [-0.38, 0.75, 1.3, -12, 0.25],
       items: [
         { name: 'Schlauchhaspel B Standard', count: 1, model: 'hose-reel-standard',
           info: 'Einpersonen-Haspel mit 5 B-Schläuchen von je 20 m und Zubehör für die Wasserentnahme aus dem Hydranten. Eine Person kann damit die Leitung verlegen.',
@@ -67,7 +67,7 @@
       ]
     },
     {
-      id: 'LF-GR_3', name: 'Haspel Wasser rechts', face: 'D', at: -0.3, opening: [2.4, 3.45, 0.05, 1.5], view: [2.915, 0.75, 1.3, 12, 0.25],
+      id: 'LF-GR_3', name: 'Haspel Wasser rechts', detail: 'LF-Haspel-Wasser', face: 'D', at: -0.3, opening: [2.4, 3.45, 0.05, 1.5], view: [2.915, 0.75, 1.3, 12, 0.25],
       items: [
         { name: 'Schlauchhaspel B Wasser', count: 1, model: 'hose-reel-water',
           info: 'Einpersonen-Haspel mit 5 B-Schläuchen von je 20 m und Handkurbel zum Aufrollen. Eine Person kann damit eine lange Leitung verlegen.',

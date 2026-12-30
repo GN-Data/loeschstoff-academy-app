@@ -104,13 +104,15 @@ if (typeof window !== 'undefined') window.VehicleQuiz = VehicleQuiz;
 
 // Vollbild der Fahrzeugkunde: hält Modus, Frage und 3D-Bühne zusammen.
 // from: Kennung des Fahrzeugs, aus dem man kommt; dann führt der Zurückpfeil zur Auswahl in diesem Fahrzeug
+// parent: Ansicht des Gerätefachs, aus dem eine einzelne Haspel geöffnet wurde (detail in den Daten); sie bleibt darunter stehen
 // running: laufende 3D-Bühne des Fahrzeugs { stage, area, panelHeight }, mit der es weitergeht; bei einem Gerätefach bleibt das Fahrzeug darum stehen
 class VehicleTrainer {
-  constructor(app, unit, from = null, running = null) {
+  constructor(app, unit, from = null, running = null, parent = null) {
     this.app = app;
     this.unit = unit;
     this.from = from;
     this.running = running;
+    this.parent = parent;
     this.mode = 'view'; // 'view' | 'practice' | 'exam'
     this.selected = null; // geöffnetes Fach
     this.selectedItem = null; // Stelle des markierten Geräts in diesem Fach
@@ -163,7 +165,7 @@ class VehicleTrainer {
       if (button) this.act(button.dataset.act, button.dataset.value);
     });
     this.onKey = (e) => {
-      if (e.key !== 'Escape') return;
+      if (e.key !== 'Escape' || this.app.vehicleTrainer !== this) return;
       this.act(this.zoom ? 'zoom' : 'close');
     };
     this.bindSplit();
@@ -174,8 +176,9 @@ class VehicleTrainer {
     return this.loadStage();
   }
 
-  // Leiste mit den Modi unter der Kopfzeile
+  // Leiste mit den Modi unter der Kopfzeile; eine einzelne Haspel lässt sich nur ansehen, gefragt wird beim Gerätefach
   modeBar() {
+    if (this.parent) return '';
     return `
       <nav class="vehicle-modes" aria-label="Modus">
         ${VEHICLE_MODES.map(([id, label]) => `<button type="button" data-act="mode" data-value="${id}">${label}</button>`).join('')}
@@ -253,7 +256,28 @@ class VehicleTrainer {
     document.getElementById('app-root')?.removeAttribute('inert');
     this.root.remove();
     this.app.vehicleTrainer = null;
+    this.parent?.close();
     if (this.returnFocus?.isConnected) this.returnFocus.focus();
+  }
+
+  // Öffnet ein einzelnes Teil des Fachs, zum Beispiel eine Haspel, in einer eigenen Ansicht darüber
+  openDetail(id) {
+    const detail = new VehicleTrainer(this.app, vehicleUnit(id), this.from, null, this);
+    this.app.vehicleTrainer = detail;
+    detail.panelHeight = this.panelHeight;
+    detail.open();
+    this.root.inert = true;
+  }
+
+  // Schließt nur die Ansicht des einzelnen Teils und macht beim Gerätefach weiter
+  closeDetail() {
+    const { parent } = this;
+    this.parent = null;
+    parent.root.inert = false;
+    this.close();
+    document.body.classList.add('vehicle-open');
+    document.getElementById('app-root')?.setAttribute('inert', '');
+    this.app.vehicleTrainer = parent;
   }
 
   // Verteilt die Knöpfe des Vollbilds
@@ -261,6 +285,7 @@ class VehicleTrainer {
     const actions = {
       close: () => { if (this.confirmLeaveExam()) this.close(); },
       back: () => {
+        if (this.parent) { this.closeDetail(); return; }
         if (!this.confirmLeaveExam()) return;
         const running = this.running && this.stage ? { stage: this.stage.release(), panelHeight: this.panelHeight } : null;
         if (running) this.stage = null;
@@ -275,6 +300,7 @@ class VehicleTrainer {
       pick: () => this.pickCompartment(value),
       item: () => this.toggleItem(...value.split(':')),
       shut: () => this.shutCompartment(),
+      detail: () => this.openDetail(value),
       zoom: () => { this.zoom = value || null; },
       theme: () => this.app.setTheme(this.isDark() ? 'light' : 'dark'),
       ghost: () => { this.ghost = !this.ghost; },
@@ -321,8 +347,9 @@ class VehicleTrainer {
   // Offene Ebenen für die Zurück-Taste, von unten nach oben (siehe getBackSteps in js/app.js)
   getBackSteps() {
     const steps = [];
-    // Aus dem Fahrzeug geöffnet: es liegt noch darunter, der Zurückpfeil öffnet es wieder
-    if (this.from) steps.push(() => {}, () => this.act('back'));
+    // Aus dem Gerätefach oder dem Fahrzeug geöffnet: es liegt noch darunter, der Zurückpfeil öffnet es wieder
+    if (this.parent) steps.push(...this.parent.getBackSteps(), () => this.act('back'));
+    else if (this.from) steps.push(() => {}, () => this.act('back'));
     else steps.push(() => this.act('close'));
     if (this.mode !== 'view') steps.push(() => this.act('mode', 'view'));
     if (this.quiz) {
@@ -500,7 +527,7 @@ class VehicleTrainer {
 
   // Wort für das 3D-Modell in Hinweisen: Gerätefächer sitzen fest im Fahrzeug
   get modelWord() {
-    return this.unit.bay ? 'Fahrzeug' : 'Container';
+    return this.unit.word || (this.unit.bay ? 'Fahrzeug' : 'Container');
   }
 
   // Räumt alles ein und zeigt wieder das Inventar
@@ -720,6 +747,12 @@ class VehicleTrainer {
     `;
   }
 
+  // Knopf zur eigenen Ansicht, wenn sich das Fach abnehmen und einzeln ansehen lässt
+  detailButton(comp) {
+    if (!comp.detail) return '';
+    return `<button type="button" class="btn btn-primary btn-block vehicle-enter" data-act="detail" data-value="${comp.detail}">🔍 ${this.app.escapeHtml(vehicleUnit(comp.detail).title)} abnehmen und ansehen</button>`;
+  }
+
   // Beladung: je Fach eine Karte; ist ein Fach offen, steht dort nur dessen Karte
   viewPanel() {
     if (this.selected) return this.selectedCard();
@@ -734,7 +767,7 @@ class VehicleTrainer {
       <p class="vehicle-hint">Tippe ein Fach oder Gerät in der Liste oder am ${this.modelWord} an.</p>
       <div class="vehicle-list">
         ${this.unit.compartments.map((comp) => `
-          <section class="vehicle-group" aria-label="${this.placeName(comp.id)}">${this.groupHead(comp, 'Öffnen')}${this.deviceRows(comp)}</section>
+          <section class="vehicle-group" aria-label="${this.placeName(comp.id)}">${this.groupHead(comp, 'Öffnen')}${this.detailButton(comp)}${this.deviceRows(comp)}</section>
         `).join('')}
       </div>
       ${this.bayInfo()}
@@ -772,6 +805,7 @@ class VehicleTrainer {
     return `
       <section class="vehicle-group open" aria-label="Ausgewähltes Fach ${this.placeName(this.selected)}">
         ${this.groupHead(list[position], 'Ausgewähltes Fach')}
+        ${this.detailButton(list[position])}
         ${this.deviceRows(list[position])}
         ${this.cardNav(list, position, 'Fach')}
       </section>

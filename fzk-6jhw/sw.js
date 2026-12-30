@@ -5,7 +5,7 @@
 // damit sich Produktiv-App und Vorschau auf derselben Domain nicht gegenseitig die Caches löschen.
 const CACHE_PREFIX = 'loeschstoff-academy-fzk-v';
 // Nach jeder Änderung an Skripten, Styles oder Daten hochzählen, damit installierte Apps die neue Version laden
-const CACHE_NAME = 'loeschstoff-academy-fzk-v200';
+const CACHE_NAME = 'loeschstoff-academy-fzk-v201';
 // Eigener Cache für PDFs ("Offline speichern" in js/app.js); passt nicht zum Präfix und bleibt bei Updates erhalten
 const PDF_CACHE_NAME = 'loeschstoff-academy-fzk-pdfs-v1';
 // Dateien, die beim Installieren vorab gespeichert werden (neue Dateien hier ergänzen).
@@ -15,14 +15,14 @@ const ASSETS_TO_CACHE = [
   './',
   './index.html',
   './manifest.json',
-  './css/styles.css?v=56',
+  './css/styles.css?v=57',
   './data/defaultConfig.js?v=10',
   './data/defaultDocuments.js?v=9',
   './data/defaultCatalogs.js?v=16',
   './data/vehicle-rc1.js?v=2',
   './data/vehicle-rc2.js?v=5',
   './data/vehicle-rc3.js?v=3',
-  './data/vehicle-rc4.js?v=18',
+  './data/vehicle-rc4.js?v=19',
   './data/vehicle-rc5.js?v=6',
   './data/vehicle-rc6.js?v=5',
   './data/vehicle-g1.js?v=5',
@@ -42,7 +42,9 @@ const ASSETS_TO_CACHE = [
   './data/vehicle-lf-g4.js?v=1',
   './data/vehicle-lf-g6.js?v=2',
   './data/vehicle-lf-klappfach-rechts.js?v=3',
-  './data/vehicle-lf-gr.js?v=2',
+  './data/vehicle-lf-gr.js?v=3',
+  './data/vehicle-lf-haspel-standard.js?v=1',
+  './data/vehicle-lf-haspel-wasser.js?v=1',
   './data/vehicle-lf-unterbau.js?v=1',
   './data/vehicle-lf-fahrerhaus.js?v=2',
   './data/vehicle-lf-mannschaft.js?v=2',
@@ -75,13 +77,13 @@ const ASSETS_TO_CACHE = [
   './js/vehicle-models-hab.js?v=8',
   './js/vehicle-models-lf-links.js?v=4',
   './js/vehicle-models-lf-rechts.js?v=5',
-  './js/vehicle-models-lf-heck.js?v=3',
+  './js/vehicle-models-lf-heck.js?v=4',
   './js/vehicle-models-lf-kabine.js?v=3',
   './js/vehicle-body-gw.js?v=11',
   './js/vehicle-body-mzf.js?v=3',
   './js/vehicle-body-hab.js?v=5',
   './js/vehicle-body-lf.js?v=5',
-  './js/app-vehicles.js?v=41',
+  './js/app-vehicles.js?v=42',
   './js/lib/three-0.159.0.min.js',
   './assets/geraete/alu-handles.webp',
   './assets/geraete/alu-rings.webp',
@@ -465,6 +467,12 @@ const ASSETS_TO_CACHE = [
   './assets/geraete/bow-saw-steel.webp',
   './assets/geraete/flashers-orange-2.webp',
   './assets/geraete/wheel-chocks-white-2.webp',
+  './assets/geraete/reel-frame-standard.webp',
+  './assets/geraete/reel-frame-water.webp',
+  './assets/geraete/reel-hoses-yellow.webp',
+  './assets/geraete/reel-hoses-white.webp',
+  './assets/geraete/reel-cover.webp',
+  './assets/geraete/reel-crank.webp',
   './assets/app-logo.jpg',
   './assets/icon-192.png',
   './assets/icon-512.png',

@@ -1876,6 +1876,7 @@ body.vehicle-open { overflow: hidden; }
 .vehicle-places strong { font-size: 0.92rem; }
 .vehicle-places button[aria-pressed="true"] { background: var(--fw-red); border-color: var(--fw-red); color: #FFFFFF; }
 .vehicle-enter { min-height: 44px; margin-top: 6px; }
+.vehicle-group > .vehicle-enter { width: calc(100% - 16px); margin: 0 8px 8px; }
 .vehicle-card-nav { display: flex; justify-content: space-between; gap: 8px; padding: 2px 8px 10px; }
 .vehicle-card-nav button { min-width: min-content; min-height: 44px; padding: 4px 10px; border: 1px solid var(--border-color); border-radius: 10px; background: var(--bg-card); color: var(--text-main); font: inherit; font-size: 0.86rem; font-weight: 700; cursor: pointer; touch-action: manipulation; }
 .vehicle-card-nav button[data-act="shut"] { flex: none; }

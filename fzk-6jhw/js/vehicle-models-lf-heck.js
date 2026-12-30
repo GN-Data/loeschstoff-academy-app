@@ -41,8 +41,36 @@
     }
   }
 
+  // Fünf B-Schläuche, auf die Trommel der Haspel gewickelt; Ursprung in der Achse, die entlang x läuft
+  function reelHoses(b, standard) {
+    const color = standard ? NEON : 0xe4ddca;
+    b.cyl(0.24, 0.62, color, [0, 0, 0], [0, 90, 0], { seg: 32 });
+    for (const s of [-1, 1]) {
+      b.cyl(0.09, 0.004, DARK, [s * 0.311, 0, 0], [0, 90, 0]);
+      for (let r = 0.1; r < 0.235; r += 0.017) b.ring(r, 0.003, standard ? 0x9aa516 : 0xb3ab96, [s * 0.311, 0, 0], [0, 90, 0]);
+    }
+    band(b, [-60, 0, 60, 110, 150].map((a) => [0.03, Math.sin(a * DEG) * 0.279, -Math.cos(a * DEG) * 0.279]), 0.07, 0.004, standard ? NEON : 0x9a9c94);
+  }
+
+  // Rote Plane um die Schläuche mit zwei schwarzen Riemen
+  function reelCover(b) {
+    loft(b, [-0.24, -0.08, 0.1, 0.27].map((x, k) => Array.from({ length: 24 }, (_, i) => {
+      const [a, r] = [i * 15 * DEG, 0.262 + Math.sin(i * 2.3 + k) * 0.006];
+      return [x, Math.sin(a) * r, -Math.cos(a) * r];
+    })), TARP);
+    for (const x of [-0.17, 0.17]) {
+      band(b, Array.from({ length: 11 }, (_, i) => i * 36 * DEG).map((a) => [x, Math.sin(a) * 0.275, -Math.cos(a) * 0.275]), 0.022, 0.005, COLORS.black);
+      for (const s of [-1, 1]) b.box(0.034, 0.03, 0.01, COLORS.steel, [x, 0.02, s * 0.278]);
+    }
+  }
+
+  // Handkurbel zum Aufrollen, Griff zeigt nach +z
+  const CRANK = [0.5, 0.5, -0.12]; // Platz an der Haspel Wasser
+  const reelCrank = (b) => b.box(0.03, 0.18, 0.012, COLORS.steel, [0, 0, 0]).cyl(0.016, 0.12, COLORS.black, [0, 0.08, 0.06]).cyl(0.02, 0.02, COLORS.steel, [0, -0.07, 0]);
+
   // Einpersonen-Haspel: rote Trommel mit Plane, zwei Luftreifen, weißes Gestell mit Griffbügel; Ursprung am Boden in der Mitte, der Griff zeigt nach +z
-  function hoseReel(b, standard) {
+  // bare: nur das Gestell mit leerer Trommel, für die Ansicht der einzelnen Haspel
+  function hoseReel(b, standard, bare = false) {
     const drum = [0.42, -0.12]; // Höhe und Tiefe der Trommelachse
     for (const s of [-1, 1]) {
       // Seitenscheibe mit gewölbtem Rand, Rad mit roter Felge, Platte dazwischen
@@ -61,24 +89,15 @@
     }
     b.tube([[-0.255, 1.22, 0.3], [-0.265, 1.36, 0.325], [-0.21, 1.445, 0.34], [0, 1.455, 0.342], [0.21, 1.445, 0.34], [0.265, 1.36, 0.325], [0.255, 1.22, 0.3]], 0.0175, FRAME);
     b.box(0.86, 0.05, 0.03, FRAME, [0, 0.735, 0.2]).box(0.8, 0.02, 0.02, COLORS.steel, [0, 0.775, 0.18]).cyl(0.016, 0.9, COLORS.steel, [0, 0.235, 0.06], [0, 90, 0]);
-    // Schlauch auf der Trommel, darüber die Plane mit schwarzen Riemen
-    b.cyl(0.24, 0.62, standard ? NEON : 0xe4ddca, [0, ...drum], [0, 90, 0], { seg: 32 });
-    loft(b, [-0.24, -0.08, 0.1, 0.27].map((x, k) => Array.from({ length: 24 }, (_, i) => {
-      const [a, r] = [i * 15 * DEG, 0.262 + Math.sin(i * 2.3 + k) * 0.006];
-      return [x, drum[0] + Math.sin(a) * r, drum[1] - Math.cos(a) * r];
-    })), TARP);
-    for (const x of [-0.17, 0.17]) {
-      band(b, Array.from({ length: 11 }, (_, i) => i * 36 * DEG).map((a) => [x, drum[0] + Math.sin(a) * 0.275, drum[1] - Math.cos(a) * 0.275]), 0.022, 0.005, COLORS.black);
-      for (const s of [-1, 1]) b.box(0.034, 0.03, 0.01, COLORS.steel, [x, drum[0] + 0.02, drum[1] + s * 0.278]);
+    if (bare) b.cyl(0.09, 0.62, 0x8f1822, [0, ...drum], [0, 90, 0]);
+    else {
+      part(b, [0, ...drum], [0, 0, 0], (g) => { reelHoses(g, standard); reelCover(g); });
+      if (!standard) part(b, CRANK, [0, 90, 0], reelCrank);
     }
-    band(b, [-60, 0, 60, 110, 150].map((a) => [0.03, drum[0] + Math.sin(a * DEG) * 0.279, drum[1] - Math.cos(a * DEG) * 0.279]), 0.07, 0.004, standard ? NEON : 0x9a9c94);
     if (standard) {
       // Halter für das Standrohr und die Schlüssel
       for (const x of [-0.33, 0.36]) b.box(0.03, 0.13, 0.03, COLORS.steel, [x, 0.83, 0.12]).box(0.03, 0.02, 0.16, COLORS.steel, [x, 0.89, 0.06]);
       b.box(0.02, 0.05, 0.02, RED, [-0.33, 0.8, 0.145]);
-    } else {
-      // Fest angebrachte Handkurbel zum Aufrollen
-      b.box(0.012, 0.18, 0.03, COLORS.steel, [0.5, 0.5, -0.12]).cyl(0.016, 0.12, COLORS.black, [0.56, 0.58, -0.12], [0, 90, 0]);
     }
   }
 
@@ -225,6 +244,13 @@
 
     'hose-reel-standard': (b) => hoseReel(b, true),
     'hose-reel-water': (b) => hoseReel(b, false),
+    // Einzelne Haspel in eigener Ansicht: Gestell, Schläuche, Plane und Kurbel getrennt; Ursprung wie bei der ganzen Haspel
+    'reel-frame-standard': (b) => hoseReel(b, true, true),
+    'reel-frame-water': (b) => hoseReel(b, false, true),
+    'reel-hoses-yellow': (b) => reelHoses(b, true),
+    'reel-hoses-white': (b) => reelHoses(b, false),
+    'reel-cover': (b) => reelCover(b),
+    'reel-crank': (b) => reelCrank(b),
     // Haspel Standard mit allem Zubehör, wie sie am Heck hängt
     'hose-reel-loaded'(b) {
       hoseReel(b, true);
