@@ -1584,10 +1584,6 @@
       const { yaw, pitch, dist, x, y, z, clip } = this.view;
       this.camera.position.set(x + Math.sin(yaw) * Math.cos(pitch) * dist, y + Math.sin(pitch) * dist, z + Math.cos(yaw) * Math.cos(pitch) * dist);
       this.camera.lookAt(x, y, z);
-      // Was weiter als clip vor dem Ziel liegt, wird abgeschnitten, damit es das Fach nicht verdeckt
-      this.camera.near = Math.max(0.4, dist - clip);
-      this.camera.updateProjectionMatrix();
-
       // Feder mit leichtem Überschwingen; stiff bestimmt das Tempo
       const spring = (state, posKey, velKey, target, stiff = 95) => {
         if (this.reduceMotion) { state[posKey] = target; return; }
@@ -1597,6 +1593,9 @@
         else moving = true;
       };
       if (this.moveParts(spring)) moving = true;
+      // Was weiter als clip vor dem Ziel liegt, wird abgeschnitten, damit es das Fach nicht verdeckt; Geräte draußen bleiben ganz
+      this.camera.near = Math.max(0.4, Math.min(dist - clip, this.nearestOut()));
+      this.camera.updateProjectionMatrix();
 
       // Tuch hinter nebeneinander liegenden Geräten
       if (this.cloth) {
@@ -1620,6 +1619,26 @@
         group.decals.forEach((mesh) => { mesh.material.opacity = 1 - this.ghost * 0.88; });
       });
       return moving;
+    }
+
+    // Abstand der Kamera zur vordersten Ecke aller herausgenommenen Geräte, in Blickrichtung gemessen
+    nearestOut() {
+      const { T, camera } = this;
+      camera.updateMatrixWorld();
+      const matrix = new T.Matrix4();
+      const corner = new T.Vector3();
+      let near = Infinity;
+      this.parts.forEach((part) => part.items.forEach((entry) => {
+        if (entry.t < 0.02) return;
+        for (const { fill } of [entry.object, ...(entry.contentT > 0.02 ? [entry.content] : [])]) {
+          fill.updateWorldMatrix(true, false);
+          matrix.multiplyMatrices(camera.matrixWorldInverse, fill.matrixWorld);
+          if (!fill.geometry.boundingBox) fill.geometry.computeBoundingBox();
+          const { min, max } = fill.geometry.boundingBox;
+          for (const x of [min.x, max.x]) for (const y of [min.y, max.y]) for (const z of [min.z, max.z]) near = Math.min(near, -corner.set(x, y, z).applyMatrix4(matrix).z);
+        }
+      }));
+      return near - 0.02; // Platz für den Umriss
     }
 
     // Teile, die „Durchblick“ durchsichtig macht

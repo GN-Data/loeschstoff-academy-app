@@ -489,14 +489,8 @@
       b.merge(label, [-0.034, 0.0873, 0], [0, 0, 8]);
     },
 
-    // Gelbes Schlauchstück von etwa 2 m für den Korb, zusammengelegt, mit Kupplung
-    'hose-c-basket'(b) {
-      for (const [y, x] of [[-0.036, 0], [-0.012, 0.008], [0.012, -0.004], [0.036, 0]]) b.box(0.17, 0.02, 0.062, NEON, [x, y, 0]);
-      for (const [x, y] of [[-0.085, 0.024], [0.09, 0], [-0.085, -0.024]]) b.cyl(0.022, 0.062, NEON, [x, y, 0]);
-      b.cyl(0.03, 0.05, DARK, [0.11, 0.03, 0], [0, 90, 0]);
-      coupling(b, 0.046, [0.155, 0.03, 0], [0, 90, 0], PURPLE);
-      coupling(b, 0.046, [-0.12, -0.03, 0], [0, -90, 0], PURPLE);
-    },
+    // Gelbes Schlauchstück von etwa 2 m für den Korb, gerollt wie die anderen
+    'hose-c-basket': (b) => hoseRoll(b, 0.075, 0.062, NEON, 0.046),
 
     // ---------- Lose Geräte ----------
 

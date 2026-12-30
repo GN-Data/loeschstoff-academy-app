@@ -89,7 +89,7 @@
           rest: [1.37, 0.136, 0.14, 0, 0, 0], out: [1.6, 0.98, -0.5, 40, -20, 0] },
         { name: 'C-Schlauch für den Korb, ca. 2 m', count: 1, model: 'hose-c-basket',
           info: 'Verbindet im Korb den Anschluss mit dem Hohlstrahlrohr.',
-          rest: [1.13, 0.14, 0.14, 0, 0, 0], out: [0.62, 0.62, -0.5, 0, 14, 0] },
+          rest: [1.13, 0.12, 0.14, 0, 0, 0], out: [0.62, 0.62, -0.5, 0, 14, 0] },
         { name: 'Feuerlöschdecke', count: 1, model: 'fire-blanket',
           info: 'Zum Abdecken und Ersticken kleiner Brände. Sie liegt gefaltet in einer Folie.',
           rest: [1.24, 0.38, 0.68, 0, 0, 0], out: [1.12, 0.62, -0.5, 40, 0, 0] },

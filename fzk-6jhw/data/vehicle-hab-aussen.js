@@ -1,5 +1,6 @@
 // Fahrzeugkunde: Geräte außen an der Hubarbeitsbühne 33/1. Format und Maße: siehe Kopf von data/vehicle-rc4.js.
 // Die Maße sind die des ganzen Fahrzeugs: u auf Seite A ist x + 4,65, auf Seite B 4,65 - x; Straße bei v = 0.
+// quiz: false, weil diese Geräte schon über „Nur außen“ und „Ganzes Fahrzeug“ abgefragt werden (entschieden, 30.12.2026).
 (window.DEFAULT_VEHICLE_UNITS = window.DEFAULT_VEHICLE_UNITS || []).push({
   id: 'HAB-Aussen',
   title: 'Außen am Fahrzeug',
@@ -7,6 +8,7 @@
   bay: true,
   yaw: 3.6,
   pitch: 0.2,
+  quiz: false,
   infosUnverified: true,
   size: { width: 9.3, height: 3.45, depth: 2.51 },
   body: 'bay-hab-outside',

@@ -171,10 +171,10 @@
       items: [
         { name: 'Wärmebildkamera', count: 1, model: 'thermal-camera',
           info: 'Zeigt Temperaturunterschiede als Bild, auch bei dichtem Rauch. Damit findet man Personen und Glutnester.',
-          rest: [1.995, 0.422, 1.3, 0, 0, 0], out: [1.82, 0.5, 0.88, 0, 10, 0] },
+          rest: [1.995, 0.422, 1.3, 0, 0, 0], out: [1.68, 0.5, 0.88, 0, 10, 0] },
         { name: 'Handlampe', count: 3, model: 'hand-lamps-charger-3',
           info: 'Tragbare Lampe für den Trupp. Sie steckt in der Ladestation und ist dadurch immer geladen.',
-          rest: [2.17, 0.422, 1.23, 0, 0, 0], out: [2.1, 0.5, 0.85, 0, -50, 0] }
+          rest: [2.17, 0.422, 1.23, 0, 0, 0], out: [1.98, 0.5, 0.8, 0, -50, 0] }
       ]
     },
     {
