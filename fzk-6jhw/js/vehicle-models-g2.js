@@ -210,7 +210,7 @@
 
     // Abstützsystem in langer gelber Tasche mit schwarzen Seiten und Trageband
     'support-bag'(b, preview = false) {
-      for (const [x, z] of [[0.03, -0.052], [-0.03, 0.052]]) {
+      for (const [x, z] of [[0.015, -0.052], [-0.015, 0.052]]) {
         const bag = b.empty();
         bag.box(0.23, 0.98, 0.07, COLORS.black, [0, 0, 0]).box(0.2, 0.96, 0.014, COLORS.yellow, [0, 0, 0.04]).box(0.2, 0.96, 0.014, COLORS.yellow, [0, 0, -0.04]);
         for (const y of [-0.28, 0.2]) bag.box(0.24, 0.04, 0.1, COLORS.black, [0, y, 0]);
@@ -245,7 +245,7 @@
     'fire-beaters'(b, preview = false) {
       for (let i = 0; i < (preview ? 1 : 4); i++) {
         const part = b.empty();
-        beater(part, preview ? 0.05 : -0.1);
+        beater(part, preview ? 0.05 : -0.05);
         b.merge(part, preview ? [0, 0, 0] : [(i % 2 - 0.5) * 0.03, -0.45, (i - 1.5) * 0.012]);
       }
     },
@@ -267,23 +267,23 @@
 
     // Lange Brechstange mit Meißelspitze und gebogener Klaue
     crowbar(b) {
-      b.cyl(0.014, 0.92, COLORS.black, [0, -0.02, 0], [90, 0, 0], { seg: 8 }).cyl(0.004, 0.08, COLORS.steel, [0, -0.52, 0], [90, 0, 0], { seg: 8, front: 0.014 });
+      b.cyl(0.014, 0.89, COLORS.black, [0, -0.005, 0], [90, 0, 0], { seg: 8 }).cyl(0.004, 0.08, COLORS.steel, [0, -0.49, 0], [90, 0, 0], { seg: 8, front: 0.014 });
       b.tube([[0, 0.43, 0], [0, 0.48, 0.005], [0, 0.515, 0.03], [0, 0.52, 0.07]], 0.014, COLORS.black).box(0.045, 0.014, 0.05, COLORS.steel, [0, 0.513, 0.09], [12, 0, 0]);
     },
 
-    // Drei Wasserabzieher ohne Stiel übereinander
+    // Drei Wasserabzieher ohne Stiel nebeneinander
     'squeegee-heads'(b, preview = false) {
       for (const i of preview ? [0] : [-1, 0, 1]) {
         const part = b.empty();
         squeegeeHead(part);
-        b.merge(part, [0, i * 0.1, 0], [0, 0, 180]);
+        b.merge(part, [0, 0, i * 0.045], [0, 0, 180]);
       }
     },
 
     // Vier rote Besenköpfe ohne Stiel; im Vorschaubild einer
     'broom-heads'(b, preview = false) {
       if (preview) broomHead(b, 0.02, 0);
-      else for (let i = 0; i < 4; i++) broomHead(b, i < 2 ? -0.05 : 0.09, (i % 2 - 0.5) * 0.095);
+      else for (let i = 0; i < 4; i++) broomHead(b, i < 2 ? -0.05 : 0.09, (i % 2 - 0.5) * 0.087);
     },
 
     // Rot-weißes Absperrband auf blauem Abroller

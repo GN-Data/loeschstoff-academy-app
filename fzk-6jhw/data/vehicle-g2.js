@@ -59,39 +59,39 @@
       ]
     },
     {
-      id: 'G2_4', name: 'Schublade Mitte', face: 'A', opening: [0.05, 0.95, 0.68, 0.92], box: 1.1, drawer: 0.115, view: [0.4, 1.0, 1.08, 17],
+      id: 'G2_4', name: 'Schublade Mitte', face: 'A', opening: [0.05, 0.95, 0.68, 0.92], box: 1.1, drawer: 0.15, view: [0.4, 1.0, 1.08, 17],
       items: [
         { name: 'Stab-Fast-System', count: 1, model: 'support-bag',
           info: 'Stützen zum Stabilisieren, zum Beispiel für ein verunfalltes Fahrzeug. In den beiden gelben Taschen liegen drei Standardstützen, ein Sicherungskeil und ein Hakenmesser.',
-          rest: [0.2, 0.805, 0.56, -90, 0, 0], out: [-0.42, 1.2, -0.35, 0, 0, 0],
+          rest: [0.21, 0.8, 0.57, -90, 0, 0], out: [-0.42, 1.2, -0.35, 0, 0, 0],
           content: { model: 'support-content', out: [0.12, 1.2, -1.2, 0, 0, 0], view: [0.62, 1.2, 1.05, 4] } },
         { name: 'Feuerpatsche mit Stiel', count: 4, model: 'fire-beaters',
           info: 'Zum Ausschlagen von kleinen Bodenfeuern, zum Beispiel bei einem Wiesenbrand.',
-          rest: [0.4, 0.78, 0.56, -90, 0, 0], out: [-0.1, 1.2, -0.35, 0, 0, 0] },
+          rest: [0.62, 0.731, 0.565, -90, 0, 0], out: [-0.1, 1.2, -0.35, 0, 0, 0] },
         { name: 'Schaufel mit Stiel', count: 3, model: 'shovels',
           info: 'Zum Aufnehmen von losem Material, zum Beispiel Bindemittel oder Erde.',
-          rest: [0.56, 0.8, 0.573, -90, 0, 0], out: [0.2, 1.2, -0.35, 0, 0, 0] },
+          rest: [0.66, 0.787, 0.582, -90, 0, 0], out: [0.2, 1.2, -0.35, 0, 0, 0] },
         { name: 'Brechstange', count: 1, model: 'crowbar',
           info: 'Langer Hebel zum Aufbrechen, Anheben und Verschieben schwerer Teile.',
-          rest: [0.66, 0.75, 0.577, -90, 0, 0], out: [0.45, 1.2, -0.35, 0, -60, 0] },
+          rest: [0.787, 0.712, 0.575, -90, 0, 0], out: [0.45, 1.2, -0.35, 0, -60, 0] },
         { name: 'Mehrzweckstiel Alu', count: 3, model: 'alu-handles',
           info: 'Passt auf die Straßenbesen und Wasserabzieher, die ohne Stiel in derselben Schublade liegen.',
-          rest: [0.75, 0.75, 0.56, -90, 0, 0], out: [0.68, 1.2, -0.35, 0, 0, 0] },
+          rest: [0.822, 0.755, 0.57, 0, -90, 90], out: [0.68, 1.2, -0.35, 0, 0, 0] },
         { name: 'Absperrstangen', count: 7, model: 'barrier-stakes-7',
           info: 'Werden in den Boden gesteckt oder eingeschlagen. An den Haken wird das Absperrband geführt, um den Gefahrenbereich abzusperren.',
-          rest: [0.84, 0.75, 0.57, -90, 0, 0], out: [0.95, 1.2, -0.35, 0, -50, 0] },
+          rest: [0.885, 0.75, 0.58, -90, 0, 0], out: [0.95, 1.2, -0.35, 0, -50, 0] },
         { name: 'Straßenbesen ohne Stiel', count: 4, model: 'broom-heads',
           info: 'Besenköpfe zum Reinigen der Fahrbahn. Vor dem Kehren kommt ein Mehrzweckstiel darauf.',
-          rest: [0.5, 0.836, 0.129, 0, 0, 0], out: [-0.2, 0.42, -0.6, 0, 12, 0] },
+          rest: [0.557, 0.785, 0.2, -90, 0, 0], out: [-0.2, 0.42, -0.6, 0, 12, 0] },
         { name: 'Wasserabzieher ohne Stiel', count: 3, model: 'squeegee-heads',
           info: 'Schieben Wasser auf glatten Böden mit der Gummilippe zusammen. Vor der Arbeit kommt ein Mehrzweckstiel darauf.',
-          rest: [0.55, 0.73, 0.82, -90, 0, 0], out: [0.42, 0.42, -0.6, 0, 0, 0] },
+          rest: [0.41, 0.762, 0.64, 0, 90, 0], out: [0.42, 0.42, -0.6, 55, 0, 0] },
         { name: 'Absperrband auf Abroller', count: 1, model: 'tape-dispenser',
           info: 'Kennzeichnet den Gefahrenbereich, damit ihn niemand unbeabsichtigt betritt. Es wird zum Beispiel zwischen den Absperrstangen gespannt.',
-          rest: [0.4, 0.79, 0.34, 0, 0, 0], out: [0.85, 0.42, -0.6, 0, -40, 0] },
+          rest: [0.53, 0.8, 0.5, 35, 0, 0], out: [0.85, 0.42, -0.6, 0, -40, 0] },
         { name: 'Axt klein', count: 1, model: 'small-axe',
           info: 'Kleine Axt mit Holzstiel zum Hacken und Spalten von Holz.',
-          rest: [0.8, 0.8, 0.3, 90, 0, 0], out: [1.15, 0.45, -0.6, 0, 0, 0] }
+          rest: [0.8, 0.832, 0.48, 90, 0, 0], out: [1.15, 0.45, -0.6, 0, 0, 0] }
       ]
     },
     {
@@ -107,7 +107,8 @@
       items: [
         { name: 'Faltsignal „Feuerwehr“', count: 2, model: 'folded-signs',
           info: 'Zusammenklappbares Warnzeichen. Es wird aufgestellt und warnt den Verkehr vor der Einsatzstelle.',
-          rest: [1.105, 0.74, 0.47, -90, 0, 0], out: [1.0, 0.9, -0.35, 0, 0, 0] }
+          rest: [1.105, 0.74, 0.47, -90, 0, 0], out: [1.0, 0.9, -0.35, 0, 0, 0],
+          content: { model: 'folding-sign-content', out: [0.2, 1.0, -0.9, 0, 0, 0], view: [0.66, 1.02, 0.95, 4] } }
       ]
     },
     {

@@ -95,7 +95,7 @@
     b.ring(0.018, 0.004, COLORS.steel, [x, -0.165, 0.06]);
   }
 
-  // Aufgestelltes Faltsignal, nur für das Vorschaubild: weiße Pyramide mit Warndreieck
+  // Aufgestelltes Faltsignal: weiße Pyramide mit Warndreieck
   function openSign(b) {
     const top = [0, 0.42, 0];
     const feet = [30, 150, 270].map((angle) => [Math.cos(angle * DEG) * 0.42, -0.28, Math.sin(angle * DEG) * 0.42]);
@@ -287,6 +287,12 @@
     // Zwei Faltsignale, am RC3 mit Abstand, im G2 dicht nebeneinander
     'folding-signs': (b, preview) => signPair(b, 0.27, preview),
     'folded-signs': (b, preview) => signPair(b, 0.064, preview),
+    // Aufgestelltes Faltsignal rechts neben den Hüllen
+    'folding-sign-content': (b) => {
+      const sign = b.empty();
+      openSign(sign);
+      b.merge(sign, [0.65, 0, 0.27], [0, 0, 0]);
+    },
 
     // Drei verzinkte Auffangwannen, umgedreht gestapelt; im Vorschaubild mit der Öffnung nach oben
     'drip-trays'(b, preview = false) {

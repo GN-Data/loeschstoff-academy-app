@@ -232,7 +232,7 @@
       for (let i = 0; i < 7; i++) {
         const part = b.empty();
         stake(part, 0, 0, 1.4, -0.38);
-        b.merge(part, [(i - 3) * 0.024, -0.1, 0], [0, 65, 0]);
+        b.merge(part, [(i - 3) * 0.012, -0.1, 0], [0, 90, 0]);
       }
     }
   });
