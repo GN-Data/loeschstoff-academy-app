@@ -15,6 +15,7 @@
 //   onDoor          true: Fach an einer Fahrzeugtür oder auf einem Deckel; am ganzen Fahrzeug zeichnet die Tür oder der Deckel seine Geräte mit
 //   at              Tiefe, in der die Öffnung liegt, wenn sie nicht in der Außenseite sitzt
 //   alsoOn          weitere Seiten, von denen aus man das Fach sieht: [Seite, u0, u1, v0, v1]
+//   touch           zusätzliche Tippfläche an dem Teil, hinter dem das Fach verdeckt liegt: [Seite, u0, u1, v0, v1, Tiefe]
 //   flap / strap    true: Klappe / roter Gurt vor dem Fach, 'upright' für einen senkrechten Gurt
 //   flap            statt true auch ein eigener Deckel: { model, at: [v, d] Scharnier, turn: Öffnungswinkel in Grad, negativ nach oben }
 //   box             true: graue Kiste, oben offen, bis zur Mitte des Containers; beim Öffnen fährt sie heraus.

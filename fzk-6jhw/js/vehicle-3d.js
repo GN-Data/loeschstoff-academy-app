@@ -841,7 +841,7 @@
   }
 
   // Eine 3D-Bühne mit einem Rollcontainer. onPick(fachId, geräteNr) meldet ein angetipptes Fach oder herausgezogenes Gerät,
-  // ohne Angaben einen kurzen Tipp ins Freie. Mit around steht das Fach am Fahrzeug: { stage, area } ist die Bühne des ganzen Fahrzeugs
+  // ohne Angaben einen kurzen Tipp ins Freie, als drittes true bei einem Tipp auf die offene Tür. Mit around steht das Fach am Fahrzeug: { stage, area } ist die Bühne des ganzen Fahrzeugs
   // und der Bereich. Sie wird schrittweise vorgebaut (buildNext); enter() übernimmt Zeichenfläche und Fahrzeug, bis release() sie zurückgibt.
   class VehicleStage extends UnitDrawing {
     constructor(T, host, unit, onPick, around = null) {
@@ -1019,6 +1019,7 @@
       // Kiste, oben offen, ohne eigene Tiefe bis zur Mitte des Containers; beim Öffnen fährt sie ein Stück heraus
       if (comp.box) {
         part.crate = this.crateBuilder(comp).build({ outline: Boolean(comp.carrier) });
+        part.crate.fill.userData = { id: comp.id };
         part.crate.home = this.crateHome(comp);
         part.crate.pull = this.toLocal(comp.face, 0, 0, -(comp.pull ?? 0.24)).sub(this.toLocal(comp.face, 0, 0, 0));
         part.crate.position.copy(part.crate.home);
@@ -1045,6 +1046,16 @@
         plane.renderOrder = 5;
         part.planes.push(plane);
         root.add(plane);
+      }
+
+      // Weitere Tippfläche ohne Markierung und Sichtschutz
+      if (comp.touch) {
+        const [face, a0, a1, b0, b1, at] = comp.touch;
+        part.touch = new T.Mesh(new T.PlaneGeometry(a1 - a0, b1 - b0), new T.MeshBasicMaterial({ visible: false }));
+        part.touch.position.copy(this.toLocal(face, (a0 + a1) / 2, (b0 + b1) / 2, at));
+        part.touch.rotation.y = FACE_YAW[face];
+        part.touch.userData.id = comp.id;
+        root.add(part.touch);
       }
 
       // Geräte mit Ruhelage und herausgezogener Lage
@@ -1427,7 +1438,7 @@
         if (!tapped) return;
         const hit = this.pick(e.clientX, e.clientY);
         if (hit?.tap) hit.tap();
-        else if (hit) this.onPick(hit.id, hit.index);
+        else if (hit) this.onPick(hit.id, hit.index, hit.door);
         else if (e.timeStamp - pressed < 400) this.onPick(null); // kurzer Tipp ins Freie, kein Festhalten
       };
       this.canvas.addEventListener('pointerup', release, { signal });
@@ -1438,19 +1449,23 @@
       }, { passive: false, signal });
     }
 
-    // Gerät oder Fach unter dem Finger als { id, index }. Ein Gerät zählt, wenn es zu sehen ist, auch in seinem Fach;
+    // Gerät oder Fach unter dem Finger als { id, index }, die offene Tür am Fahrzeug als { id: null, door: true }. Ein Gerät zählt, wenn es zu sehen ist, auch in seinem Fach;
     // knapp daneben reicht, weil manche Geräte schmal sind.
     pick(clientX, clientY) {
       const parts = [...this.parts.values()];
       const items = parts.filter((part) => !this.covers[part.comp.id]).flatMap((part) => part.items.flatMap((entry) =>
         entry.contentT > 0.5 ? [entry.object.fill, entry.content.fill, entry.sheet] : [entry.object.fill]));
+      const crates = parts.filter((part) => part.crate && !this.covers[part.comp.id]).map((part) => part.crate.fill); // von allen Seiten antippbar
       const walls = this.laid ? [this.cloth] : [this.body, ...(this.vehicle ? [this.vehicle.base] : []), ...(this.ghostGoal ? [] : this.ghostGroups())].map((group) => group.fill);
+      // Ein zweiter Eingang: Die offene Tür verdeckt, was dahinter liegt
+      const doors = this.vehicle && this.around.area.bay.only ? this.around.stage.doors.get(this.around.area.id).leaves.map(({ object }) => object.fill) : [];
+      if (doors.includes(this.hit(clientX, clientY, [...items, ...crates, ...walls, ...doors])?.object)) return { id: null, door: true };
       for (const [dx, dy] of [[0, 0], [0, -7], [0, 7], [-7, 0], [7, 0]]) {
-        const found = this.hit(clientX + dx, clientY + dy, [...items, ...walls])?.object.userData;
+        const found = this.hit(clientX + dx, clientY + dy, [...items, ...crates, ...walls])?.object.userData;
         if (found?.id) return found;
       }
       if (this.laid) return undefined; // neben den Geräten liegt nur das Tuch
-      return this.hit(clientX, clientY, parts.flatMap((part) => part.planes))?.object.userData;
+      return this.hit(clientX, clientY, parts.flatMap((part) => [...part.planes, ...(part.touch ? [part.touch] : [])]))?.object.userData;
     }
 
     // Vorderster Treffer unter dem Finger

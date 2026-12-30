@@ -190,7 +190,7 @@ class VehicleTrainer {
   async loadStage() {
     const host = this.root.querySelector('.vehicle-stage');
     try {
-      const onPick = (id, index) => this.pickOnStage(id, index);
+      const onPick = (id, index, door) => this.pickOnStage(id, index, door);
       const stage = this.running ? window.Vehicle3D.proceed(host, this.unit, onPick, this.running)
         : await window.Vehicle3D.create(host, this.unit, onPick);
       if (this.closed) { stage.dispose(); return; }
@@ -557,12 +557,14 @@ class VehicleTrainer {
   }
 
   // Am 3D-Modell angetippt: herausgezogenes Gerät oder Fach; ein Tipp ins Freie legt beim Erkunden alles zurück.
-  // Ist schon alles eingeräumt, schließt er am Fahrzeug das Gerätefach.
-  pickOnStage(id, index) {
+  // Ist schon alles eingeräumt, schließt er am Fahrzeug das Gerätefach. Ein zweiter Eingang (only) schließt sich nur durch einen Tipp auf seine Tür.
+  pickOnStage(id, index, door = false) {
     if (id === null) {
       if (this.mode !== 'view') return;
+      const { alone, only } = this.running?.area.bay || {};
+      if (only && door) { this.act('back'); return; }
       if (!this.exploded && !this.selected) {
-        if (this.running && !this.running.area.bay.alone) this.act('back');
+        if (this.running && !alone && !only) this.act('back');
         return;
       }
       this.shutCompartment();

@@ -281,7 +281,7 @@
       // Verkleidung der Wände, der Trennwand und des Bodens
       for (const s of [-1, 1]) sheet(b, 1.16, 0.7, [s * 0.86, 0.37, 0], [0, -s * 90, 0], 0.075);
       sheet(b, 1.7, 0.7, [0, 0.37, -0.59], undefined, 0.085);
-      b.box(1.7, 0.02, 1.2, COLORS.steel, [0, 0.01, 0]).box(1.56, 0.016, 0.07, DARK, [0, 0.012, 0.575]);
+      b.box(1.7, 0.02, 1.2, COLORS.steel, [0, 0.01, 0]).box(1.56, 0.024, 0.07, DARK, [0, 0.014, 0.575]); // Oberkante über dem Boden, sonst flackert die Leiste
       // Ablage mit Vorderkante
       const shelf = b.empty();
       shelf.box(1.72, 0.012, 1.16, COLORS.steel, [0, 0.774, 0]);

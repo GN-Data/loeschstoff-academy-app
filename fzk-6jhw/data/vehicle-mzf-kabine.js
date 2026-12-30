@@ -58,7 +58,7 @@
       ]
     },
     {
-      id: 'MZF-Kabine_5', name: 'Unter der Zweierbank', face: 'C', at: 2.47, opening: [1.1, 1.45, 0.01, 0.3], box: 0.36, carrier: 'crate-mzf-cable', pull: 0.3, view: [0.95, 0.42, 0.55, -58, 0.4],
+      id: 'MZF-Kabine_5', name: 'Unter der Zweierbank', face: 'C', at: 2.47, opening: [1.1, 1.45, 0.01, 0.3], touch: ['B', 0.14, 0.6, 0, 0.49, 0.78], box: 0.36, carrier: 'crate-mzf-cable', pull: 0.3, view: [0.95, 0.42, 0.55, -58, 0.4],
       items: [
         { name: 'Kfz-Einspeisekabel 20\u00a0m', count: 1, model: 'feed-cable',
           info: 'Versorgt das Fahrzeug im Stand mit Strom.',
@@ -66,7 +66,7 @@
       ]
     },
     {
-      id: 'MZF-Kabine_6', name: 'Unter der Dreierbank', face: 'D', at: 1.3, opening: [0.55, 0.97, 0.01, 0.32], box: 0.36, carrier: 'crate-mzf-vests', pull: 0.28, view: [1.0, 0.42, 0.55, 72, 0.45],
+      id: 'MZF-Kabine_6', name: 'Unter der Dreierbank', face: 'D', at: 1.3, opening: [0.55, 0.97, 0.01, 0.32], touch: ['B', 1.32, 1.78, 0, 0.49, 0.31], box: 0.36, carrier: 'crate-mzf-vests', pull: 0.28, view: [1.0, 0.42, 0.55, 72, 0.45],
       items: [
         { name: 'Warnweste', count: 7, model: 'safety-vests-7',
           info: 'Damit man auf und neben der Straße gesehen wird.',

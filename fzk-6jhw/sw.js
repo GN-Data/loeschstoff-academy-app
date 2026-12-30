@@ -5,7 +5,7 @@
 // damit sich Produktiv-App und Vorschau auf derselben Domain nicht gegenseitig die Caches löschen.
 const CACHE_PREFIX = 'loeschstoff-academy-fzk-v';
 // Nach jeder Änderung an Skripten, Styles oder Daten hochzählen, damit installierte Apps die neue Version laden
-const CACHE_NAME = 'loeschstoff-academy-fzk-v208';
+const CACHE_NAME = 'loeschstoff-academy-fzk-v209';
 // Eigener Cache für PDFs ("Offline speichern" in js/app.js); passt nicht zum Präfix und bleibt bei Updates erhalten
 const PDF_CACHE_NAME = 'loeschstoff-academy-fzk-pdfs-v1';
 // Dateien, die beim Installieren vorab gespeichert werden (neue Dateien hier ergänzen).
@@ -22,7 +22,7 @@ const ASSETS_TO_CACHE = [
   './data/vehicle-rc1.js?v=2',
   './data/vehicle-rc2.js?v=5',
   './data/vehicle-rc3.js?v=3',
-  './data/vehicle-rc4.js?v=20',
+  './data/vehicle-rc4.js?v=21',
   './data/vehicle-rc5.js?v=6',
   './data/vehicle-rc6.js?v=5',
   './data/vehicle-g1.js?v=5',
@@ -32,7 +32,7 @@ const ASSETS_TO_CACHE = [
   './data/vehicle-hab-g2.js?v=3',
   './data/vehicle-hab-kabine.js?v=1',
   './data/vehicle-hab-aussen.js?v=1',
-  './data/vehicle-mzf-kabine.js?v=3',
+  './data/vehicle-mzf-kabine.js?v=4',
   './data/vehicle-klappfach.js?v=3',
   './data/vehicle-lf-g1.js?v=3',
   './data/vehicle-lf-g3.js?v=2',
@@ -60,7 +60,7 @@ const ASSETS_TO_CACHE = [
   './js/app.js?v=102',
   './js/app-exports.js?v=15',
   './js/app-help.js?v=13',
-  './js/vehicle-3d.js?v=41',
+  './js/vehicle-3d.js?v=42',
   './js/vehicle-models-rc1.js?v=1',
   './js/vehicle-models-rc2.js?v=4',
   './js/vehicle-models-rc3.js?v=3',
@@ -68,7 +68,7 @@ const ASSETS_TO_CACHE = [
   './js/vehicle-models-rc5.js?v=2',
   './js/vehicle-models-rc6.js?v=3',
   './js/vehicle-models-g2.js?v=7',
-  './js/vehicle-models-mzf.js?v=6',
+  './js/vehicle-models-mzf.js?v=7',
   './js/vehicle-models-g1.js?v=8',
   './js/vehicle-models-kabine.js?v=10',
   './js/vehicle-models-lf.js?v=2',
@@ -83,7 +83,7 @@ const ASSETS_TO_CACHE = [
   './js/vehicle-body-mzf.js?v=3',
   './js/vehicle-body-hab.js?v=5',
   './js/vehicle-body-lf.js?v=6',
-  './js/app-vehicles.js?v=46',
+  './js/app-vehicles.js?v=47',
   './js/lib/three-0.159.0.min.js',
   './assets/geraete/alu-handles.webp',
   './assets/geraete/alu-rings.webp',
