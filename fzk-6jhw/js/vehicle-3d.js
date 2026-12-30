@@ -2400,8 +2400,8 @@
     }
   }
 
-  // Zeichnet ein Gerät allein und liefert das Bild als Daten-Adresse; parts sind Modelle seines Zubehörs, die daneben stehen. Genutzt von scripts/geraete-bilder.js
-  async function preview(model, width, height, margin = 1.12, parts = []) {
+  // Zeichnet ein Gerät allein und liefert das Bild als Daten-Adresse. Genutzt von scripts/geraete-bilder.js
+  async function preview(model, width, height, margin = 1.12) {
     const T = await loadThree();
     const renderer = new T.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
     renderer.setPixelRatio(1);
@@ -2413,19 +2413,14 @@
     const vehicle = model.startsWith('vehicle-');
     if (vehicle) style.sun.value.set(0.05, 0.62, 0.8);
     const scene = new T.Scene();
-    const pieces = [model, ...parts].map((name) => {
-      const builder = new ModelBuilder(T, style);
-      MODELS[name](builder, true);
-      const object = builder.build({ closed: builder.decals.length > 0 });
-      object.rotation.set(...(vehicle ? [0.2, 0.62, 0] : [0.28, -0.5, 0]));
-      object.updateMatrixWorld(true);
-      scene.add(object);
-      const box = new T.Box3().setFromObject(object.fill, true);
-      return { object, size: box.getSize(new T.Vector3()), middle: box.getCenter(new T.Vector3()) };
-    });
-    if (parts.length > 0) arrangePreview(pieces, width / height);
+    const builder = new ModelBuilder(T, style);
+    MODELS[model](builder, true);
+    const object = builder.build({ closed: builder.decals.length > 0 });
+    object.rotation.set(...(vehicle ? [0.2, 0.62, 0] : [0.28, -0.5, 0]));
+    object.updateMatrixWorld(true);
+    scene.add(object);
     // Kamera so weit weg, dass alles mit etwas Rand ins Bild passt
-    const box = pieces.reduce((all, { object }) => all.expandByObject(object.fill, true), new T.Box3());
+    const box = new T.Box3().setFromObject(object.fill, true);
     const center = box.getCenter(new T.Vector3());
     const size = box.getSize(new T.Vector3());
     const camera = new T.PerspectiveCamera(26, width / height, 0.05, 20);
@@ -2440,39 +2435,8 @@
     return url;
   }
 
-  // Ordnet das Zubehör im Vorschaubild neben oder unter dem Gerät an, je nachdem, wo mehr Platz bleibt. Das Bild ist symbolisch, die Größen passen deshalb nur ungefähr
-  function arrangePreview([main, ...rest], aspect) {
-    const put = ({ object, middle }, x, y, scale) => {
-      object.scale.setScalar(scale);
-      object.position.set(x - middle.x * scale, y - middle.y * scale, -middle.z * scale);
-      object.updateMatrixWorld(true);
-    };
-    // Bild der Höhe 1: Das Gerät bekommt die größere Hälfte
-    const wide = main.size.x / main.size.y > aspect;
-    const share = rest.length > 3 ? 0.5 : 0.6;
-    const [w, h] = wide ? [aspect, share] : [aspect * share, 1];
-    put(main, wide ? 0 : (w - aspect) / 2, wide ? (1 - h) / 2 : 0, 0.94 * Math.min(w / main.size.x, h / main.size.y));
-    const [restW, restH] = wide ? [aspect, 1 - h] : [aspect - w, 1];
-    // Gleich große Felder für alle Teile, so viele Spalten, dass sie möglichst groß werden
-    const fit = (cols) => Math.min(restW / cols, restH / Math.ceil(rest.length / cols));
-    const cols = rest.map((_, i) => i + 1).reduce((best, n) => (fit(n) > fit(best) ? n : best), 1);
-    const rows = Math.ceil(rest.length / cols);
-    rest.forEach((piece, i) => {
-      const inRow = Math.min(cols, rest.length - Math.floor(i / cols) * cols);
-      const x = ((i % cols) + 0.5 - inRow / 2) * (restW / cols) + (wide ? 0 : (aspect - restW) / 2);
-      const y = (wide ? 0.5 - h : 0.5) - (Math.floor(i / cols) + 0.5) * (restH / rows);
-      put(piece, x, y, 0.86 * Math.min(restW / cols / piece.size.x, restH / rows / piece.size.y));
-    });
-  }
-
-  // Name des Vorschaubilds: Geräte mit Zubehör haben ein eigenes, auf dem es mit zu sehen ist
-  function pictureOf({ model, parts, picture }) {
-    return picture || (parts ? `${model}-set` : model);
-  }
-
   window.Vehicle3D = {
     preview,
-    pictureOf,
     addModels,
     addVehicle,
     kit: { COLORS, DEG, coil, windings, plate, chequer, cloth, clip, rounded, loft, lettering, dot, tire, truckWheel }, // Hilfen zum Zeichnen der Geräte und Fahrzeuge

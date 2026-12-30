@@ -57,7 +57,7 @@ const VehicleQuiz = {
       const items = new Map();
       unit.compartments.flatMap((comp) => comp.items).filter((item) => places.has(item.name)).forEach((item) => {
         const count = (items.get(item.name)?.count || 0) + item.count;
-        items.set(item.name, { name: item.name, model: item.model, parts: item.parts, picture: item.picture, count: places.get(item.name).length > 1 ? null : count });
+        items.set(item.name, { name: item.name, model: item.model, parts: item.parts, count: places.get(item.name).length > 1 ? null : count });
       });
       return { id: unit.id, items: [...items.values()] };
     });
@@ -731,9 +731,18 @@ class VehicleTrainer {
     this.stage.markItem(item === null ? null : this.selected || open[0], item, this.mode === 'view' ? this.selectedPart : null);
   }
 
-  // Vorschaubild eines Geräts; fehlt die Datei, verschwindet das Bild und der Name bleibt
-  deviceImage(item) {
-    return `<img src="assets/geraete/${window.Vehicle3D.pictureOf(item)}.webp" alt="" onerror="this.closest('.vehicle-thumb, .vehicle-unit-images span')?.remove()" />`;
+  // Vorschaubild eines Geräts; mit Zubehör liegen alle Teile darunter wie in der 3D-Ansicht, named schreibt die Namen dazu
+  deviceImage({ name, count, model, parts }, named = false) {
+    const image = (drawing) => `<img src="assets/geraete/${drawing}.webp" alt="" onerror="this.closest('.vehicle-thumb, .vehicle-unit-images span')?.remove()" />`;
+    if (!parts) return image(model);
+    const label = (item) => (named ? `<b>${item.count > 1 ? `${item.count}× ` : ''}${this.app.escapeHtml(item.name)}</b>` : '');
+    const columns = parts.length < 5 ? parts.length : Math.min(7, Math.ceil(Math.sqrt(parts.length * 2)));
+    return `
+      <span class="vehicle-set" style="--columns: ${columns}; --rows: ${Math.ceil(parts.length / columns)}">
+        <span>${image(model)}${label({ name, count })}</span>
+        <span class="vehicle-set-parts">${parts.map((part) => `<span>${image(part.model)}${label(part)}</span>`).join('')}</span>
+      </span>
+    `;
   }
 
   // Vergrößertes Vorschaubild mit Namen; ein Tipp irgendwohin schließt es
@@ -743,9 +752,9 @@ class VehicleTrainer {
     const item = part ? device.parts[Number(part)] : device;
     return `
       <span class="vehicle-zoom-card">
-        ${this.deviceImage(item)}
-        <strong>${this.app.escapeHtml(item.name)}</strong>
-        <span>Zum Schließen antippen</span>
+        ${this.deviceImage(item, true)}
+        ${item.parts ? '' : `<strong>${this.app.escapeHtml(item.name)}</strong>`}
+        <span class="vehicle-zoom-hint">Zum Schließen antippen</span>
       </span>
     `;
   }
@@ -757,20 +766,20 @@ class VehicleTrainer {
       const active = comp.id === this.selected && this.selectedItem === index;
       const name = this.app.escapeHtml(item.name);
       return `
-        <div class="vehicle-entry${active ? ' active' : ''}">
+        <div class="vehicle-entry${active ? ' active' : ''}${active && item.parts ? ' with-parts' : ''}">
           <div class="vehicle-row">
             <button type="button" class="vehicle-thumb" data-act="zoom" data-value="${comp.id}:${index}" aria-label="Bild vergrößern: ${name}">${this.deviceImage(item)}</button>
             <button type="button" class="vehicle-name" data-act="item" data-value="${comp.id}:${index}" aria-pressed="${active}">
               <span>${name}</span><span class="vehicle-count">${item.count}×</span>
             </button>
           </div>
+          ${active && item.parts ? this.partRows(item.parts, `${comp.id}:${index}`) : ''}
           ${active && item.info ? `
             <div class="explanation-box">
               💡 ${this.app.escapeHtml(item.info)}
               ${this.unverifiedHint()}
             </div>
           ` : ''}
-          ${active && item.parts ? this.partRows(item.parts, `${comp.id}:${index}`) : ''}
         </div>
       `;
     }).join('');

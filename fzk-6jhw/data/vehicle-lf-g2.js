@@ -28,7 +28,6 @@
         { name: 'Kettensäge', count: 1, model: 'chainsaw',
           info: 'Motorsäge mit Benzinmotor zum Sägen von Holz. Nur mit Schnittschutzkleidung und Helm benutzen. Dabei sind Werkzeug, eine Ersatzkette, zwei Keile aus Kunststoff und zwei aus Holz.',
           rest: [4.75, 2.17, 0.47, 0, 90, -10], out: [4.85, 2.72, -0.7, 0, -20, 0],
-          picture: 'chainsaw-lf-set',
           parts: [
             { name: 'Werkzeug', model: 'saw-tool-pouch' },
             { name: 'Ersatzkette', model: 'chain-box' },

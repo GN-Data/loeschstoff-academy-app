@@ -1875,11 +1875,15 @@ body.vehicle-open { overflow: hidden; }
 .vehicle-entry.active .vehicle-row { border-color: var(--fw-red); }
 .vehicle-thumb { flex: none; width: 74px; padding: 5px; border: 0; background: none; cursor: zoom-in; touch-action: manipulation; }
 /* Bildgrund bleibt auch im Dunkelmodus hell, damit die Tuschestriche erkennbar sind */
-.vehicle-thumb img { display: block; width: 64px; height: 48px; object-fit: contain; border: 1px solid var(--vehicle-line); border-radius: 7px; background: #FFFFFF; }
+.vehicle-thumb > * { display: block; width: 64px; height: 48px; object-fit: contain; border: 1px solid var(--vehicle-line); border-radius: 7px; background: #FFFFFF; }
 .vehicle-name { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex: 1; min-width: 0; min-height: 48px; padding: 6px 10px; border: 0; background: none; color: var(--text-main); font: inherit; font-size: 0.9rem; font-weight: 700; line-height: 1.25; text-align: left; overflow-wrap: anywhere; cursor: pointer; touch-action: manipulation; }
 .vehicle-thumb:focus-visible, .vehicle-name:focus-visible { outline-offset: -3px; }
 .vehicle-list .explanation-box { margin: 6px 0 0; }
-.vehicle-parts-title { margin: 10px 2px 6px; font-size: 0.86rem; }
+/* Gerät mit Zubehör: ein gemeinsamer Rahmen, das Zubehör eingerückt, darunter die Erklärung */
+.vehicle-entry.with-parts { margin: 4px 8px 14px; padding: 7px; border: 2px solid var(--fw-red); border-radius: 14px; background: var(--bg-card); }
+.with-parts .vehicle-parts-title, .with-parts .vehicle-parts { margin-left: 6px; padding-left: 10px; border-left: 3px solid var(--fw-red); }
+.with-parts .explanation-box { margin-top: 10px; }
+.vehicle-parts-title { margin: 8px 0 0; padding-bottom: 6px; font-size: 0.86rem; }
 .vehicle-parts { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap: 6px; margin: 0; padding: 0; list-style: none; }
 .vehicle-entry.active .vehicle-parts .vehicle-row:not(.active) { border-color: var(--vehicle-line); }
 .vehicle-count { flex: none; padding: 2px 9px; border: 1px solid var(--border-color); border-radius: 99px; background: var(--bg-card); font-size: 0.8rem; font-weight: 800; }
@@ -1899,8 +1903,25 @@ body.vehicle-open { overflow: hidden; }
 .vehicle-zoom { position: absolute; inset: 0; z-index: 5; display: grid; place-items: center; width: 100%; padding: 16px; border: 0; background: rgba(15, 23, 42, 0.72); font: inherit; cursor: zoom-out; }
 .vehicle-zoom[hidden] { display: none; }
 .vehicle-zoom-card { display: grid; gap: 6px; width: min(100%, 560px); padding: 12px; border-radius: 16px; background: #FFFFFF; color: #0F172A; }
-.vehicle-zoom-card img { width: 100%; max-height: 70vh; object-fit: contain; }
-.vehicle-zoom-card span { color: #526277; font-size: 0.8rem; }
+/* Bild eines Geräts mit Zubehör, klein in der Liste und groß mit Namen: oben das Gerät, darunter die Teile */
+.vehicle-thumb > .vehicle-set, .vehicle-choice-image > .vehicle-set { display: grid; grid-template-rows: minmax(0, 3fr) minmax(0, 2fr); padding: 1px; overflow: hidden; }
+.vehicle-set > span { min-height: 0; }
+.vehicle-set-parts { display: flex; flex-wrap: wrap; justify-content: center; }
+.vehicle-set-parts > span { width: calc(100% / var(--columns)); height: calc(100% / var(--rows)); }
+.vehicle-set img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.vehicle-zoom-card { max-height: 100%; overflow-y: auto; }
+.vehicle-zoom-card > img { width: 100%; max-height: 70vh; object-fit: contain; }
+.vehicle-zoom-card:has(.vehicle-set) { width: min(100%, 660px); }
+.vehicle-zoom-card .vehicle-set { display: grid; gap: 10px; }
+.vehicle-zoom-card .vehicle-set img { height: auto; max-height: min(calc(36vh - 4vh * var(--rows)), 280px); aspect-ratio: 4 / 3; }
+.vehicle-zoom-card .vehicle-set-parts { row-gap: 6px; }
+.vehicle-zoom-card .vehicle-set-parts > span { width: max(calc(100% / var(--columns)), 64px); height: auto; padding: 0 1px; }
+.vehicle-zoom-card .vehicle-set-parts img { max-height: clamp(44px, calc(36vh / var(--rows)), 140px); }
+@media (max-height: 480px) { .vehicle-zoom-card .vehicle-set > span > img { max-height: 105px; } .vehicle-zoom-card .vehicle-set-parts img { max-height: clamp(36px, calc(28vh / var(--rows)), 100px); } }
+.vehicle-set b { display: block; width: fit-content; max-width: 100%; margin: 2px auto 0; padding: 1px 6px; border: 1.5px solid #1B2430; border-radius: 10px 7px 11px 6px; background: #FFFFFF; color: #1B2430; font-size: 0.68rem; line-height: 1.15; hyphens: auto; overflow-wrap: break-word; }
+@media (max-width: 480px) { .vehicle-set-parts b { padding: 1px 3px; border-width: 1px; font-size: 0.6rem; } }
+.vehicle-set > span > b { padding: 3px 9px; border-width: 2.5px; background: #FFD84A; font-size: 0.86rem; }
+.vehicle-zoom-hint { color: #526277; font-size: 0.8rem; }
 
 /* Auswahl im Reiter „🚒 Fahrzeuge“ */
 .vehicle-select-title { margin: 0 0 12px; font-size: 1.1rem; }
@@ -1936,7 +1957,7 @@ body.vehicle-open { overflow: hidden; }
 .vehicle-kicker { color: var(--accent-text); font-size: 0.74rem; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; }
 .vehicle-asked { display: flex; align-items: center; gap: 12px; margin-top: 4px; }
 .vehicle-asked .vehicle-thumb { width: auto; padding: 0; }
-.vehicle-asked .vehicle-thumb img { width: 96px; height: 72px; }
+.vehicle-asked .vehicle-thumb > * { width: 96px; height: 72px; }
 .vehicle-asked > div { min-width: 0; }
 .vehicle-asked .vehicle-meta { margin-top: 6px; }
 .vehicle-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; }
@@ -1945,7 +1966,7 @@ body.vehicle-open { overflow: hidden; }
 .vehicle-choices button { display: flex; align-items: center; gap: 12px; padding: 7px 11px; border-radius: 12px; font-weight: 700; line-height: 1.25; text-align: left; overflow-wrap: anywhere; }
 .vehicle-choices small { display: block; color: var(--text-muted); font-size: 0.78rem; font-weight: 600; }
 .vehicle-choice-image { flex: none; }
-.vehicle-choice-image img { display: block; width: 60px; height: 45px; object-fit: contain; border: 1px solid var(--vehicle-line); border-radius: 8px; background: #FFFFFF; }
+.vehicle-choice-image > * { display: block; width: 60px; height: 45px; object-fit: contain; border: 1px solid var(--vehicle-line); border-radius: 8px; background: #FFFFFF; }
 .vehicle-grid button.active, .vehicle-choices button.active { background: var(--exam-bg); border-color: var(--exam-border); color: var(--exam-text); }
 .vehicle-grid button.right, .vehicle-choices button.right, .vehicle-feedback.right, .vehicle-verdict.right { background: var(--success-bg); border-color: var(--success-border); color: var(--success-text); }
 .vehicle-grid button.wrong, .vehicle-choices button.wrong, .vehicle-feedback.wrong, .vehicle-verdict.wrong { background: var(--danger-bg); border-color: var(--danger-border); color: var(--danger-text); }

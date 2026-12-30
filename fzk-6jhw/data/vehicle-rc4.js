@@ -33,7 +33,6 @@
 //   on              Stelle eines früheren Geräts im selben Fach (ab 0), auf dem dieses liegt; kommt jenes allein heraus, fährt dieses mit
 //   parts           Zubehör: [{ name, count, model }], count nur ab 2. Es liegt neben dem Gerät, wenn man das Gerät antippt; seinen Platz berechnet die Ansicht.
 //                   model zeichnet das Teil flach von vorn (+z) und bei mehreren Stück alle zusammen
-//   picture         eigener Bildname statt <model>-set, wenn dasselbe Gerät woanders anderes Zubehör hat
 //   model           Name eines Geräts aus js/vehicle-models-*.js; 'placeholder', solange ein Bild fehlt.
 //                   Fehlt auch der Name, heißt das Gerät „Gerät unbekannt“ und wird nicht abgefragt.
 //   body            eigene Bauform statt des Gestells: Name aus js/vehicle-models-*.js, Ursprung unten am Fahrgestell
