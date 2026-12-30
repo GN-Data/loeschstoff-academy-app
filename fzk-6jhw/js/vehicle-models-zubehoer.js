@@ -109,16 +109,35 @@
     b.cyl(r, 0.006, color, [0, 0, 0], undefined, { seg: 44 }).cyl(r * 0.86, 0.008, COLORS.steel, [0, 0, 0], undefined, { seg: 40 }).cyl(r * 0.24, 0.01, rim, [0, 0, 0], undefined, { seg: 24 }).cyl(r * 0.1, 0.012, DARK, [0, 0, 0], undefined, { seg: 18 });
   }
 
-  // Umriss einer Schaufel der Schaufeltrage: Rohrrahmen und genoppte Bleche; s = 1 obere, -1 untere Hälfte
+  // Längshälfte der Schaufeltrage, Fußende bei +x: Rohrrahmen, drei Bleche mit Hammerschlag und drei offene Griffe; s = 1 obere, -1 untere Hälfte
   function scoopHalf(b, s) {
-    const at = (points) => points.map(([x, y]) => [x, y * s]);
-    b.tube(at([[-0.82, 0.05], [-0.8, 0.13], [-0.72, 0.17], [0.55, 0.215], [0.72, 0.2], [0.82, 0.13], [0.84, 0.05]]).map(([x, y]) => [x, y, 0]), 0.014, COLORS.steel);
-    for (const points of [[[-0.78, 0.02], [-0.2, 0.02], [-0.2, 0.17], [-0.72, 0.145], [-0.78, 0.1]], [[-0.17, 0.02], [0.42, 0.02], [0.42, 0.195], [-0.17, 0.175]], [[0.45, 0.02], [0.8, 0.02], [0.79, 0.11], [0.7, 0.18], [0.45, 0.195]]]) {
-      plate(b, at(points), 0.008, CHROME, [0, 0, 0.004]);
+    const at = (points, z = 0) => points.map(([x, y]) => [x, y * s, z]);
+    b.tube(at([[-0.815, 0.03], [-0.815, 0.15], [-0.79, 0.19], [-0.74, 0.208], [-0.6, 0.208], [0.36, 0.2]]), 0.013, COLORS.steel);
+    b.tube(at([[0.36, 0.135], [0.7, 0.13], [0.77, 0.12], [0.81, 0.09], [0.82, 0.03]]), 0.012, COLORS.steel);
+    // Bleche fassen außen um das Rohr, das mittlere ist an den Griffen ausgeschnitten; die Innenkante ist hell abgeschrägt
+    const main = [[-0.415, 0.05], [0.345, 0.05], [0.345, 0.216]];
+    for (const [x0, x1] of [[0.2, 0.33], [-0.08, 0.04], [-0.385, -0.255]]) main.push([x1, 0.216], [x1, 0.155], [x0, 0.155], [x0, 0.216]);
+    main.push([-0.415, 0.216]);
+    const sheets = [
+      { outline: [[0.38, 0.022], [0.62, 0.022], [0.62, 0.147], [0.38, 0.147]], edge: 0.01, rail: 0.133, sleeves: [[0.38, 0.62]] },
+      { outline: main, edge: 0.014, rail: 0.202, sleeves: [[0.33, 0.345], [0.04, 0.2], [-0.255, -0.08], [-0.415, -0.385]] },
+      { outline: [[-0.68, 0.025], [-0.5, 0.025], [-0.5, 0.222], [-0.68, 0.222]], edge: 0.036, rail: 0.208, sleeves: [[-0.68, -0.5]] }
+    ];
+    for (const { outline, edge, rail, sleeves } of sheets) {
+      const [x0, x1, y0] = [Math.min(...outline.map(([x]) => x)), Math.max(...outline.map(([x]) => x)), outline[0][1]];
+      plate(b, outline.map(([x, y]) => [x, y * s]), 0.006, 0xb9c1c8, [0, 0, 0.012]);
+      b.box(x1 - x0, edge, 0.003, 0xe3e8ec, [(x0 + x1) / 2, s * (y0 + edge / 2), 0.0165]);
+      for (const [from, to] of sleeves) b.cyl(0.017, to - from, 0xb9c1c8, [(from + to) / 2, s * rail, 0], ALONG, { seg: 14 });
+      // Hammerschlag: kurze versetzte Striche
+      const top = outline === main ? 0.15 : rail - 0.02;
+      for (let i = 0; x0 + 0.02 + i * 0.022 < x1 - 0.02; i++) for (let y = y0 + edge + 0.012 + (i * 7 % 5) * 0.006; y < top; y += 0.032) {
+        const x = x0 + 0.02 + i * 0.022;
+        b.line([x, s * y, 0.0165], [x + 0.01, s * (y + (i % 2 ? 0.004 : -0.004)), 0.0165], i % 3 ? 0x939da6 : 0xe6ebef);
+      }
+      for (const x of [x0 + 0.012, x1 - 0.012]) for (const y of [y0 + edge + 0.018, top - 0.004]) b.cyl(0.005, 0.004, COLORS.steel, [x, s * y, 0.017], undefined, { seg: 10 });
     }
-    // Grifflöcher im Mittelblech und Reihen kleiner Noppen
-    for (const x of [-0.05, 0.13, 0.31]) plate(b, round(0.1, 0.03, 0.014, x, s * 0.155), 0.003, DARK, [0, 0, 0.009]);
-    for (let i = 0; i < 17; i++) for (const y of [0.05, 0.09]) b.cyl(0.006, 0.002, COLORS.grey, [-0.72 + i * 0.09, s * y, 0.009], undefined, { seg: 8 });
+    // Gelenkstück zwischen Fußteil und Mittelteil, außen steht der Riegel der Längenverstellung ab
+    b.box(0.022, 0.085, 0.024, CHROME, [0.362, s * 0.168, 0]).box(0.034, 0.03, 0.018, COLORS.grey, [0.372, s * 0.205, 0.004]).cyl(0.004, 0.022, DARK, [0.378, s * 0.21, 0.004], undefined, { seg: 10 });
   }
 
   // Folienbeutel mit Elektroden: grauer Balken oben, farbiger Streifen rechts, wahlweise Kabel mit Stecker
@@ -164,10 +183,14 @@
 
     // ---------- Korbtrage ----------
 
-    // Schaufeltrage aus Aluminium, in der Mitte teilbar, an beiden Enden ein Verschluss
+    // Schaufeltrage aus Aluminium, der Länge nach teilbar: an beiden Enden ein Verschluss im Rohrbügel, Aufkleber am Kopfteil
     'scoop-stretcher'(b) {
       for (const s of [-1, 1]) scoopHalf(b, s);
-      for (const s of [-1, 1]) b.box(0.05, 0.1, 0.03, COLORS.grey, [s * 0.83, 0, 0]).box(0.03, 0.035, 0.036, RED, [s * 0.83, 0, 0.002]);
+      for (const x of [-0.815, 0.82]) {
+        b.box(0.036, 0.09, 0.032, CHROME, [x, 0, 0]).box(0.039, 0.004, 0.035, DARK, [x, -0.005, 0]).box(0.03, 0.036, 0.006, COLORS.steel, [x, 0.022, 0.018]).cyl(0.008, 0.008, COLORS.grey, [x, 0.022, 0.022], undefined, { seg: 6 });
+      }
+      b.box(0.045, 0.024, 0.004, COLORS.white, [-0.457, 0.203, 0.013]);
+      part(b, [-0.457, 0.203, 0.0155], [0, 0, 0], (g) => g.decal(0.043, 0.012, lettering('KOPFTEIL', '#C4231F', '700'), [0, 0, 0]));
     },
 
     // Rettungstuch rot: aufgenähte Gurte, blaue Schlaufen mit schwarzen Griffen und Fußtasche unten
