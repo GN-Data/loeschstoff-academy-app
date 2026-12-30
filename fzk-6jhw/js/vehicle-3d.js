@@ -1104,7 +1104,12 @@
       entry.contentT = 0;
       entry.contentV = 0;
       entry.object.add(entry.content);
-      // Helles Tuch dahinter, damit sich der Inhalt vom Fahrzeug abhebt; Sets gibt es nur auf der Seite A
+      // Helles Tuch dahinter, damit sich der Inhalt vom Fahrzeug abhebt; zum Messen steht das Set mit seiner Seite nach vorn
+      const yaw = FACE_YAW[comp.face];
+      const front = new T.Group();
+      front.rotation.y = -yaw;
+      root.add(front);
+      front.add(entry.object);
       entry.object.position.copy(entry.contentOut.p);
       entry.object.quaternion.copy(entry.contentOut.q);
       entry.object.updateWorldMatrix(true, true);
@@ -1112,9 +1117,11 @@
       const [size, middle] = [box.getSize(new T.Vector3()), box.getCenter(new T.Vector3())];
       entry.contentDrop = root.position.y + entry.contentOut.p.y - box.min.y + 0.05;
       entry.sheet = new T.Mesh(new T.PlaneGeometry(size.x + 0.3, size.y + 0.3), new T.MeshBasicMaterial({ color: 0xf1f5f9, transparent: true, opacity: 0 }));
-      entry.sheet.position.set(middle.x, middle.y - root.position.y, box.min.z - 0.03);
+      entry.sheet.position.set(middle.x, middle.y - root.position.y, box.min.z - 0.03).applyAxisAngle(new T.Vector3(0, 1, 0), yaw);
+      entry.sheet.rotation.y = yaw;
       entry.sheet.userData = entry.object.fill.userData;
-      root.add(entry.sheet);
+      root.remove(front);
+      root.add(entry.object, entry.sheet);
     }
 
     // Blauer Pfeil und gestrichelte Linien vom Fach zum Gerät, wie in einer Explosionszeichnung

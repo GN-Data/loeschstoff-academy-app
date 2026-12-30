@@ -3,7 +3,7 @@
  * Maße der Kabine: x längs, vorn negativ, y ab Kabinenboden, z Fahrerseite positiv. Aufbau und Regeln: siehe Kopf von js/vehicle-models-rc4.js.
  */
 (function() {
-  const { COLORS, DEG, plate, chequer, rounded, loft, lettering, cloth, cabSeat, handset, digitalRadio, vest, ropeBag, redRopeBag, handLamp, mask, woolBlanket, openSign, part, block } = window.Vehicle3D.kit;
+  const { COLORS, DEG, plate, chequer, rounded, loft, lettering, cloth, cabSeat, handset, digitalRadio, vest, ropeBag, redRopeBag, handLamp, mask, woolBlanket, openSign, signBeside, part, block } = window.Vehicle3D.kit;
   const DARK = 0x2b323b;
   const TRIM = 0x4a545f; // Verkleidung der Kabine
   const SEAT = 0x3b444f;
@@ -459,6 +459,9 @@
         part(b, [0.56, 0, 0], [0, 0, 90], (g) => signRoll(g, [0, 0, 0]));
       } else for (const x of [-0.42, 0.42]) for (const z of [-0.115, -0.035]) signRoll(b, [x, 0, z]);
     },
+
+    // Aufgestelltes Faltsignal rechts neben den Packtaschen
+    'folded-signs-4-content': (b) => signBeside(b, 1.08, 70),
 
     // Vier Paar Arbeitshandschuhe gestapelt; im Vorschaubild ein Paar
     'work-gloves-4'(b, preview = false) {

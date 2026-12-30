@@ -163,7 +163,14 @@
     for (const at of preview ? [0.58] : [-x, x]) foldedSign(b, at);
   }
 
-  Object.assign(window.Vehicle3D.kit, { openSign }); // auch für js/vehicle-models-lf-kabine.js
+  // Aufgestelltes Faltsignal bei x als Inhalt eines Sets; tilt gleicht die Neigung des Sets aus
+  function signBeside(b, x, tilt = 0) {
+    const sign = b.empty();
+    openSign(sign);
+    b.merge(sign, [x, 0, 0.27], [-tilt, 0, 0]);
+  }
+
+  Object.assign(window.Vehicle3D.kit, { openSign, signBeside }); // auch für js/vehicle-models-lf-kabine.js
 
   window.Vehicle3D.addModels({
     // Vier Kanister Ölbindemittel hintereinander
@@ -287,12 +294,9 @@
     // Zwei Faltsignale, am RC3 mit Abstand, im G2 dicht nebeneinander
     'folding-signs': (b, preview) => signPair(b, 0.27, preview),
     'folded-signs': (b, preview) => signPair(b, 0.064, preview),
-    // Aufgestelltes Faltsignal rechts neben den Hüllen
-    'folding-sign-content': (b) => {
-      const sign = b.empty();
-      openSign(sign);
-      b.merge(sign, [0.65, 0, 0.27], [0, 0, 0]);
-    },
+    // Aufgestelltes Faltsignal rechts neben den Hüllen, im RC3 mit mehr Abstand
+    'folding-sign-content': (b) => signBeside(b, 0.65),
+    'folding-sign-wide-content': (b) => signBeside(b, 0.83),
 
     // Drei verzinkte Auffangwannen, umgedreht gestapelt; im Vorschaubild mit der Öffnung nach oben
     'drip-trays'(b, preview = false) {

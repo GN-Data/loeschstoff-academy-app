@@ -30,7 +30,7 @@
 //   below           Bereich des Fahrzeugs, der unter dem Fach liegt; ein Knopf führt dorthin
 //   info            kurze Erklärung, entfällt bei Geräten, die sich selbst erklären; infosUnverified: true zeigt den Hinweis „noch nicht fachlich geprüft“
 //   rest / out      Lage im Fach / herausgezogen: [u, v, d, rx, ry, rz], Drehung in Grad
-//   content         { model, out, view } Inhalt eines Sets, nur auf der Seite A. Er erscheint, wenn das Gerät allein herausgefahren ist:
+//   content         { model, out, view } Inhalt eines Sets. Er erscheint, wenn das Gerät allein herausgefahren ist:
 //                   Zeichnung (Name endet auf -content, ohne eigenes Vorschaubild), Lage des Geräts dabei und Bildausschnitt
 //   model           Name eines Geräts aus js/vehicle-models-*.js; 'placeholder', solange ein Bild fehlt.
 //                   Fehlt auch der Name, heißt das Gerät „Gerät unbekannt“ und wird nicht abgefragt.

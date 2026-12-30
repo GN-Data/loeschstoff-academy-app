@@ -93,7 +93,8 @@
       items: [
         { name: 'Faltsignal „Feuerwehr“', count: 4, model: 'folded-signs-4',
           info: 'Zusammenklappbares Warnzeichen. Es wird aufgestellt und warnt den Verkehr vor der Einsatzstelle.',
-          rest: [1.14, 0.255, 1.16, 0, 0, 0], out: [1.14, 1.12, 1.00, 40, 0, 0] },
+          rest: [1.14, 0.255, 1.16, 0, 0, 0], out: [1.14, 1.12, 1.00, 40, 0, 0],
+          content: { model: 'folded-signs-4-content', out: [0.7, 1.7, 0.95, 70, 0, 0], view: [1.12, 1.62, 1.05, 4] } },
         { name: 'Arbeitshandschuhe', count: 4, model: 'work-gloves-4',
           info: 'Vier Paar Handschuhe aus Leder. Sie schützen die Hände bei Arbeiten ohne Brandeinwirkung.',
           rest: [1.05, 0.31, 1.16, 0, 90, 0], out: [1.14, 0.84, 0.95, 40, 60, 0] },
