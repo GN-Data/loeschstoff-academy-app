@@ -603,7 +603,7 @@
     g.lineWidth = 10;
     g.strokeRect(5, 5, w - 10, h - 10);
     // Kreis mit Fragezeichen
-    const r = Math.min(w, h) * 0.3;
+    const r = Math.min(w * 0.3, h * (w > h * 3 ? 0.38 : 0.3)); // auf flachen Fächern größer
     g.beginPath();
     g.arc(w / 2, h / 2, r, 0, Math.PI * 2);
     g.fillStyle = asked ? '#FFF7D6' : '#FFFFFF';
@@ -1182,20 +1182,32 @@
 
     // Flächen mit Fragezeichen für alle Seiten eines Fachs, passend zu seinen Tippflächen
     buildShields(part, asked) {
+      // Die Tippfläche liegt 3 cm vor der Seite: bei offenen Fächern zurück ins Gestell rücken
+      const shields = part.planes.map((plane) => this.buildShield(plane, part.comp.flap ? -0.01 : -0.042, asked));
+      // Im Innenraum steht oft etwas davor, z. B. die Wand der Sitzbank: Das gefragte Fach ist trotzdem ganz zu sehen
+      if (asked && part.comp.cut !== undefined) shields.forEach((mesh) => this.bringForward(mesh));
+      return shields;
+    }
+
+    // Zeichnet eine Fläche leicht durchscheinend vor allem, was davor steht; von hinten ist sie nicht zu sehen
+    bringForward(mesh) {
+      Object.assign(mesh.material, { depthTest: false, transparent: true, opacity: 0.88, side: this.T.FrontSide });
+      mesh.renderOrder = 9;
+    }
+
+    // Fläche mit Fragezeichen über einer Tippfläche, um offset nach außen gerückt
+    buildShield(plane, offset, asked) {
       const { T } = this;
-      return part.planes.map((plane) => {
-        const { width, height } = plane.geometry.parameters;
-        const texture = new T.CanvasTexture(shieldCanvas(width, height, asked));
-        texture.colorSpace = T.SRGBColorSpace;
-        texture.anisotropy = 4;
-        const mesh = new T.Mesh(new T.PlaneGeometry(width, height), new T.MeshBasicMaterial({ map: texture, side: T.DoubleSide }));
-        // Die Tippfläche liegt 3 cm vor der Seite: bei offenen Fächern zurück ins Gestell rücken
-        mesh.position.copy(plane.position);
-        mesh.rotation.copy(plane.rotation);
-        mesh.translateZ(part.comp.flap ? -0.01 : -0.042);
-        this.root.add(mesh);
-        return mesh;
-      });
+      const { width, height } = plane.geometry.parameters;
+      const texture = new T.CanvasTexture(shieldCanvas(width, height, asked));
+      texture.colorSpace = T.SRGBColorSpace;
+      texture.anisotropy = 4;
+      const mesh = new T.Mesh(new T.PlaneGeometry(width, height), new T.MeshBasicMaterial({ map: texture, side: T.DoubleSide }));
+      mesh.position.copy(plane.position);
+      mesh.rotation.copy(plane.rotation);
+      mesh.translateZ(offset);
+      this.root.add(mesh);
+      return mesh;
     }
 
     // Macht Platten, Klappen und Kisten durchsichtig
@@ -1973,6 +1985,7 @@
       this.rig = null; // Stützen und Mast, nicht an jedem Fahrzeug
       if (parts.rig) this.buildRig(parts.rig, group);
       this.containers = new Map();
+      this.shields = new Map(); // Bereich -> gelbe Fläche mit Fragezeichen
       this.ghostGroups().forEach((part) => this.addVeil(part));
       this.ground = this.shadow(unit.size.width + 1.6, unit.size.depth + 1.6);
       root.add(this.ground);
@@ -2284,8 +2297,12 @@
 
     // Zeigt einen Bereich, darin markiert einen Rollcontainer; ohne Bereich ist das Fahrzeug geschlossen.
     // Rollcontainer aus covered sind verdeckt, die Beladung von Gerätefächern daraus bleibt auch bei „Durchblick“ verborgen.
+    // asked: Bereich oder Rollcontainer, nach dessen Inhalt gefragt wird; er trägt ein gelbes Fragezeichen.
     // Ohne Bereich steht nach setAllOpen alles offen, was sich von außen öffnen lässt.
-    show(areaId, containerId, ghost, covered = []) {
+    show(areaId, containerId, ghost, covered = [], asked = null) {
+      const askedArea = this.unit.areas.find((a) => a.id === asked);
+      if (askedArea && !this.shields.has(asked)) this.shields.set(asked, this.buildAskedShield(askedArea));
+      this.shields.forEach((mesh, id) => { mesh.visible = id === asked; });
       const area = this.unit.areas.find((a) => a.id === areaId);
       const all = this.wideOpen = Boolean(this.allOpen && !area);
       if (this.lift) this.lift.open = Boolean(area?.lift) || all;
@@ -2303,8 +2320,20 @@
         object.halo.visible = id === containerId;
         for (const { fill } of [object, object.cover]) fill.material.uniforms.marked.value = id === containerId ? 1 : 0;
         object.callout.classList.toggle('marked', id === containerId);
+        object.callout.textContent = id === asked ? `${id} ?` : id;
       });
       this.setGhost(ghost);
+    }
+
+    // Gelbe Fläche mit Fragezeichen auf der Tippfläche, die im Blick des Bereichs am größten zu sehen ist
+    buildAskedShield({ id, view: { yaw, pitch }, bay }) {
+      const sight = new this.T.Vector3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
+      const seen = ({ quaternion, geometry: { parameters: p } }) => new this.T.Vector3(0, 0, 1).applyQuaternion(quaternion).dot(sight) * p.width * p.height;
+      const mesh = this.buildShield(this.planes.filter((plane) => plane.userData.id === id).reduce((best, plane) => (seen(plane) > seen(best) ? plane : best)), 0.03, true);
+      if (bay.alone) mesh.scale.setScalar(0.6); // Kabine: nur ein Schild auf der schrägen Seite
+      if (mesh.rotation.x && Math.cos(yaw) < 0) mesh.rotateZ(Math.PI); // auf dem Dach steht das Fragezeichen aus dem Blick der Kamera richtig herum
+      this.bringForward(mesh);
+      return mesh;
     }
 
     // Öffnet oder schließt alles, was sich von außen öffnen lässt; show setzt es um. Die Kamera zeigt das ganze Fahrzeug von etwas weiter oben

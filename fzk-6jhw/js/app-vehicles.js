@@ -1209,7 +1209,7 @@ class VehicleOverview extends VehicleTrainer {
   }
 
   askedHint() {
-    return `Die 3D-Ansicht zeigt ${this.areaOf(this.question.compartment).bay ? 'die Stelle am Fahrzeug' : 'den Rollcontainer gelb markiert'}.`;
+    return `Die 3D-Ansicht zeigt ${this.areaOf(this.question.compartment).bay ? 'den Bereich' : 'den Rollcontainer'} gelb markiert.`;
   }
 
   // Was die 3D-Ansicht bei Übung und Prüfung zeigt: Bereich, Rollcontainer darin und ob er offen ist
@@ -1398,7 +1398,7 @@ class VehicleOverview extends VehicleTrainer {
     }
     const { area, container, open, shown } = this.quizView();
     const covered = this.question && (this.mode === 'exam' || this.shield) ? this.unit.compartments.map((c) => c.id).filter((id) => id !== shown) : [];
-    this.stage?.show(open ? area.id : null, container, open && !area.bay, covered);
+    this.stage?.show(open ? area.id : null, container, open && !area.bay, covered, this.question?.type === 'what' && !shown ? container || area.id : null);
   }
 
   // Liste aller Bereiche oder die Karte des gewählten Bereichs
