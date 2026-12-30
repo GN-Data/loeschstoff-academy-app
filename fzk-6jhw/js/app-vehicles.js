@@ -1394,9 +1394,11 @@ function bayUnit({ title, info, bay }) {
 if (typeof FeuerwehrApp !== 'undefined') {
   // Reiter „🚒 Fahrzeuge“: je Fahrzeug eine Karte; Rollcontainer und Gerätefächer stehen darin (#10)
   FeuerwehrApp.prototype.renderVehiclesView = function() {
+    // Reihenfolge nach der Nummer am Anfang des Titels
+    const vehicles = [...(window.DEFAULT_VEHICLES || [])].sort((a, b) => a.title.localeCompare(b.title, 'de', { numeric: true }));
     return `
       <h2 class="vehicle-select-title">🚒 Fahrzeuge</h2>
-      ${(window.DEFAULT_VEHICLES || []).map((vehicle) => {
+      ${vehicles.map((vehicle) => {
         const containers = vehicle.areas.flatMap((area) => area.units || []).length;
         const lockers = vehicle.areas.filter((area) => area.locker).map((area) => area.id);
         return `

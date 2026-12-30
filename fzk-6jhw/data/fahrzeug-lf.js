@@ -18,22 +18,13 @@
   ],
   areas: [
     {
-      id: 'Fahrerhaus',
-      title: 'Platz für Fahrer und Gruppenführer',
-      inText: 'im Fahrerhaus',
-      info: 'Die beiden vorderen Türen der Kabine. Dahinter liegt ohne Trennwand die Mannschaftskabine.',
-      view: { yaw: -0.55, pitch: 0.12, box: [-4.4, -2.6, 0.3, 2.9, 0.9, 2.1] },
-      planes: [['A', 0.05, 1.5, 0.35, 2.8], ['B', 7.18, 8.63, 0.35, 2.8], ['C', 0.05, 2.48, 0.35, 2.8]],
-      bay: { id: 'LF-Fahrerhaus', x: -2.54, y: 1.045, z: 0, turn: 0, alone: true }
-    },
-    {
-      id: 'Mannschaftskabine',
-      title: 'Hintere Türen der Kabine',
-      inText: 'in der Mannschaftskabine',
-      info: 'Die beiden hinteren Türen der Kabine.',
-      view: { yaw: -0.45, pitch: 0.12, box: [-2.7, -0.9, 0.3, 2.9, 0.9, 2.1] },
-      planes: [['A', 1.5, 3.4, 0.9, 2.8], ['B', 5.28, 7.18, 0.35, 2.8]],
-      bay: { id: 'LF-Mannschaft', x: -2.54, y: 1.045, z: 0, turn: 0, alone: true }
+      id: 'Kabine',
+      title: 'Fahrerhaus und Mannschaftskabine',
+      inText: 'in der Kabine',
+      info: 'Hinter den vier Türen der Kabine. Vorne sitzen Fahrer und Gruppenführer, dahinter liegt ohne Trennwand die Mannschaftskabine.',
+      view: { yaw: -0.5, pitch: 0.14, box: [-4.4, -0.9, 0.3, 2.9, 0.9, 2.1] },
+      planes: [['A', 0.05, 1.5, 0.35, 2.8], ['A', 1.5, 3.4, 0.9, 2.8], ['B', 5.28, 8.63, 0.35, 2.8], ['C', 0.05, 2.48, 0.35, 2.8]],
+      bay: { id: 'LF-Kabine', x: -2.54, y: 1.045, z: 0, turn: 0, alone: true }
     },
     {
       id: 'G1',

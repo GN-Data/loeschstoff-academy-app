@@ -351,14 +351,10 @@
       drawNets(b, [[0.12, -0.5], [0.12, 0.0], [0.12, 0.5], [-0.5, -0.3], [-0.5, 0.3]]);
     },
 
-    // Fahrerhaus ohne Dach und Türen
-    'bay-lf-cab-front'(b, alone = false) {
-      if (alone) drawFront(b);
-    },
-
-    // Mannschaftskabine ohne Dach und Türen, die Netze hängen an zwei dünnen Stangen statt an der Decke
-    'bay-lf-cab-rear'(b, alone = false) {
+    // Kabine ohne Dach und Türen, die Netze hängen an zwei dünnen Stangen statt an der Decke
+    'bay-lf-cab'(b, alone = false) {
       if (!alone) return;
+      drawFront(b);
       drawRear(b);
       for (const x of [0.01, 0.23]) b.cyl(0.006, 1.5, COLORS.grey, [x, 1.556, 0]);
       drawNets(b, [[0.12, -0.5], [0.12, 0.0], [0.12, 0.5]]);

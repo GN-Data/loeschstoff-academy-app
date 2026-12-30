@@ -30,7 +30,7 @@
   const [BOX, REAR, TOP] = [-0.89, 3.36, 2.95]; // Aufbau
   const SHUT_TOP = 2.62;
   // Türen der Kabine: vorn, hinten, unten, oben; die Scharniere sitzen vorn
-  const CAB_DOORS = { Fahrerhaus: [-4.06, -2.86, 1.0, 2.66], Mannschaftskabine: [-2.18, -1.3, 0.88, 2.66] };
+  const CAB_DOORS = { front: [-4.06, -2.86, 1.0, 2.66], rear: [-2.18, -1.3, 0.88, 2.66] };
   // Rollläden an den Seiten: Anfang, Ende, Unterkante; die Fächer liegen auf beiden Seiten gleich.
   // Über der Höhe wall fehlt die Rückwand, dort reichen Auszüge quer durch das Fahrzeug
   const LOCKERS = [
@@ -125,7 +125,7 @@
   function drawCabDoor(target, name, z, hinge = [0, 0, 0]) {
     const b = target.empty();
     const [x0, x1, y0, y1] = CAB_DOORS[name];
-    const front = name === 'Fahrerhaus';
+    const front = name === 'front';
     const [mid, inside] = [(x0 + x1) / 2, z * (CAB - 0.056)];
     plate(b, rect(x0 + 0.004, x1 - 0.004, y0 + 0.004, y1 - 0.004), 0.05, RED, [0, 0, z * (CAB - 0.025)]);
     for (const y of [1.76, 1.6]) b.line([x0, y, z * (CAB + 0.002)], [x1, y, z * (CAB + 0.002)]);
@@ -620,10 +620,11 @@
         lamps: [-1, 1].map((s) => ({ at: [MAST[0] + 0.06, 3.05, s * 0.29], size: [0.02, 0.18, 0.29], shine: 1.3, color: 0xffe07a, core: 0xfffbe8, offset: 0.05 }))
       }
     ],
-    ...Object.fromEntries(Object.entries(CAB_DOORS).map(([name, [x0]]) => [name, [1, -1].map((z) => {
+    // Alle vier Türen gehen zusammen auf, dahinter liegt ein gemeinsamer Raum
+    Kabine: Object.entries(CAB_DOORS).flatMap(([name, [x0]]) => [1, -1].map((z) => {
       const hinge = [x0, 0, z * CAB];
       return { draw: (b) => drawCabDoor(b, name, z, hinge), hinge, move: (object, t) => { object.rotation.y = -z * t * 78 * DEG; } };
-    })])),
+    })),
     ...Object.fromEntries(LOCKERS.flatMap(({ names, x0, x1, y0 }) => names.map((name, i) => {
       const s = i ? -1 : 1;
       return [name, shutterDoors([(x0 + x1) / 2, SHUT_TOP, s * HALF], i * 180, x1 - x0, SHUT_TOP - y0)];

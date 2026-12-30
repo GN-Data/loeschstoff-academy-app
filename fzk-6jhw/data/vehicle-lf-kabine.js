@@ -1,24 +1,79 @@
-// Fahrzeugkunde: Mannschaftskabine des Löschfahrzeugs 41/1. Format und Maße: siehe Kopf von data/vehicle-rc4.js.
+// Fahrzeugkunde: Kabine des Löschfahrzeugs 41/1. Format und Maße: siehe Kopf von data/vehicle-rc4.js.
+// Fahrerhaus und Mannschaftskabine sind ein Raum ohne Trennwand: Fächer 1 bis 6 vorn, 7 bis 13 hinten.
 // Der Raum hat eine eigene Ansicht ohne Dach und Türen. Seite C ist vorn, D hinten; Boden bei v = 0.
 // Seite C: u = z + 1,14 und d = x + 1,5; Seite D: u = 1,14 - z und d = 1,5 - x (z zur Fahrerseite, x nach hinten).
 (window.DEFAULT_VEHICLE_UNITS = window.DEFAULT_VEHICLE_UNITS || []).push({
-  id: 'LF-Mannschaft',
-  title: 'Mannschaftskabine',
+  id: 'LF-Kabine',
+  title: 'Kabine',
   vehicle: 'Löschfahrzeug',
   bay: true,
-  yaw: 0.6,
-  pitch: 0.7,
-  radius: 0.76,
+  yaw: -0.35,
+  pitch: 0.95,
+  radius: 0.86,
   infosUnverified: true,
   size: { width: 3.0, height: 1.55, depth: 2.28 },
-  body: 'bay-lf-cab-rear',
+  body: 'bay-lf-cab',
   rails: [],
   panels: [],
   bars: [],
   shelves: [],
   compartments: [
     {
-      id: 'LF-Mannschaft_1', name: 'Vordere Sitzbank, Lehnen', face: 'D', at: 1.3, opening: [0.4, 1.88, 0.5, 1.12], view: [1.14, 0.85, 0.95, 0, 0.12], cut: 0.46,
+      id: 'LF-Kabine_1', name: 'Lochwand hinter den Sitzen', face: 'C', at: 1.3, opening: [0.68, 1.64, 0.74, 1.16], view: [1.14, 0.96, 0.72, -4, 0.12], cut: 0.52,
+      items: [
+        { name: 'Anhaltestab', count: 2, model: 'stop-paddles-rack-2',
+          info: 'Beleuchtete rote Kelle, um andere Verkehrsteilnehmer anzuhalten.',
+          rest: [0.77, 1.0, 1.32, 0, 0, 0], out: [0.68, 1.12, 0.88, 0, 10, 0] },
+        { name: 'Handfunkgerät digital', count: 3, model: 'hand-radios-lf-3',
+          info: 'Digitalfunkgerät mit Sprechgarnitur für die Verständigung an der Einsatzstelle. Das blaue ist für den Gruppenführer, das orange für den Repeater-Betrieb, das schwarze steckt beim Fahrer.',
+          rest: [1.14, 0.93, 1.325, 0, 0, 0], out: [1.12, 0.84, 0.86, 0, 0, 0] },
+        { name: 'LED-Warnblinkleuchte', count: 1, model: 'flasher-wall',
+          info: 'Zum Absichern der Einsatzstelle oder eines liegen gebliebenen Fahrzeugs.',
+          rest: [1.54, 0.98, 1.33, 0, 0, 0], out: [1.5, 1.08, 0.86, 0, -10, 0] }
+      ]
+    },
+    {
+      id: 'LF-Kabine_2', name: 'Alukiste zwischen den Sitzen', face: 'C', at: 0.66, opening: [0.76, 1.2, 0.28, 0.5], view: [0.98, 0.62, 0.62, 10, 0.28], cut: 0.5,
+      items: [
+        { name: 'Funktionswesten', count: 7, model: 'function-vests-7',
+          info: 'Kennzeichnen die Führungskräfte: Gruppenführer blau, Zugführer rot, Einsatzleiter gelb, Atemschutzüberwachung und drei Abschnittsleiter weiß.',
+          rest: [0.98, 0.38, 0.9, 0, 0, 0], out: [0.98, 0.78, 0.92, 28, 0, 0] }
+      ]
+    },
+    {
+      id: 'LF-Kabine_3', name: 'Boden hinter den Sitzen', face: 'C', at: 1.08, opening: [1.24, 1.46, 0, 0.2], view: [1.34, 0.24, 0.42, 6, 0.35], cut: 0.97,
+      items: [
+        { name: 'Mehrgasmessgerät', count: 1, model: 'gas-detector-station',
+          info: 'Misst mehrere Gase in der Luft und warnt bei gefährlichen Werten. Das Gerät steckt in seiner Ladestation.',
+          rest: [1.35, 0.012, 1.17, 0, 0, 0], out: [1.33, 0.17, 1.12, 20, -12, 0] }
+      ]
+    },
+    {
+      id: 'LF-Kabine_4', name: 'Beifahrersitz', face: 'C', at: 0.86, opening: [0.2, 0.72, 0.5, 1.14], view: [0.5, 0.85, 0.72, 8, 0.15], cut: 0.5,
+      items: [
+        { name: 'Atemschutzgerät', count: 1, model: 'breathing-apparatus',
+          info: 'Versorgt eine Person mit Atemluft aus der Flasche, unabhängig von der Luft in der Umgebung. Es steckt in der Lehne und kann schon während der Fahrt angelegt werden.',
+          rest: [0.46, 0.81, 1.08, 0, 0, 0], out: [0.62, 0.92, 0.72, 0, 18, 0] }
+      ]
+    },
+    {
+      id: 'LF-Kabine_5', name: 'Umhängemappe hinter der Alukiste', face: 'C', at: 1.16, opening: [0.79, 1.17, 0.02, 0.36], view: [0.98, 0.4, 0.66, 0, 0.08], cut: 1.14,
+      items: [
+        { name: 'Tafel für Atemschutzüberwachung', count: 1, model: 'scba-control-board',
+          info: 'Darauf hält die Atemschutzüberwachung Namen, Zeiten und Flaschendruck der Trupps fest. Sie steckt in der schwarzen Umhängemappe zwischen Fahrer und Beifahrer.',
+          rest: [0.98, 0.185, 1.202, -6, 0, 0], out: [0.98, 0.54, 1.24, 0, 0, 0] }
+      ]
+    },
+    {
+      id: 'LF-Kabine_6', name: 'Ablagefach über dem Beifahrersitz', face: 'D', at: 2.48, opening: [1.54, 2.09, 1.38, 1.53], view: [1.82, 1.42, 0.6, 0, -0.05], cut: 2.2,
+      items: [
+        { name: 'Ersatzglas für Brandmelder', count: 1, model: 'alarm-spare-glass',
+          info: 'Ersetzt die eingeschlagene Scheibe eines Druckknopfmelders.',
+          rest: [1.82, 1.45, 2.56, -10, 0, 0], out: [1.82, 1.33, 2.3, 0, 0, 0] }
+      ]
+    },
+    {
+      id: 'LF-Kabine_7', name: 'Vordere Sitzbank, Lehnen', face: 'D', at: 1.3, opening: [0.4, 1.88, 0.5, 1.12], view: [1.14, 0.85, 0.95, 0, 0.12], cut: 0.62,
       items: [
         { name: 'Atemschutzgerät', count: 3, model: 'breathing-apparatus-seats-3',
           info: 'Versorgt eine Person mit Atemluft aus der Flasche, unabhängig von der Luft in der Umgebung. Es steckt in der Lehne und kann schon während der Fahrt angelegt werden.',
@@ -26,7 +81,7 @@
       ]
     },
     {
-      id: 'LF-Mannschaft_2', name: 'Unter der vorderen Sitzbank', face: 'D', at: 0.98, opening: [0.4, 1.88, 0.05, 0.19], view: [1.14, 0.3, 0.9, 0, 0.3], cut: 0.46,
+      id: 'LF-Kabine_8', name: 'Unter der vorderen Sitzbank', face: 'D', at: 0.98, opening: [0.4, 1.88, 0.05, 0.19], view: [1.14, 0.3, 0.9, 0, 0.3], cut: 0.46,
       items: [
         { name: 'Feuerwehrleine', count: 7, model: 'rescue-ropes-7',
           info: '30 m lange Leine im Beutel, zum Beispiel zum Sichern und Retten von Personen und zum Hochziehen von Geräten. In den drei roten Taschen steckt zusätzlich eine Fluchthaube.',
@@ -34,7 +89,7 @@
       ]
     },
     {
-      id: 'LF-Mannschaft_3', name: 'In der vorderen Sitzbank', face: 'D', at: 0.98, opening: [0.38, 1.9, 0.21, 0.42], flap: { model: 'lid-lf-bench-1', at: [0.42, 1.33], turn: -78 }, view: [1.14, 0.7, 1.0, 0, 0.3], cut: 0.6,
+      id: 'LF-Kabine_9', name: 'In der vorderen Sitzbank', face: 'D', at: 0.98, opening: [0.38, 1.9, 0.21, 0.42], flap: { model: 'lid-lf-bench-1', at: [0.42, 1.33], turn: -78 }, view: [1.14, 0.7, 1.0, 0, 0.3], cut: 0.6,
       items: [
         { name: 'Faltsignal „Feuerwehr“', count: 4, model: 'folded-signs-4',
           info: 'Zusammenklappbares Warnzeichen. Es wird aufgestellt und warnt den Verkehr vor der Einsatzstelle.',
@@ -72,7 +127,7 @@
       ]
     },
     {
-      id: 'LF-Mannschaft_4', name: 'Hintere Sitzbank', face: 'C', at: 2.6, opening: [0.06, 2.22, 0.03, 0.43], flap: { model: 'lid-lf-bench-2', at: [0.43, 2.96], turn: -78 }, view: [1.14, 0.62, 1.1, 0, 0.3], cut: 2.22,
+      id: 'LF-Kabine_10', name: 'Hintere Sitzbank', face: 'C', at: 2.6, opening: [0.06, 2.22, 0.03, 0.43], flap: { model: 'lid-lf-bench-2', at: [0.43, 2.96], turn: -78 }, view: [1.14, 0.62, 1.1, 0, 0.3], cut: 2.22,
       items: [
         { name: 'Kfz-Verbandskasten', count: 1, model: 'car-first-aid',
           info: 'Verbandmaterial für die Erste Hilfe, wie es jedes Fahrzeug mitführen muss.',
@@ -104,7 +159,7 @@
       ]
     },
     {
-      id: 'LF-Mannschaft_5', name: 'Neben der Fahrertür hinten', face: 'D', at: 1.12, opening: [0.02, 0.36, 0.42, 0.76], view: [0.26, 0.66, 0.5, -18, 0.2], cut: 0.62,
+      id: 'LF-Kabine_11', name: 'Neben der Fahrertür hinten', face: 'D', at: 1.12, opening: [0.02, 0.36, 0.42, 0.76], view: [0.26, 0.66, 0.5, -18, 0.2], cut: 0.62,
       items: [
         { name: 'Handfunkgerät digital', count: 3, model: 'hand-radios-black-3',
           info: 'Digitalfunkgerät mit Sprechgarnitur für die Verständigung an der Einsatzstelle. Die drei schwarzen Geräte sind für die Trupps.',
@@ -112,7 +167,7 @@
       ]
     },
     {
-      id: 'LF-Mannschaft_6', name: 'Neben der Beifahrertür hinten', face: 'D', at: 1.05, opening: [1.9, 2.26, 0.42, 0.76], view: [2.04, 0.62, 0.5, 18, 0.25], cut: 0.62,
+      id: 'LF-Kabine_12', name: 'Neben der Beifahrertür hinten', face: 'D', at: 1.05, opening: [1.9, 2.26, 0.42, 0.76], view: [2.04, 0.62, 0.5, 18, 0.25], cut: 0.62,
       items: [
         { name: 'Wärmebildkamera', count: 1, model: 'thermal-camera',
           info: 'Zeigt Temperaturunterschiede als Bild, auch bei dichtem Rauch. Damit findet man Personen und Glutnester.',
@@ -123,7 +178,7 @@
       ]
     },
     {
-      id: 'LF-Mannschaft_7', name: 'Netze an der Decke', face: 'D', at: 1.25, opening: [0.45, 1.83, 1.38, 1.55], view: [1.14, 1.28, 0.95, 0, 0.05], cut: 0.46,
+      id: 'LF-Kabine_13', name: 'Netze an der Decke', face: 'D', at: 1.25, opening: [0.45, 1.83, 1.38, 1.55], view: [1.14, 1.28, 0.95, 0, 0.05], cut: 0.62,
       items: [
         { name: 'Atemschutzmasken in Folie', count: 1, model: 'masks-net-3',
           info: 'Saubere Masken zum Wechseln, einzeln in Folie verpackt.',
