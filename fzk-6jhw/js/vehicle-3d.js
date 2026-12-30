@@ -1615,7 +1615,7 @@
     }
   }
 
-  // Bühne mit einem ganzen Fahrzeug aus data/fahrzeug-*.js. onPick(id) meldet einen Bereich oder einen Rollcontainer, ohne Angabe einen Tipp ins Freie.
+  // Bühne mit einem ganzen Fahrzeug aus data/fahrzeug-*.js. onPick(id, fachId) meldet einen Bereich, an manchen Stellen mit Fach, oder einen Rollcontainer, ohne Angabe einen Tipp ins Freie.
   class WholeVehicleStage extends VehicleStage {
     // Zeichnet die festen und beweglichen Teile, Schilder und Tippflächen
     buildBody() {
@@ -1656,7 +1656,7 @@
         root.add(sign);
         this.doors.get(text)?.leaves[0].object.attach(sign);
       }
-      this.planes = unit.areas.flatMap((area) => (area.planes || []).map(([face, u0, u1, v0, v1, d = 0]) => {
+      this.planes = unit.areas.flatMap((area) => (area.planes || []).map(([face, u0, u1, v0, v1, d = 0, comp]) => {
         const plane = new T.Mesh(new T.PlaneGeometry(u1 - u0, v1 - v0), new T.MeshBasicMaterial({ visible: false }));
         if (face === 'T') { // waagerecht von oben: x0, x1, z0, z1 und die Höhe
           plane.position.set((u0 + u1) / 2, d, (v0 + v1) / 2);
@@ -1665,7 +1665,7 @@
           plane.position.copy(this.toLocal(face, (u0 + u1) / 2, (v0 + v1) / 2, d - 0.03));
           plane.rotation.y = FACE_YAW[face];
         }
-        plane.userData.id = area.id;
+        Object.assign(plane.userData, { id: area.id, index: comp });
         root.add(plane);
         return plane;
       }));

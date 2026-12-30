@@ -11,7 +11,8 @@
 //   inText: Ortsangabe im Satz, wenn „im <Kennung>“ nicht passt
 //   view:   Blick der Kamera: yaw und pitch im Bogenmaß, box [x0, x1, y0, y1, z0, z1] ist der gezeigte Ausschnitt
 //   planes: Tippflächen [Seite, u0, u1, v0, v1]; ohne Angabe zählt das bewegliche Teil selbst.
-//           ['T', x0, x1, z0, z1, y] ist eine waagerechte Fläche von oben in der Höhe y
+//           ['T', x0, x1, z0, z1, y] ist eine waagerechte Fläche von oben in der Höhe y;
+//           an siebter Stelle die Kennung eines Fachs, das nach dem Antippen gleich aufgeht
 //   lift:   true, wenn sich beim Auswählen die Ladebordwand öffnet
 //   ghostView: Blick von schräg oben, solange „Durchblick“ an ist
 //   units:  Rollcontainer mit Platz: { id, x, z, place }, von hinten gesehen, erst die vordere Reihe, je Reihe von links nach rechts

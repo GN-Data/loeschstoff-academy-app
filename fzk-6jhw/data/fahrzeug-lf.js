@@ -134,7 +134,14 @@
       info: 'Über die Leiter am Heck kommt man auf das Dach. Die Leitern liegen auf den Deckeln der beiden Dachkästen.',
       view: { yaw: -0.45, pitch: 0.6, box: [-3.4, 3.6, 2.7, 3.5, -1.2, 1.2] },
       // Seitenflächen in der Fahrzeugmitte mit Lücke: Dort ist der eingefahrene Lichtmast selbst antippbar
-      planes: [['A', 0.9, 3.2, 2.9, 3.2, 1.26], ['A', 3.65, 8.1, 2.9, 3.2, 1.26], ['B', 0.5, 5.03, 2.9, 3.2, 1.26], ['B', 5.48, 7.0, 2.9, 3.2, 1.26], ['T', -3.6, -1.25, -1.2, 1.2, 2.8], ['T', -0.95, 3.3, -0.56, 0.56, 2.77]],
+      planes: [['A', 0.9, 3.2, 2.9, 3.2, 1.26], ['A', 3.65, 8.1, 2.9, 3.2, 1.26], ['B', 0.5, 5.03, 2.9, 3.2, 1.26], ['B', 5.48, 7.0, 2.9, 3.2, 1.26], ['T', -3.6, -1.25, -1.2, 1.2, 2.8], ['T', -0.95, 3.3, -0.56, 0.56, 2.77],
+        // Seitlich bleibt vor dem Lichtmast eine Lücke. Enden der Steckleiter links und der Schiebeleiter rechts, die Mitte gehört zum Dachkasten darunter
+        ['T', -2.1, -0.55, 0.56, 1.27, 3.1, 'LF-Dach_3'], ['T', 1.55, 2.32, 0.56, 1.27, 3.1, 'LF-Dach_3'],
+        ['A', 2.24, 3.2, 3.06, 3.35, 0, 'LF-Dach_3'], ['A', 5.89, 6.66, 3.06, 3.35, 0, 'LF-Dach_3'],
+        ['B', 4.89, 6.44, 3.06, 3.35, 1.83, 'LF-Dach_3'], ['B', 2.02, 2.79, 3.06, 3.35, 1.83, 'LF-Dach_3'],
+        ['T', -1.94, -0.5, -1.27, -0.56, 3.1, 'LF-Dach_4'], ['T', 2.6, 3.78, -1.27, -0.56, 3.1, 'LF-Dach_4'],
+        ['B', 5.48, 6.28, 3.1, 3.4, 0, 'LF-Dach_4'], ['B', 0.56, 1.74, 3.1, 3.4, 0, 'LF-Dach_4'],
+        ['A', 2.4, 3.84, 3.1, 3.4, 1.83, 'LF-Dach_4'], ['A', 6.94, 8.12, 3.1, 3.4, 1.83, 'LF-Dach_4']],
       bay: { id: 'LF-Dach', x: 0, y: 0, z: 0, turn: 0, always: true }
     },
     {
@@ -144,7 +151,7 @@
       outside: true,
       info: 'Der Deckel geht zur Fahrerseite hin auf und nimmt die Steckleiter mit.',
       view: { yaw: 3.3, pitch: 0.75, box: [-0.9, 2.3, 2.7, 3.5, 0.5, 1.3] },
-      planes: [['T', -0.95, 2.25, 0.56, 1.27, 3.1], ['A', 3.4, 6.6, 2.95, 3.4], ['B', 2.09, 5.29, 2.78, 3.4, 1.83]],
+      planes: [['T', -0.55, 1.55, 0.56, 1.27, 3.1], ['A', 3.65, 5.89, 3.06, 3.35], ['A', 3.4, 6.6, 2.9, 3.06], ['B', 2.79, 4.89, 3.06, 3.35, 1.83], ['B', 2.09, 5.29, 2.78, 3.06, 1.83]],
       bay: { id: 'LF-Dachbox-links', x: 0, y: 0, z: 0, turn: 0 }
     },
     {
@@ -154,7 +161,7 @@
       outside: true,
       info: 'Der Deckel geht zur Beifahrerseite hin auf und nimmt die Schiebeleiter mit.',
       view: { yaw: -0.15, pitch: 0.75, box: [-0.9, 3.3, 2.7, 3.5, -1.3, -0.5] },
-      planes: [['T', -0.95, 3.3, -1.27, -0.56, 3.1], ['B', 1.04, 5.29, 2.95, 3.4], ['A', 3.4, 7.64, 2.78, 3.4, 1.83]],
+      planes: [['T', -0.5, 2.6, -1.27, -0.56, 3.1], ['B', 1.74, 5.03, 3.1, 3.4], ['B', 1.04, 5.29, 2.9, 3.1], ['A', 3.84, 6.94, 3.1, 3.4, 1.83], ['A', 3.4, 7.64, 2.78, 3.1, 1.83]],
       bay: { id: 'LF-Dachbox-rechts', x: 0, y: 0, z: 0, turn: 0 }
     },
     {

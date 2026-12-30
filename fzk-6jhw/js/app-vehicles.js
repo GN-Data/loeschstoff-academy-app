@@ -198,6 +198,7 @@ class VehicleTrainer {
       host.querySelector('.vehicle-loading')?.remove();
       if (this.quiz) this.focusQuestion(); // Runde begann schon vor dem Laden
       this.syncStage();
+      if (this.running?.comp && this.mode === 'view') this.pickCompartment(this.running.comp);
     } catch (err) {
       console.warn('3D-Ansicht nicht verfügbar:', err);
       this.stageError = true;
@@ -1212,7 +1213,8 @@ class VehicleOverview extends VehicleTrainer {
 
   // Wählt einen Bereich; nochmal antippen oder null führt zurück zum ganzen Fahrzeug.
   // Ein Gerätefach geht auf und zeigt gleich danach seine Beladung.
-  pickArea(id) {
+  pickArea(id, comp = null) {
+    this.wantedComp = comp;
     this.selected = id === this.selected ? null : id;
     this.enterSoon();
     this.container = null;
@@ -1270,7 +1272,7 @@ class VehicleOverview extends VehicleTrainer {
   // Ein Gerätefach übernimmt die laufende 3D-Bühne; das Fahrzeug bleibt darum stehen, außer es hat eine eigene Ansicht (bay.alone).
   enterContainer(id) {
     const area = this.areaOf(id);
-    const running = this.stage && area.bay ? { stage: this.stage, area, panelHeight: this.panelHeight } : null;
+    const running = this.stage && area.bay ? { stage: this.stage, area, panelHeight: this.panelHeight, comp: this.wantedComp } : null;
     if (running) this.stage = null;
     this.close();
     this.app.openVehicleTrainer(id, this.unit.id, running, area.bay?.unit);
@@ -1278,11 +1280,12 @@ class VehicleOverview extends VehicleTrainer {
 
   // Am 3D-Modell angetippt: Rollcontainer oder Bereich.
   // Ein Tipp ins Freie schließt den offenen Bereich.
-  pickOnStage(id) {
+  // Manche Stellen gehören zu einem bestimmten Fach (comp), das danach gleich aufgeht.
+  pickOnStage(id, comp) {
     if (this.mode !== 'view') this.answerOnStage(id);
     else if (id === null) { if (this.selected) this.pickArea(null); }
     else if (this.area?.units.some((place) => place.id === id)) this.pickContainer(id);
-    else if (id !== this.selected || !this.area.planes) this.pickArea(id); // der Lichtmast fährt beim zweiten Tipp wieder ein
+    else if (id !== this.selected || !this.area.planes) this.pickArea(id, comp); // der Lichtmast fährt beim zweiten Tipp wieder ein
   }
 
   viewTools() {
