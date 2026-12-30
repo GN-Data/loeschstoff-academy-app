@@ -36,7 +36,7 @@
       id: 'LF-G5_3', name: 'Auszug rechts oben', face: 'A', at: 0.03, opening: [6.9, 7.62, 2.19, 2.5], box: 1.62, carrier: 'slide-lf-g5', pull: 0.7, view: [7.2, 2.35, 1.35, 22, 0.35],
       items: [
         { name: 'Saugschlauch A', count: 4, model: 'suction-hoses-4',
-          info: 'Formstabiler Schlauch zum Ansaugen von Wasser aus offenen Gewässern oder Behältern.',
+          info: 'Formstabiler Schlauch, 1,60 m lang, zum Ansaugen von Wasser aus offenen Gewässern oder Behältern.',
           rest: [7.26, 2.295, 0.866, 0, 0, 0], out: [7.2, 2.5, -0.75, 15, 58, 0] }
       ]
     },
