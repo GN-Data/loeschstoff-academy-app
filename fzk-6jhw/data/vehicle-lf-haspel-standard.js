@@ -36,16 +36,16 @@
           rest: [0.57, 0.95, 0.42, 0, 0, 90], out: [0.4, 1.25, -0.2, 0, 0, 0] },
         { name: 'Schlüssel für Unterflurhydrant', count: 1, model: 'underground-hydrant-key',
           info: 'Damit wird der Deckel abgehoben und das Ventil des Unterflurhydranten geöffnet.',
-          rest: [0.59, 0.86, 0.34, 90, 0, 90], out: [1.1, 1.1, -0.2, 0, 0, 0] },
+          rest: [0.59, 0.86, 0.34, 180, 0, 90], out: [1.1, 1.1, -0.2, 0, 0, 0] },
         { name: 'Schlüssel für Überflurhydrant', count: 1, model: 'hydrant-key',
           info: 'Öffnet und schließt einen Überflurhydranten und die Deckkapseln an seinen Abgängen.',
-          rest: [1.04, 0.84, 0.29, 0, 90, 0], out: [0.85, 1.35, -0.2, 0, 0, -10] },
+          rest: [1.04, 0.9, 0.29, 0, 60, -90], out: [0.85, 1.35, -0.2, 0, 0, -10] },
         { name: 'Kugelabsperrhahn B', count: 1, model: 'ball-valve',
           info: 'Absperrhahn mit einer B-Kupplung an jedem Ende. Er wird in eine Schlauchleitung eingesetzt. Mit dem Hebel lässt sich der Wasserfluss sperren und wieder öffnen.',
           rest: [0.05, 0.76, 0.33, 0, 0, 90], out: [-0.05, 0.9, -0.2, 0, 20, 0] },
         { name: 'Kupplungsschlüssel', count: 1, model: 'coupling-wrench',
           info: 'Zum Festziehen und Lösen von Storz-Kupplungen.',
-          rest: [0.21, 0.98, 0.32, 0, 0, 70], out: [0.15, 1.3, -0.2, 0, 0, 0] }
+          rest: [0.19, 0.86, 0.29, 0, 0, 62], out: [0.15, 1.3, -0.2, 0, 0, 0] }
       ]
     }
   ]

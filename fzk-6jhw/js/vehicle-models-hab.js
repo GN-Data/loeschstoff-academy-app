@@ -521,9 +521,16 @@
     // Kupplungsschlüssel: Hakenbogen und schwarzer Griff
     'coupling-wrench'(b) {
       const arc = (r, from, to, n) => Array.from({ length: n }, (_, i) => { const a = (from + (to - from) * i / (n - 1)) * DEG; return [-0.1 + Math.cos(a) * r, -0.035 + Math.sin(a) * r]; });
-      plate(b, [...arc(0.078, 10, 172, 14), [-0.188, -0.045], [-0.165, -0.05], ...arc(0.052, 168, 30, 12), [-0.045, -0.035], [-0.02, -0.03], [0.2, -0.03], [0.2, 0.002], [0.02, 0.002]], 0.01, COLORS.steel);
-      for (const [x, y] of [[-0.158, -0.02], [-0.1, 0.012]]) b.box(0.016, 0.016, 0.01, COLORS.steel, [x, y, 0], [0, 0, 30]);
-      plate(b, rounded([[0.06, -0.034], [0.215, -0.034], [0.215, 0.006], [0.06, 0.006]], 0.008), 0.018, DARK);
+      plate(b, [...arc(0.08, 10, 172, 18), [-0.19, -0.048], [-0.168, -0.056], ...arc(0.054, 168, 24, 14), [-0.045, -0.035], [-0.02, -0.031], [0.2, -0.03], [0.2, 0.002], [0.02, 0.002]], 0.01, COLORS.steel);
+      // Zwei eckige Nasen, die in die Knaggen der Kupplung greifen, und erhabene Rippe des Schmiedeteils
+      for (const [x, y, turn] of [[-0.156, -0.03, 8], [-0.137, 0.005, 40], [-0.085, 0.022, 98]]) b.box(0.017, 0.014, 0.014, COLORS.steel, [x, y, 0], [0, 0, turn]);
+      for (const s of [-1, 1]) {
+        b.tube(arc(0.067, 20, 165, 12).map(([x, y]) => [x, y, s * 0.005]), 0.0035, COLORS.grey);
+        b.line([-0.01, -0.014, s * 0.0055], [0.055, -0.014, s * 0.0055], COLORS.grey);
+      }
+      // Schwarzer Griff mit Querrillen und Loch
+      plate(b, rounded([[0.06, -0.034], [0.215, -0.034], [0.215, 0.006], [0.06, 0.006]], 0.008), 0.018, DARK, [0, 0, 0], undefined, [[0.202, -0.014, 0.005, 0.005]]);
+      for (const s of [-1, 1]) for (let i = 0; i < 11; i++) b.box(0.004, 0.036, 0.002, 0x4b5661, [0.075 + i * 0.011, -0.014, s * 0.0095]);
     },
 
     // Zwei Kupplungsschlüssel; im Vorschaubild einer

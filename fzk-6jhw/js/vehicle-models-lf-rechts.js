@@ -122,12 +122,45 @@
   // Hohlstrahlrohr im Halter: Strahlkopf nach hinten, Kupplung nach vorn
   const heldNozzle = (b, p) => hollowNozzle(b, p, [0, 90, 0], { grip: COLORS.black });
 
-  // Auszugswand entlang z mit Bodenblech und zwei schwarzen Griffen vorn; side ist die Seite, auf der die Geräte hängen
-  function wallSlide(b, height, side, d = 0.6, foot = 0.16) {
-    const x = -side * foot / 2;
-    b.box(0.01, height, d, SHEET, [x, height / 2 + 0.01, 0]).box(foot, 0.012, d, DARK, [0, 0.012, 0]);
-    for (const y of [0.14, height * 0.5]) b.tube([[x, y - 0.06, d / 2], [x, y - 0.05, d / 2 + 0.03], [x, y + 0.05, d / 2 + 0.03], [x, y + 0.06, d / 2]], 0.008, DARK);
-    for (const y of [0.05, height - 0.04]) for (const z of [-d / 2 + 0.05, d / 2 - 0.05]) b.cyl(0.006, 0.004, COLORS.grey, [x + side * 0.007, y, z], [0, side * 90, 0], { seg: 10 });
+  // Auszugswand entlang z bei x mit Rahmen, vorn unten der schwarze Griff und der runde Knopf; foot sind die Enden des Bodenblechs in x
+  function wallSlide(b, height, x, foot, d = 0.6) {
+    b.box(0.01, height, d, SHEET, [x, height / 2 + 0.01, 0]).box(foot[1] - foot[0], 0.012, d, DARK, [(foot[0] + foot[1]) / 2, 0.012, 0]);
+    b.box(0.028, height, 0.014, COLORS.alu, [x, height / 2 + 0.01, d / 2]);
+    b.tube([[x, 0.1, d / 2 + 0.005], [x, 0.115, d / 2 + 0.04], [x, 0.265, d / 2 + 0.04], [x, 0.28, d / 2 + 0.005]], 0.011, COLORS.black);
+    b.cyl(0.021, 0.016, DARK, [x, 0.34, d / 2 + 0.014]).cyl(0.013, 0.012, COLORS.steel, [x, 0.34, d / 2 + 0.026]);
+    for (const s of [-1, 1]) for (const y of [0.05, height - 0.04]) for (const z of [-d / 2 + 0.05, d / 2 - 0.05]) b.cyl(0.006, 0.004, COLORS.grey, [x + s * 0.007, y, z], [0, s * 90, 0], { seg: 10 });
+  }
+
+  // Heller gerippter Schlauch durch die Punkte
+  function ribbedHose(b, points, r) {
+    const curve = new b.T.CatmullRomCurve3(points.map((p) => new b.T.Vector3(...p)));
+    b.tube(points, r, 0xe6d9a8);
+    const n = Math.round(curve.getLength() / 0.017);
+    for (let i = 1; i < n; i++) {
+      const [p, q] = [curve.getPointAt((i - 0.22) / n), curve.getPointAt((i + 0.22) / n)];
+      b.tube([p.toArray(), q.toArray()], r * 1.12, 0xd2c287);
+    }
+  }
+
+  // Schnittschutzhose, flach ausgelegt mit umgeschlagenen Beinen: Bund oben (-z), zwei Beine, gesteppte Einlage, Latzträger; liegt in der Ebene x/z
+  function sawTrousers(b, color, quilt, accent) {
+    const cut = (z, x, w, h) => Array.from({ length: 20 }, (_, i) => { const a = i * 18 * DEG; return [x + Math.sign(Math.cos(a)) * Math.abs(Math.cos(a)) ** 0.6 * w / 2, Math.sign(Math.sin(a)) * Math.abs(Math.sin(a)) ** 0.8 * h / 2, z]; });
+    loft(b, [cut(-0.21, 0, 0.25, 0.05), cut(-0.17, 0, 0.26, 0.055), cut(-0.09, 0, 0.3, 0.062), cut(-0.045, 0, 0.31, 0.06)], color);
+    for (const s of [-1, 1]) {
+      loft(b, [cut(-0.07, s * 0.075, 0.16, 0.062), cut(0.05, s * 0.088, 0.148, 0.064), cut(0.17, s * 0.1, 0.138, 0.06), cut(0.215, s * 0.104, 0.136, 0.05)], color);
+      // Einlage mit Steppnähten, Streifen am Knie und Saum
+      loft(b, [cut(-0.05, s * 0.077, 0.12, 0.07), cut(0.05, s * 0.088, 0.112, 0.072), cut(0.12, s * 0.095, 0.108, 0.069)], quilt);
+      for (let i = 0; i < 5; i++) b.line([s * 0.078 - 0.05 + i * 0.003 * s, 0.0365, -0.035 + i * 0.032], [s * 0.078 + 0.05 + i * 0.003 * s, 0.0365, -0.035 + i * 0.032], color);
+      loft(b, [cut(0.14, s * 0.097, 0.145, 0.068), cut(0.162, s * 0.099, 0.143, 0.067)], accent);
+      loft(b, [cut(0.2, s * 0.103, 0.142, 0.056), cut(0.216, s * 0.104, 0.142, 0.054)], DARK);
+      // Schräge Tasche und Träger
+      b.line([s * 0.075, 0.03, -0.165], [s * 0.125, 0.027, -0.11], DARK);
+      band(b, [[s * 0.06, 0.028, -0.2], [s * 0.085, 0.035, -0.26], [s * 0.03, 0.03, -0.3], [-s * 0.03, 0.036, -0.27]], 0.026, 0.004, accent, [1, 0, 0.3]);
+    }
+    // Bund mit Knopf, Schlitz und Warnzeichen
+    loft(b, [cut(-0.215, 0, 0.256, 0.058), cut(-0.18, 0, 0.264, 0.062)], DARK);
+    b.cyl(0.009, 0.006, COLORS.steel, [0, 0.032, -0.197], [90, 0, 0]).line([0.004, 0.033, -0.178], [0.004, 0.034, -0.07], DARK).line([0.004, 0.034, -0.07], [-0.004, 0.034, -0.05], DARK);
+    b.box(0.034, 0.003, 0.034, COLORS.yellow, [-0.085, 0.034, -0.135]).box(0.02, 0.004, 0.006, DARK, [-0.085, 0.035, -0.135], [0, 35, 0]);
   }
 
   // Olivgrüner Stahlkanister, schmale Seite nach vorn (+z): umlaufende Naht, Sicken auf den breiten Seiten, drei Griffe, Verschluss mit Bügel hinten
@@ -164,9 +197,10 @@
       // Bedienfeld mit Kippschalter und farbigen Tastern
       b.box(0.065, 0.33, 0.17, PANEL, [0.755, 1.77, 1.08]).box(0.004, 0.13, 0.1, 0xf3ecc8, [0.721, 1.8, 1.09]).box(0.012, 0.012, 0.055, DARK, [0.755, 1.895, 1.185], [-15, 0, 0]);
       [RED, ORANGE, 0x2aa35a, COLORS.white, COLORS.white].forEach((color, i) => b.cyl(i ? 0.012 : 0.009, 0.016, color, [0.755, 1.85 - i * 0.045, 1.172]));
-      // Kleine Taster des Trittbretts darunter und der herabhängende Gurt des Rollladens
-      b.box(0.04, 0.12, 0.012, PANEL, [0.77, 1.42, 1.19]).cyl(0.011, 0.014, RED, [0.77, 1.445, 1.2]).cyl(0.011, 0.014, 0x2aa35a, [0.77, 1.4, 1.2]);
-      b.box(0.035, 0.5, 0.005, STRAP, [0.765, 2.25, 1.2]);
+      // Taster des Trittbretts (rot und grün) an der rechten Wand darunter, der Gurt des Rollladens hängt daneben
+      b.box(0.012, 1.42, 0.07, COLORS.alu, [0.776, 1.86, 1.15]).box(0.012, 0.15, 0.055, PANEL, [0.764, 1.42, 1.15]).box(0.003, 0.008, 0.035, COLORS.white, [0.757, 1.482, 1.15]);
+      for (const [y, color] of [[1.45, RED], [1.395, 0x2aa35a]]) b.cyl(0.019, 0.006, COLORS.black, [0.756, y, 1.15], [0, -90, 0]).cyl(0.0145, 0.022, color, [0.746, y, 1.15], [0, -90, 0]);
+      b.box(0.005, 0.95, 0.035, STRAP, [0.764, 2.05, 1.15]);
       // Pfosten aus Aluprofil mit Nut, weiße Verteilerdose mit Kabel an der linken Wand
       for (const x of [-0.765, 0.765]) for (const z of [0.42, 0.75]) b.box(0.03, 1.4, 0.04, COLORS.alu, [x, 1.86, z]).box(0.034, 1.4, 0.01, DARK, [x, 1.86, z]);
       b.box(0.05, 0.12, 0.09, COLORS.white, [-0.75, 1.58, 0.9]).cyl(0.02, 0.004, COLORS.grey, [-0.723, 1.6, 0.9], [0, 90, 0]).tube([[-0.755, 1.64, 0.9], [-0.76, 1.9, 0.88], [-0.76, 2.5, 0.88]], 0.007, ORANGE);
@@ -190,29 +224,34 @@
     // Auszug des Stromerzeugers
     'slide-lf-g2-bottom': (b) => b.box(1.14, 0.03, 0.6, COLORS.steel, [0, 0.02, 0]).box(1.16, 0.05, 0.02, COLORS.alu, [0, 0.03, 0.3]),
 
-    // G4: Trennwand, fest verbauter Schaummitteltank mit Abgang und Schlauch, Rahmen der Kanister
+    // G4: Trennwand, Boden unter dem Auszug des Schaummitteltanks, Schläuche der Zumischanlage, Rahmen der Kanister
     'bay-lf-g4': mirrored((b) => {
       const [z0, z1] = [0.64, 1.2];
       block(b, [-1.555, -1.535], [1.15, 2.6], [z0, z1], COLORS.steel);
       block(b, [-2.01, -1.555], [1.975, 1.99], [z0, z1], COLORS.steel);
-      block(b, [-2.01, -1.555], [1.96, 2.01], [z1 - 0.012, z1], COLORS.alu);
-      latch(b, [-1.78, 1.985, z1]);
-      b.box(0.4, 0.4, 0.44, 0xc9c6bb, [-1.785, 2.2, 0.93]).cyl(0.055, 0.06, COLORS.steel, [-1.75, 2.43, 0.95], [90, 0, 0]).cyl(0.068, 0.03, COLORS.steel, [-1.75, 2.475, 0.95], [90, 0, 0]);
-      b.line([-1.985, 2.02, 1.151], [-1.585, 2.02, 1.151]).box(0.07, 0.035, 0.003, COLORS.yellow, [-1.94, 2.375, 1.152]);
-      // Abgang unten am Tank mit hellem Schlauch
-      b.cyl(0.02, 0.08, COLORS.steel, [-1.7, 1.93, 0.95], [90, 0, 0]);
-      coupling(b, 0.045, [-1.68, 1.88, 1.0]);
-      b.tube([[-1.7, 1.88, 0.95], [-1.82, 1.9, 0.98], [-1.84, 1.8, 1.0], [-1.72, 1.74, 1.02], [-1.65, 1.78, 1.0], [-1.67, 1.86, 0.98]], 0.013, 0xe9dfb6);
+      // Füllanschluss mit Blindkupplung und Kette, zeigt nach vorn; Messinghahn dahinter
+      b.cyl(0.026, 0.05, COLORS.steel, [-1.64, 1.885, 0.9], [0, 90, 0]).cyl(0.02, 0.1, COLORS.steel, [-1.64, 1.94, 0.86], [90, 0, 0]);
+      b.cyl(0.03, 0.07, 0xb08a3c, [-1.63, 1.885, 0.95]);
+      coupling(b, 0.044, [-1.63, 1.885, 1.0]);
+      b.cyl(0.03, 0.012, 0xc9a24e, [-1.63, 1.885, 1.02]).cyl(0.011, 0.014, COLORS.steel, [-1.63, 1.885, 1.032]);
+      ironChain(b, [[-1.6, 1.87, 1.03], [-1.585, 1.8, 1.03], [-1.61, 1.77, 1.03], [-1.63, 1.84, 1.035]]);
+      // Dicker Schlauch vom Hahn mit Schelle nach links zur Wand, darunter hängt der dünne in einem Bogen durch; beide laufen an der linken Wand nach oben
+      ribbedHose(b, [[-1.665, 1.89, 0.9], [-1.76, 1.885, 0.88], [-1.86, 1.86, 0.84], [-1.95, 1.875, 0.8], [-1.985, 1.93, 0.76], [-1.99, 1.975, 0.74]], 0.018);
+      b.cyl(0.022, 0.016, COLORS.steel, [-1.682, 1.889, 0.897], [0, 90, 0]).box(0.014, 0.016, 0.014, COLORS.steel, [-1.682, 1.913, 0.897]);
+      ribbedHose(b, [[-1.985, 1.86, 0.94], [-1.93, 1.835, 0.95], [-1.85, 1.77, 0.95], [-1.76, 1.725, 0.94], [-1.68, 1.75, 0.93], [-1.655, 1.83, 0.9], [-1.65, 1.89, 0.86]], 0.0115);
+      b.cyl(0.018, 0.02, DARK, [-1.99, 1.86, 0.92], [0, 90, 0]).box(0.012, 0.05, 0.03, DARK, [-1.99, 1.9, 0.78]);
       for (const x of [-1.98, -1.59]) b.box(0.012, 0.02, 0.52, DARK, [x, 1.165, 0.92]);
       b.box(0.4, 0.02, 0.012, DARK, [-1.785, 1.165, 1.18]);
     }),
+
+    // Auszug des Schaummitteltanks: Boden mit niedrigem Rand, Blende mit Griffleiste
+    'slide-lf-g4-tank': (b) => slide(b, 0.42, 0.055, 0.52, { side: 0.03 }),
 
     // G6: Schnellangriffshaspel mit Strahlrohr hinter dem Bügel, Zwischenboden, Fächer der Schläuche und Ablage darüber
     'bay-lf-g6': mirrored((b) => {
       const [z0, z1] = [0.58, 1.2];
       block(b, [-3.29, -2.41], [1.985, 2.0], [z0, z1], COLORS.steel);
       block(b, [-3.29, -2.41], [1.97, 2.02], [z1 - 0.012, z1], COLORS.alu);
-      latch(b, [-2.95, 1.995, z1]);
       block(b, [-2.66, -2.648], [2.0, 2.6], [z0, z1 - 0.05], COLORS.steel);
       // Haspel mit schwarzem formstabilem Schlauch
       b.cyl(0.235, 0.012, COLORS.steel, [-3.24, 2.28, 0.86], [0, 90, 0], { seg: 40 }).cyl(0.235, 0.012, COLORS.steel, [-2.71, 2.28, 0.86], [0, 90, 0], { seg: 40 }).cyl(0.17, 0.52, COLORS.black, [-2.975, 2.28, 0.86], [0, 90, 0]);
@@ -228,25 +267,30 @@
       chequer(b, 0.49, 0.08, (u, v) => [-3.2 + u, 1.7 + v, z1 - 0.039], 0.05);
       chequer(b, 1.0, 0.36, (u, v) => [-3.27 + u, 1.084, 0.62 + v], 0.1);
       // Ablage rechts oben für Schaumaufsatz und Hydroschild
-      part(b, [-2.51, 2.0, 1.03], [0, 0, 0], (g) => openBox(g, 0.22, 0.12, 0.24));
+      part(b, [-2.575, 2.0, 1.1], [0, 0, 0], (g) => openBox(g, 0.145, 0.11, 0.15));
+      b.box(0.17, 0.012, 0.2, DARK, [-2.455, 2.006, 0.88]).box(0.008, 0.2, 0.2, DARK, [-2.54, 2.1, 0.88]).box(0.05, 0.03, 0.02, COLORS.steel, [-2.515, 2.2, 0.9]);
+      // Klemme der Handkurbel an der rechten Wand
+      b.box(0.012, 0.03, 0.05, COLORS.black, [-2.1, 1.585, 1.11]).box(0.012, 0.045, 0.14, COLORS.steel, [-2.094, 1.5, 0.93]);
       }),
 
-    'slide-lf-g6-extinguishers': (b) => wallSlide(b, 0.86, 1, 0.6, 0.24),
-    'slide-lf-g6-left'(b) {
-      wallSlide(b, 1.42, -1);
-      b.box(0.064, 0.18, 0.07, SHEET, [0.042, 0.31, 0.01]).box(0.034, 0.004, 0.055, DARK, [0.049, 0.402, 0.01]).box(0.006, 0.22, 0.13, SHEET, [0.074, 0.32, 0.01]); // Halterung der Schachthaken
-      for (const [y, z] of [[1.24, 0.18], [0.94, -0.08], [0.64, 0.18]]) b.box(0.07, 0.012, 0.05, SHEET, [0.04, y - 0.07, z]).box(0.012, 0.07, 0.05, SHEET, [0.068, y - 0.1, z]);
-    },
-    'slide-lf-g6-right'(b) {
-      wallSlide(b, 1.3, 1);
-      b.box(0.13, 0.15, 0.008, SHEET, [0, 0.1, 0.06]).box(0.13, 0.15, 0.008, SHEET, [0, 0.1, -0.24]).box(0.008, 0.15, 0.3, SHEET, [0.068, 0.1, -0.09]);
+    // Auszugswand der beiden Feuerlöscher
+    'slide-lf-g6-extinguishers': (b) => wallSlide(b, 0.86, -0.11, [-0.12, 0.12]),
+    // Auszugswand mit Geräten auf beiden Seiten: links die Halter der Hohlstrahlrohre und Schachthaken, rechts der Blechkasten
+    'slide-lf-g6-wall'(b) {
+      const x = -0.015;
+      wallSlide(b, 1.42, x, [-0.14, 0.14]);
+      const left = (w, h, d, y, z, off) => b.box(w, h, d, SHEET, [x - off, y, z]);
+      left(0.05, 0.18, 0.07, 0.31, 0.01, 0.032);
+      left(0.006, 0.22, 0.12, 0.32, 0.01, 0.06);
+      for (const [y, z] of [[1.24, 0.13], [0.94, -0.13], [0.64, 0.13]]) { left(0.075, 0.01, 0.05, y - 0.05, z, 0.04); left(0.01, 0.13, 0.05, y - 0.11, z, 0.012); }
+      b.box(0.13, 0.15, 0.008, SHEET, [x + 0.075, 0.1, 0.06]).box(0.13, 0.15, 0.008, SHEET, [x + 0.075, 0.1, -0.24]).box(0.008, 0.15, 0.3, SHEET, [x + 0.143, 0.1, -0.09]);
     },
 
-    // Klappfach: Boden aus Riffelblech, Rückwand, Blindkupplung und roter Drucktaster
+    // Klappfach: Boden aus Riffelblech, Rückwand und roter Drucktaster auf seinem Kasten
     'bay-lf-flap-right': mirrored((b) => {
-      flapFloor(b, -1);
-      coupling(b, 0.05, [-2.42, 0.9, 0.77]);
-      b.box(0.09, 0.07, 0.09, COLORS.crate, [-2.93, 0.735, 1.11]).cyl(0.042, 0.04, RED, [-2.93, 0.785, 1.11], [-90, 0, 0], { front: 0.034 });
+      flapFloor(b, -1, 2.9);
+      b.box(0.13, 0.13, 0.003, 0x6d747b, [-2.38, 0.87, 0.753]);
+      part(b, [-2.755, 0.672, 1.16], [0, 0, -22], (g) => g.box(0.15, 0.008, 0.11, COLORS.steel, [0, 0, 0]).box(0.075, 0.032, 0.075, COLORS.black, [0, 0.02, 0]).box(0.077, 0.032, 0.077, COLORS.crate, [0, 0.052, 0]).cyl(0.034, 0.012, COLORS.white, [0, 0.073, 0], [-90, 0, 0]).cyl(0.04, 0.02, RED, [0, 0.088, 0], [-90, 0, 0]).cyl(0.04, 0.02, RED, [0, 0.108, 0], [-90, 0, 0], { front: 0.018 }));
     }),
 
     // ---------- G2, obere Schublade ----------
@@ -281,6 +325,10 @@
       }
       b.cyl(0.05, 0.05, DARK, [0, 0.23, 0], [90, 0, 0]).cyl(0.016, 0.06, COLORS.steel, [0, 0.28, 0], [90, 0, 0]);
     },
+
+    // Schnittschutzhosen der beiden Sägekisten; im Vorschaubild von vorn
+    'saw-trousers-lf-green': (b, preview = false) => part(b, [0, 0, 0], preview ? [66, 0, 0] : [0, 0, 0], (g) => sawTrousers(g, 0x2e6b3a, 0x3f8549, ORANGE)),
+    'saw-trousers-lf-black': (b, preview = false) => part(b, [0, 0, 0], preview ? [66, 0, 0] : [0, 0, 0], (g) => sawTrousers(g, 0x39424c, 0x566270, ORANGE)),
 
     // Zwei Helmsets hintereinander; im Vorschaubild eines
     'forestry-helmets-2'(b, preview = false) {
@@ -381,6 +429,22 @@
       for (const s of [-1, 1]) b.box(0.006, 0.045, 0.5, STRAP, [s * 0.187, 0.17, 0.01]);
     },
 
+    // Schaummitteltank: heller Kunststoffbehälter mit Schweißnaht, oben der silberne Schraubdeckel; Ursprung unten in der Mitte
+    'foam-tank'(b, preview = false) {
+      part(b, [0, 0, 0], preview ? [16, -28, 0] : [0, 0, 0], (g) => {
+        const [w, h, d] = [0.38, 0.42, 0.44];
+        const cut = (y, k) => rounded([[-w / 2 * k, -d / 2 * k], [w / 2 * k, -d / 2 * k], [w / 2 * k, d / 2 * k], [-w / 2 * k, d / 2 * k]], 0.012).map(([x, z]) => [x, y, z]);
+        loft(g, [cut(0, 1), cut(h - 0.012, 1), cut(h - 0.011, 1.025), cut(h, 1.025)], 0xcfccc0);
+        g.line([-w / 2 + 0.004, 0.02, d / 2 + 0.001], [w / 2 - 0.004, 0.02, d / 2 + 0.001]);
+        // Einfüllstutzen mit Kupplung und Deckel
+        g.cyl(0.048, 0.04, 0xe3e1d8, [0.01, h + 0.02, 0.02], [90, 0, 0]).cyl(0.075, 0.028, COLORS.steel, [0.01, h + 0.05, 0.02], [90, 0, 0]).cyl(0.075, 0.022, COLORS.alu, [0.01, h + 0.078, 0.02], [90, 0, 0]).cyl(0.056, 0.05, COLORS.steel, [0.01, h + 0.112, 0.02], [90, 0, 0]);
+        for (const s of [-1, 1]) g.box(0.03, 0.05, 0.02, COLORS.steel, [0.01 + s * 0.072, h + 0.065, 0.02]);
+        // Aufkleber und Füllstand
+        g.box(0.085, 0.035, 0.002, COLORS.yellow, [-0.12, h - 0.045, d / 2 + 0.002]).box(0.085, 0.016, 0.002, COLORS.white, [-0.12, h - 0.071, d / 2 + 0.002]);
+        for (let i = 0; i < 6; i++) g.line([w / 2 - 0.03, 0.08 + i * 0.045, d / 2 + 0.001], [w / 2 - (i % 2 ? 0.045 : 0.055), 0.08 + i * 0.045, d / 2 + 0.001], COLORS.grey);
+      });
+    },
+
     // Wassersauger auf blauer Karre: Edelstahlkessel, schwarzer Motorkopf mit Kupplung, darüber die schwarze Wanne mit Saugschlauch
     'wet-vacuum-trolley'(b) {
       b.cyl(0.185, 0.42, COLORS.steel, [0, -0.29, 0], [90, 0, 0], { seg: 40 });
@@ -415,22 +479,26 @@
       else [HOSE, NEON, HOSE, NEON].forEach((color, i) => slotHose(b, (i - 1.5) * 0.122, color));
     },
 
-    // Schaumaufsatz für das Hohlstrahlrohr: roter Zylinder, schwarzer Ring, breiter heller Rand oben
+    // Schaumaufsatz für das Hohlstrahlrohr: rotes Rohr mit schwarzem Kopf, Luftschlitzen und gerändeltem Ring mit Rastbolzen oben
     'foam-attachment'(b) {
-      b.cyl(0.07, 0.19, RED, [0, -0.02, 0], [-90, 0, 0]).cyl(0.075, 0.05, DARK, [0, 0.085, 0], [-90, 0, 0], { front: 0.095 }).cyl(0.105, 0.035, COLORS.steel, [0, 0.13, 0], [-90, 0, 0]).cyl(0.085, 0.004, DARK, [0, 0.149, 0], [-90, 0, 0]).ring(0.095, 0.01, COLORS.alu, [0, 0.148, 0], [90, 0, 0]);
-      for (let i = 0; i < 12; i++) b.box(0.014, 0.036, 0.008, COLORS.grey, [Math.sin(i * 0.5236) * 0.106, 0.13, Math.cos(i * 0.5236) * 0.106], [0, i * 30, 0]);
-      b.cyl(0.05, 0.03, COLORS.steel, [0, -0.13, 0], [90, 0, 0]).box(0.06, 0.05, 0.003, COLORS.white, [0, 0.0, 0.071]);
-      b.tube([[0.08, 0.09, 0.02], [0.115, 0.03, 0.02], [0.1, -0.05, 0.02], [0.065, -0.06, 0.02]], 0.007, DARK);
+      b.cyl(0.05, 0.075, DARK, [0, -0.09, 0], [90, 0, 0], { front: 0.045 }).cyl(0.048, 0.1, RED, [0, -0.005, 0], [90, 0, 0]).box(0.045, 0.045, 0.004, COLORS.white, [0, -0.005, 0.047]);
+      b.cyl(0.052, 0.014, DARK, [0, 0.05, 0], [90, 0, 0]).cyl(0.044, 0.03, RED, [0, 0.07, 0], [90, 0, 0]).cyl(0.054, 0.012, DARK, [0, 0.09, 0], [90, 0, 0]);
+      for (let i = 0; i < 6; i++) b.box(0.016, 0.036, 0.01, DARK, [Math.sin(i * 1.047 + 0.5) * 0.05, 0.07, Math.cos(i * 1.047 + 0.5) * 0.05], [0, i * 60 + 28.6, 0]);
+      // Gerändelter Ring, innen offen
+      b.cyl(0.064, 0.032, DARK, [0, 0.112, 0], [-90, 0, 0], { seg: 40 }).ring(0.057, 0.006, COLORS.grey, [0, 0.128, 0], [90, 0, 0]).cyl(0.049, 0.003, COLORS.black, [0, 0.129, 0], [-90, 0, 0]).cyl(0.036, 0.003, RED, [0, 0.131, 0], [-90, 0, 0]);
+      for (let i = 0; i < 36; i++) { const a = i * 10 * DEG; b.line([Math.sin(a) * 0.0645, 0.099, Math.cos(a) * 0.0645], [Math.sin(a + 0.06) * 0.0645, 0.125, Math.cos(a + 0.06) * 0.0645], COLORS.grey); }
+      b.cyl(0.006, 0.03, DARK, [0.045, 0.142, 0.03], [90, 0, 0]).cyl(0.009, 0.009, 0xb08a3c, [0.045, 0.16, 0.03], [90, 0, 0]);
     },
 
-    // Hydroschild C: rotes Rohr mit C-Kupplung oben, Griff und halbrunde Prallplatte unten
+    // Hydroschild C: rotes Rohr mit C-Kupplung oben, kantiger Griff und halbrunde Prallplatte unten
     'hydro-shield'(b) {
-      b.cyl(0.03, 0.28, RED, [0, 0.02, 0], [90, 0, 0]);
-      coupling(b, 0.05, [0, 0.175, 0], [-90, 0, 0]);
-      b.tube([[0.028, 0.1, 0], [0.065, 0.07, 0], [0.065, -0.04, 0], [0.028, -0.07, 0]], 0.009, RED);
-      const half = Array.from({ length: 17 }, (_, i) => [Math.cos(i / 16 * Math.PI) * 0.125, Math.sin(i / 16 * Math.PI) * 0.12]);
-      plate(b, [...half, [-0.125, -0.03], [0.125, -0.03]], 0.008, RED, [0, -0.125, 0], [90, 0, 0]);
-      b.cyl(0.04, 0.02, COLORS.steel, [0, -0.112, 0], [90, 0, 0]);
+      b.cyl(0.025, 0.25, RED, [0, 0.0, 0], [90, 0, 0]).cyl(0.027, 0.03, COLORS.grey, [0, 0.11, 0], [90, 0, 0]);
+      coupling(b, 0.046, [0, 0.145, 0], [-90, 0, 0]);
+      plate(b, [[0.022, 0.075], [0.058, 0.035], [0.058, -0.075], [0.022, -0.105], [0.022, -0.088], [0.046, -0.067], [0.046, 0.028], [0.022, 0.054]], 0.016, RED);
+      const half = Array.from({ length: 17 }, (_, i) => [Math.cos(i / 16 * Math.PI) * 0.085, Math.sin(i / 16 * Math.PI) * 0.1]);
+      plate(b, [...half, [-0.085, -0.03], [0.085, -0.03]], 0.008, RED, [0, -0.128, 0], [90, 0, 0]);
+      b.box(0.05, 0.02, 0.004, 0xb01f18, [0, -0.122, 0.035], [90, 0, 0]);
+      for (const [x, y] of [[0.012, 0.05], [-0.01, -0.03], [0.008, -0.08]]) b.box(0.012, 0.018, 0.003, COLORS.grey, [x, y, 0.0245]);
     },
 
     // Drei Hohlstrahlrohre C in ihren Haltern übereinander, Kupplung vorn; im Vorschaubild eines
@@ -480,10 +548,11 @@
       for (const s of [-1, 1]) b.add(new b.T.SphereGeometry(0.01, 10, 8), COLORS.steel, [0.01 + s * 0.037, 0.075, 0], undefined, false);
     },
 
-    // Handkurbel der Schnellangriffshaspel: Vierkantarm mit hellem Drehgriff
+    // Handkurbel der Schnellangriffshaspel wie in ihrer Halterung: Vierkantarm waagerecht, rechts der weiße Drehgriff nach oben, links das Rohr nach unten
     'hand-crank'(b) {
-      b.box(0.3, 0.026, 0.014, COLORS.steel, [0, 0, 0]).cyl(0.02, 0.05, COLORS.grey, [-0.14, 0, -0.02]).cyl(0.018, 0.13, COLORS.white, [0.14, 0.075, 0], [90, 0, 0]).cyl(0.02, 0.012, COLORS.grey, [0.14, 0.145, 0], [90, 0, 0]);
-      b.cyl(0.012, 0.1, COLORS.steel, [-0.14, -0.06, 0], [90, 0, 0]);
+      b.box(0.24, 0.028, 0.014, COLORS.steel, [0, 0, 0]).box(0.07, 0.016, 0.002, COLORS.white, [0.03, 0, 0.008]);
+      b.cyl(0.0175, 0.125, 0xf1eee4, [0.1, 0.085, 0], [90, 0, 0]).cyl(0.0205, 0.012, 0xf1eee4, [0.1, 0.022, 0], [90, 0, 0]).cyl(0.0205, 0.012, 0xf1eee4, [0.1, 0.148, 0], [90, 0, 0]).cyl(0.008, 0.012, COLORS.grey, [0.1, 0.16, 0], [90, 0, 0]);
+      b.cyl(0.0135, 0.15, COLORS.steel, [-0.112, -0.075, 0], [90, 0, 0]).cyl(0.0145, 0.004, COLORS.grey, [-0.112, -0.1, 0], [90, 0, 0]).cyl(0.009, 0.003, COLORS.black, [-0.112, -0.151, 0], [90, 0, 0]);
     }
   });
 })();

@@ -9,6 +9,7 @@
   const TARP = 0xb3202c; // rote Abdeckplane der Haspeln
   const FRAME = 0xeceadf; // Gestell der Haspeln
   const NEON = 0xdbe52c;
+  const STRAP = 0x2456c8; // blauer Haltegurt
   const PANEL = 0x1f4fb0; // Bedientafel der Pumpe
   const GREEN = 0x1f9a5a;
   const CASTING = 0xa9aeb0; // rohes Aluminiumgussteil
@@ -98,16 +99,23 @@
       // Halter für das Standrohr und die Schlüssel
       for (const x of [-0.33, 0.36]) b.box(0.03, 0.13, 0.03, COLORS.steel, [x, 0.83, 0.12]).box(0.03, 0.02, 0.16, COLORS.steel, [x, 0.89, 0.06]);
       b.box(0.02, 0.05, 0.02, RED, [-0.33, 0.8, 0.145]);
+      // Blauer Gurt um Standrohr und Schlüssel, das Ende steht nach oben ab
+      const loop = [[0.12, 0.1], [0.13, 0.03], [0.11, -0.025], [0.05, -0.035], [-0.02, -0.005], [-0.035, 0.05], [-0.115, 0.11], [-0.115, 0.145], [-0.03, 0.15], [0.05, 0.13], [0.12, 0.1]].map(([y, z]) => [0.02, 0.88 + y, z]);
+      band(b, loop.slice(0, 11), 0.032, 0.004, STRAP);
+      band(b, [[0.02, 0.995, 0.105], [0.022, 1.04, 0.125], [0.03, 1.09, 0.12], [0.034, 1.12, 0.14]], 0.03, 0.004, STRAP);
+      b.box(0.045, 0.04, 0.008, COLORS.steel, [0.02, 0.96, 0.142], [-30, 0, 0]);
+      // Hülsen für den Kupplungs- und den Hydrantenschlüssel
+      b.box(0.05, 0.05, 0.03, COLORS.steel, [-0.39, 0.845, 0.16], [0, 0, -28]).box(0.05, 0.05, 0.03, COLORS.steel, [0.47, 0.82, 0.16], [0, 60, 0]).box(0.1, 0.02, 0.02, COLORS.steel, [0.42, 0.82, 0.14]);
     }
   }
 
   // Zubehör an der Haspel Standard: Modell, Lage und Drehung; die Lage in data/vehicle-lf-gr.js folgt daraus
   const REEL_GEAR = [
     ['standpipe-b', [0.0, 0.95, 0.03], [0, 0, 90]],
-    ['underground-hydrant-key', [0.02, 0.86, 0.11], [90, 0, 90]],
-    ['hydrant-key', [0.47, 0.84, 0.16], [0, 90, 0]],
+    ['underground-hydrant-key', [0.02, 0.86, 0.11], [180, 0, 90]],
+    ['hydrant-key', [0.47, 0.9, 0.16], [0, 60, -90]],
     ['ball-valve', [-0.52, 0.76, 0.12], [0, 0, 90]],
-    ['coupling-wrench', [-0.36, 0.98, 0.13], [0, 0, 70]]
+    ['coupling-wrench', [-0.38, 0.86, 0.16], [0, 0, 62]]
   ];
 
   window.Vehicle3D.addModels({

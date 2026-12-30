@@ -71,13 +71,16 @@ const VehicleQuiz = {
   },
 
   // Eine Frage je Gerät, jedes höchstens einmal: „Wo liegt …?“ oder „Was ist in Fach …?“, gemischt je zur Hälfte.
-  // Bei „Was ist in Fach …?“ liegt genau eine der Antworten im gefragten Fach.
-  build(units, { direction = 'mixed', count = Infinity } = {}, random = Math.random) {
+  // Bei „Was ist in Fach …?“ liegt genau eine der Antworten im gefragten Fach. Reichen die Geräte dafür nicht, kommen falsche Antworten aus others.
+  // Gibt es nur ein einziges Fach, wird nur nach seinem Inhalt gefragt.
+  build(units, { direction = 'mixed', count = Infinity, others: strangers = [] } = {}, random = Math.random) {
     const places = this.itemPlaces(units);
+    if (units.flatMap((unit) => unit.compartments).length === 1) direction = 'what';
     const questions = this.shuffle([...places], random).slice(0, count).map(([name, compartments], index) => {
       if (direction === 'where' || (direction === 'mixed' && index % 2 === 0)) return { type: 'where', name, correct: compartments };
       const compartment = this.shuffle(compartments, random)[0];
-      const others = this.shuffle([...places].filter(([, ids]) => !ids.includes(compartment)).map(([other]) => other), random).slice(0, 3);
+      const own = this.shuffle([...places].filter(([, ids]) => !ids.includes(compartment)).map(([other]) => other), random);
+      const others = [...own, ...this.shuffle(strangers.filter((other) => !places.has(other)), random)].slice(0, 3);
       return { type: 'what', compartment, correct: [name], options: this.shuffle([name, ...others], random) };
     });
     return this.shuffle(questions, random);
@@ -410,7 +413,13 @@ class VehicleTrainer {
   // Startet eine Runde oder Prüfung mit der gewählten Fragerichtung und Länge
   startRound() {
     const [length, count] = this.lengths()[this.length];
-    this.startQuiz(VehicleQuiz.build([this.unit], { direction: this.direction, count }), length);
+    const others = this.unit.areas ? [] : [...VehicleQuiz.itemPlaces(this.neighbours()).keys()];
+    this.startQuiz(VehicleQuiz.build([this.unit], { direction: this.direction, count, others }), length);
+  }
+
+  // Die übrigen Rollcontainer und Gerätefächer desselben Fahrzeugs
+  neighbours() {
+    return window.DEFAULT_VEHICLE_UNITS.filter((unit) => unit.vehicle === this.unit.vehicle && unit !== this.unit);
   }
 
   // Wählbare Längen einer Runde
@@ -853,7 +862,8 @@ class VehicleTrainer {
       `;
     }
     const lengths = this.lengths();
-    const direction = VEHICLE_DIRECTIONS.find(([id]) => id === this.direction)[1];
+    const single = this.unit.compartments.length === 1; // ein einziges Fach: „Wo liegt …?“ wäre schon beantwortet
+    const direction = VEHICLE_DIRECTIONS.find(([id]) => id === (single ? 'what' : this.direction))[1];
     const chips = [`📝 ${lengths[this.length][1]} Fragen (${direction})`,
       exam ? `🎯 Bestehensgrenze: ${VEHICLE_PASS_PERCENT}&nbsp;%` : '👀 Lösung nach jeder Frage'];
     return `
@@ -863,8 +873,8 @@ class VehicleTrainer {
           ? 'Die Beladung ist verdeckt. Du kannst zwischen den Fragen wechseln und Antworten ändern. Ob sie stimmen, siehst du erst nach der Abgabe.'
           : 'Nach einer falschen Antwort kannst du es noch einmal versuchen oder dir die Lösung zeigen lassen. Gezählt wird der erste Versuch.'}</p>
         ${this.scopePicker()}
-        <h3>Was möchtest du ${exam ? 'prüfen' : 'üben'}?</h3>
-        ${this.pills('direction', VEHICLE_DIRECTIONS, this.direction, 'Fragerichtung')}
+        ${single ? '' : `<h3>Was möchtest du ${exam ? 'prüfen' : 'üben'}?</h3>
+        ${this.pills('direction', VEHICLE_DIRECTIONS, this.direction, 'Fragerichtung')}`}
         <h3>Wie viele Fragen?</h3>
         ${this.pills('length', lengths.map(([label, count], i) => [i, `${label} (${count})`]), this.length, 'Anzahl der Fragen')}
         <div class="vehicle-meta">${chips.map((text) => `<span>${text}</span>`).join('')}</div>
@@ -880,7 +890,8 @@ class VehicleTrainer {
 
   // „Fach:Stelle“ des ersten Geräts mit diesem Namen, für Bild und Vergrößerung
   placeOf(name) {
-    const comp = this.unit.compartments.find((c) => c.items.some((i) => i.name === name));
+    const holds = (c) => c.items.some((i) => i.name === name);
+    const comp = this.unit.compartments.find(holds) || this.neighbours().flatMap((unit) => unit.compartments).find(holds); // falsche Antworten kommen auch von nebenan
     const index = comp.items.findIndex((i) => i.name === name);
     return { value: `${comp.id}:${index}`, item: comp.items[index] };
   }
@@ -904,7 +915,7 @@ class VehicleTrainer {
         `).join('')}
       </div>
     ` : `
-      ${this.pills('direction', VEHICLE_DIRECTIONS, this.direction, 'Fragerichtung')}
+      ${this.unit.compartments.length === 1 ? '' : this.pills('direction', VEHICLE_DIRECTIONS, this.direction, 'Fragerichtung')}
       <div class="vehicle-bar">
         <button type="button" class="vehicle-check" role="checkbox" aria-checked="${this.shield}" data-act="shield">🙈 Fächer verdecken</button>
         <span class="vehicle-score" aria-label="${answered.filter((a) => a.ok).length} von ${answered.length} richtig">✓ ${answered.filter((a) => a.ok).length} / ${answered.length}</span>
@@ -1112,7 +1123,7 @@ class VehicleOverview extends VehicleTrainer {
     return `
       <h3>Welchen Bereich möchtest du ${this.mode === 'exam' ? 'prüfen' : 'üben'}?</h3>
       ${this.pills('scope', this.scopes().map(([id, label]) => [id, label]), this.scope, 'Bereich')}
-      <p class="vehicle-hint">${hints[this.scope] || (this.scopeBay ? 'Gefragt ist nach den einzelnen Fächern darin.' : 'Gefragt ist, in welchem Rollcontainer ein Gerät liegt.')}</p>
+      <p class="vehicle-hint">${hints[this.scope] || (this.scopeBay ? this.scopeBay.compartments.length === 1 ? 'Gefragt ist, welche Geräte darin liegen.' : 'Gefragt ist nach den einzelnen Fächern darin.' : 'Gefragt ist, in welchem Rollcontainer ein Gerät liegt.')}</p>
     `;
   }
 

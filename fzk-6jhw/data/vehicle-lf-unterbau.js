@@ -1,6 +1,5 @@
 // Fahrzeugkunde: Geräte unter dem Aufbau auf der Fahrerseite des Löschfahrzeugs 41/1. Format und Maße: siehe Kopf von data/vehicle-rc4.js.
 // Die Maße sind die des ganzen Fahrzeugs: u auf Seite A ist x + 4,34, d zählt von der Außenseite; Straße bei v = 0.
-// quiz: false, weil es nur zwei Geräte sind.
 (window.DEFAULT_VEHICLE_UNITS = window.DEFAULT_VEHICLE_UNITS || []).push({
   id: 'LF-Unterbau',
   title: 'Unterbau links',
@@ -8,7 +7,6 @@
   bay: true,
   yaw: -0.1,
   pitch: 0.08,
-  quiz: false,
   infosUnverified: true,
   size: { width: 8.68, height: 3.35, depth: 2.53 },
   body: 'bay-lf-chassis',

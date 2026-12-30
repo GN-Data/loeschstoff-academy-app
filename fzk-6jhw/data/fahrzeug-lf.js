@@ -42,7 +42,7 @@
       title: 'Gerätefach Beifahrerseite vorn',
       outside: true,
       info: 'Der Rollladen läuft nach oben.',
-      view: { yaw: 3.44, pitch: 0.1, box: [-1, 1, 0.3, 2.9, -1.7, -0.9] },
+      view: { yaw: 2.84, pitch: 0.1, box: [-1, 1, 0.3, 2.9, -1.7, -0.9] },
       planes: [['B', 3.54, 5.18, 0.4, 2.95]],
       bay: { id: 'LF-G2', x: 0, y: 0, z: 0, turn: 0, through: 'G1' }
     },
@@ -123,7 +123,7 @@
       outside: true,
       info: 'Die Klappe unter dem G6 geht nach unten auf.',
       view: { yaw: 2.94, pitch: 0.2, box: [1.9, 3.3, 0.2, 1.4, -1.9, -0.9] },
-      planes: [['B', 1.3, 2.26, 0.5, 1.02]],
+      planes: [['B', 1.42, 2.26, 0.5, 1.02]],
       bay: { id: 'LF-Klappfach-rechts', x: 0, y: 0, z: 0, turn: 0 }
     },
     {

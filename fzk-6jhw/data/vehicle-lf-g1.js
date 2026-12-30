@@ -54,7 +54,7 @@
           rest: [3.64, 1.665, 1.0, 90, 0, 0], out: [3.3, 2.05, -0.8, 0, 0, 0] },
         { name: 'Mehrzweckleine', count: 1, model: 'utility-rope',
           info: 'Leine zum Sichern und Ziehen von Gegenständen. Der Beutel liegt oben in der Korbtrage. Sie dient nicht zum Retten oder Selbstretten von Personen.',
-          rest: [4.75, 1.878, 0.31, -90, 0, 15], out: [5.3, 1.85, -0.9, 0, 0, 0] }
+          rest: [4.75, 1.878, 0.31, -90, 0, 15], out: [5.3, 1.85, -0.9, 0, 0, 0], on: 0 }
       ]
     },
     {
@@ -126,11 +126,11 @@
       id: 'LF-G1_8', name: 'Unten rechts', face: 'A', at: 0.06, opening: [4.57, 5.1, 0.47, 1.18], view: [4.75, 1.0, 0.95, -14, 0.35],
       items: [
         { name: 'Kiste Rüstholz', count: 1, model: 'wood-crate',
-          info: 'Holzkeile mit Loch und Rundhölzer zum Unterbauen und Abstützen.',
+          info: 'Holzkeile mit Loch, Kanthölzer und Rundhölzer zum Unterbauen und Abstützen. Oben auf dem Holz liegen die weißen Unterlegkeile.',
           rest: [4.83, 0.472, 0.36, 0, 0, 0], out: [4.7, 0.65, -0.6, 0, -15, 0] },
         { name: 'Unterlegkeil THL', count: 2, model: 'wheel-chocks-white-2',
           info: 'Weiße Keile aus Kunststoff. Sie sichern Fahrzeuge bei der technischen Hilfeleistung gegen Wegrollen und liegen lose auf dem Rüstholz.',
-          rest: [4.8, 0.925, 0.23, 8, 0, 0], out: [5.05, 1.1, -0.6, 0, -20, 0] }
+          rest: [4.84, 0.965, 0.2, 6, 0, 0], out: [5.0, 1.32, -0.6, 0, -20, 0], on: 0 }
       ]
     }
   ]

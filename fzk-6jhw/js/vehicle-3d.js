@@ -1013,6 +1013,7 @@
         part.flap.rotation.y = yaw;
         part.flap.inner = flap;
         part.flap.add(flap);
+        if (comp.flap.model) flap.fill.userData = { id: comp.id, lid: true }; // eigener Deckel, z. B. eine Sitzbank, ist selbst antippbar
         root.add(part.flap);
       }
 
@@ -1470,6 +1471,7 @@
       const items = parts.filter((part) => !this.covers[part.comp.id]).flatMap((part) => part.items.flatMap((entry) =>
         entry.contentT > 0.5 ? [entry.object.fill, entry.content.fill, entry.sheet] : [entry.object.fill]));
       const crates = parts.filter((part) => part.crate && !this.covers[part.comp.id]).map((part) => part.crate.fill); // von allen Seiten antippbar
+      if (!this.laid) items.push(...parts.filter((part) => part.comp.flap?.model).map((part) => part.flap.inner.fill));
       const walls = this.laid ? [this.cloth] : [this.body, ...(this.vehicle ? [this.vehicle.base] : []), ...(this.ghostGoal ? [] : this.ghostGroups())].map((group) => group.fill);
       // Ein zweiter Eingang: Die offene Tür verdeckt, was dahinter liegt
       const doors = this.vehicle && this.around.area.bay.only ? this.around.stage.doors.get(this.around.area.id).leaves.map(({ object }) => object.fill) : [];
@@ -1477,7 +1479,7 @@
       let crate = null; // Kisten zählen erst, wenn kein Gerät getroffen ist
       for (const [dx, dy] of [[0, 0], [0, -7], [0, 7], [-7, 0], [7, 0]]) {
         const found = this.hit(clientX + dx, clientY + dy, [...items, ...crates, ...walls])?.object.userData;
-        if (found?.index !== undefined) return found;
+        if (found?.index !== undefined || found?.lid) return found;
         crate = crate || (found?.id && found);
       }
       const frames = parts.flatMap((part) => part.items.filter((entry) => part.open && entry.t > 0.8 && entry.object.visible).map((entry) => entry.frame));
@@ -1716,10 +1718,18 @@
             out.p = out.p.clone().lerp(entry.laid.p, entry.laidT);
             out.q = out.q.clone().slerp(entry.laid.q, Math.max(0, Math.min(1, entry.laidT)));
           }
-          entry.object.position.lerpVectors(entry.rest.p, out.p, entry.t);
-          // Solange das Gerät in der Kiste liegt, fährt es mit ihr mit
-          if (part.crate) entry.object.position.addScaledVector(part.crate.pull, part.crateT * (1 - entry.t));
-          entry.object.quaternion.slerpQuaternions(entry.rest.q, out.q, Math.max(0, Math.min(1, entry.t)));
+          const host = part.items[entry.item.on];
+          if (host) {
+            // Liegt auf einem anderen Gerät und folgt ihm, bis es selbst herauskommt
+            const turn = host.object.quaternion.clone().multiply(host.rest.q.clone().invert());
+            entry.object.position.copy(entry.rest.p).sub(host.rest.p).applyQuaternion(turn).add(host.object.position).lerp(out.p, entry.t);
+            entry.object.quaternion.copy(turn).multiply(entry.rest.q).slerp(out.q, Math.max(0, Math.min(1, entry.t)));
+          } else {
+            entry.object.position.lerpVectors(entry.rest.p, out.p, entry.t);
+            // Solange das Gerät in der Kiste liegt, fährt es mit ihr mit
+            if (part.crate) entry.object.position.addScaledVector(part.crate.pull, part.crateT * (1 - entry.t));
+            entry.object.quaternion.slerpQuaternions(entry.rest.q, out.q, Math.max(0, Math.min(1, entry.t)));
+          }
           const shown = !this.covers[part.comp.id];
           entry.object.visible = shown;
           entry.marks.visible = shown && go && entry.t > 0.85 && !(entry.contentT > 0.1) && !(entry.laidT > 0.1);

@@ -1,6 +1,6 @@
 // Fahrzeugkunde: Gerätefach G3 über dem Hinterrad auf der Fahrerseite des Löschfahrzeugs 41/1. Format und Maße: siehe Kopf von data/vehicle-rc4.js.
 // Die Maße sind die des ganzen Fahrzeugs: u auf Seite A ist x + 4,34, d zählt von der Außenseite; Straße bei v = 0.
-// Die beiden Getränkekästen sind nur zu sehen und werden nie abgefragt (entschieden, 30.12.2026). quiz: false, weil es nur drei Geräte sind.
+// Die beiden Getränkekästen sind nur zu sehen und werden nie abgefragt (entschieden, 30.12.2026).
 (window.DEFAULT_VEHICLE_UNITS = window.DEFAULT_VEHICLE_UNITS || []).push({
   id: 'LF-G3',
   title: 'G3 Fahrerseite Mitte',
@@ -8,7 +8,6 @@
   bay: true,
   yaw: -0.3,
   pitch: 0.1,
-  quiz: false,
   infosUnverified: true,
   size: { width: 8.68, height: 3.35, depth: 2.53 },
   body: 'bay-lf-g3',
@@ -38,7 +37,8 @@
       items: [
         { name: 'Rauchschutzvorhang', count: 2, model: 'smoke-curtains-2',
           info: 'Wird in den Türrahmen geklemmt und hält Brandrauch zurück. Beide stecken in einer gemeinsamen roten Tasche. Einer passt für Türen von 90 bis 150 cm Breite, der andere für 80 bis 140 cm.',
-          rest: [6.215, 1.65, 0.32, 0, 0, 0], out: [6.1, 1.75, -0.65, 0, -50, 0] }
+          rest: [6.215, 1.65, 0.32, 0, 0, 0], out: [6.1, 1.75, -0.65, 0, -50, 0],
+          content: { model: 'smoke-curtain-content', out: [6.35, 1.75, -0.8, 0, 0, 0], view: [5.75, 1.75, 1.3, -4] } }
       ]
     }
   ]

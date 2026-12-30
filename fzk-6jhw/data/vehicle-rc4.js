@@ -30,6 +30,7 @@
 //   below           Bereich des Fahrzeugs, der unter dem Fach liegt; ein Knopf führt dorthin
 //   info            kurze Erklärung, entfällt bei Geräten, die sich selbst erklären; infosUnverified: true zeigt den Hinweis „noch nicht fachlich geprüft“
 //   rest / out      Lage im Fach / herausgezogen: [u, v, d, rx, ry, rz], Drehung in Grad
+//   on              Stelle eines früheren Geräts im selben Fach (ab 0), auf dem dieses liegt; kommt jenes allein heraus, fährt dieses mit
 //   content         { model, out, view } Inhalt eines Sets. Er erscheint, wenn das Gerät allein herausgefahren ist:
 //                   Zeichnung (Name endet auf -content, ohne eigenes Vorschaubild), Lage des Geräts dabei und Bildausschnitt
 //   model           Name eines Geräts aus js/vehicle-models-*.js; 'placeholder', solange ein Bild fehlt.
@@ -39,7 +40,7 @@
 //   yaw / pitch     Blickwinkel und Neigung auf den ganzen Container (Bogenmaß); radius: Bildausschnitt dabei, kleiner ist näher
 //   swing           { x, z, body } Schwenkwand: Drehachse und Bauform, aufgeschwenkt gezeichnet; ihre Fächer tragen swing: true
 //   word            Wort für das Modell in Hinweisen, ohne Angabe „Container“ oder „Fahrzeug“
-//   quiz            false: keine Fragen, weil es weniger als vier verschiedene Geräte gibt
+//   quiz            false: keine Fragen, zum Beispiel bei einer eigenen Ansicht (detail). Wenige Geräte sind kein Grund: Falsche Antworten kommen dann aus den anderen Fächern des Fahrzeugs
 // Container ohne feste Beladung: compartments: [] und eine Erklärung als info beim Rollcontainer.
 (window.DEFAULT_VEHICLE_UNITS = window.DEFAULT_VEHICLE_UNITS || []).push({
   id: 'RC4',

@@ -40,7 +40,7 @@
   ];
   const GR = { half: 0.5, y0: 1.07 }; // Rollladen am Heck
   const PUMP = 2.3; // Vorderwand des Pumpenraums
-  const FLAP = { x0: 2.1, x1: 3.02, y0: 0.53, y1: 1.0 }; // Klappfächer hinter den Hinterrädern
+  const flapBounds = (s) => ({ x0: 2.1, x1: s > 0 ? 3.02 : 2.9, y0: 0.53, y1: 1.0 }); // Klappfächer hinter den Hinterrädern; rechts kürzer, weil dahinter zwei Abgänge liegen
 
   const FLOOR = 2.76; // begehbares Dach, liegt tiefer als die rote Dachkante
   // Dachkästen aus Riffelblech, side ist die Fahrzeugseite; der Deckel dreht sich um die äußere Kante und nimmt die Leiter mit
@@ -336,8 +336,8 @@
       // Begrenzungsleuchten hinten, Saugeingang mit Blinddeckel und Kette
       b.box(0.15, 0.05, 0.03, AMBER, [3.25, 0.99, s * (HALF - 0.01)]);
       b.tube([[3.2, 0.96, s * 0.55], [3.2, 0.9, s * 0.62], [3.2, 0.87, s * 0.78], [3.2, 0.87, s * 1.02]], 0.05, COLORS.steel);
-      if (s < 0) b.tube([[3.04, 0.94, -0.55], [3.04, 0.87, -0.68], [3.04, 0.86, -1.0]], 0.045, COLORS.steel);
-      for (const x of s < 0 ? [3.2, 3.04] : [3.2]) {
+      if (s < 0) b.tube([[3.035, 0.94, -0.55], [3.035, 0.87, -0.68], [3.035, 0.86, -1.0]], 0.045, COLORS.steel);
+      for (const x of s < 0 ? [3.2, 3.035] : [3.2]) {
         b.cyl(0.075, 0.09, COLORS.alu, [x, 0.87, s * 1.07]).ring(0.076, 0.012, COLORS.steel, [x, 0.87, s * 1.09]).cyl(0.055, 0.02, COLORS.grey, [x, 0.87, s * 1.12]).cyl(0.02, 0.02, DARK, [x, 0.87, s * 1.135]);
         b.tube([[x, 0.86, s * 1.14], [x + 0.03, 0.75, s * 1.14], [x + 0.06, 0.78, s * 1.08]], 0.006, COLORS.steel);
       }
@@ -370,7 +370,7 @@
 
   // Leeres Klappfach hinter dem Hinterrad, Seite s, innen Riffelblech
   function drawFlapBox(b, s) {
-    const { x0, x1, y0, y1 } = FLAP;
+    const { x0, x1, y0, y1 } = flapBounds(s);
     const deep = s * 0.72;
     const outline = [[x0, y0], [x0, y1], [x1, y1], [x1, y0 + 0.17], [x1 - 0.42, y0]];
     plate(b, outline, 0.02, COLORS.steel, [0, 0, deep]);
@@ -385,7 +385,7 @@
 
   // Klappe des Klappfachs auf der Seite s, sie geht nach unten auf und hat innen Riffelblech; dy und dz verschieben sie zum Scharnier
   function drawFlap(b, s, dy = 0, dz = 0) {
-    const { x0, x1, y0, y1 } = FLAP;
+    const { x0, x1, y0, y1 } = flapBounds(s);
     const at = (offset) => s * (HALF + offset) - dz;
     const outline = (d) => [[x0 + d, y0 + d - dy], [x0 + d, y1 - d - dy], [x1 - d, y1 - d - dy], [x1 - d, y0 + 0.17 - dy], [x1 - 0.42 - d * 0.4, y0 + d - dy]];
     plate(b, outline(0.004), 0.03, RED, [0, 0, at(-0.018)]);
@@ -604,7 +604,7 @@
     { draw: faced(drawShutterBar, turn, w, h), hinge: place, move: (object, t) => { object.position.y = place[1] + t * (h - 0.12); } }
   ];
   const flapDoor = (s) => ({
-    draw: (b) => drawFlap(b, s, FLAP.y0, s * HALF), hinge: [0, FLAP.y0, s * HALF], move: (object, t) => { object.rotation.x = s * t * 88 * DEG; }
+    draw: (b) => drawFlap(b, s, flapBounds(s).y0, s * HALF), hinge: [0, flapBounds(s).y0, s * HALF], move: (object, t) => { object.rotation.x = s * t * 88 * DEG; }
   });
   // Deckel eines Dachkastens; was darauf und daran liegt, dreht sich mit: [Bereich, Gerät, Lage] aus data/vehicle-lf-*.js
   const lidDoors = (box, loads) => {
