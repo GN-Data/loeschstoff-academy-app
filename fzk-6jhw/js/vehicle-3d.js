@@ -488,21 +488,22 @@
     b.add(new T.LatheGeometry(profile, 72).rotateX(Math.PI / 2), color, p, undefined, false, true);
   }
 
-  // Lkw-Rad auf der Straße mit Felge, Lüftungslöchern und Radmuttern; dish: nach innen gewölbte Felge der Hinterachse
-  function truckWheel(b, x, z, side, dish, radius) {
+  // Lkw-Rad auf der Straße mit Felge, Lüftungslöchern und Radmuttern; dish: nach innen gewölbte Felge der Hinterachse, black: schwarz lackierte Felge
+  function truckWheel(b, x, z, side, dish, radius, black = false) {
     const k = radius / 0.408; // gezeichnet für 265/70 R17,5
     const dark = 0x2b323b;
+    const [rim, inner, hole] = black ? [0x46515d, COLORS.black, 0x161b21] : [COLORS.steel, COLORS.grey, dark];
     tire(b, [x, radius, z], radius, 0.13, dark);
     const face = z + side * 0.131;
     b.ring(0.3 * k, 0.012, COLORS.black, [x, radius, face]);
-    b.cyl(0.24 * k, 0.01, COLORS.steel, [x, radius, face], undefined, { seg: 40 }).ring(0.232 * k, 0.014, COLORS.steel, [x, radius, face + side * 0.004]);
+    b.cyl(0.24 * k, 0.01, rim, [x, radius, face], undefined, { seg: 40 }).ring(0.232 * k, 0.014, rim, [x, radius, face + side * 0.004]);
     const holes = dish ? 8 : 6;
     const hub = dish ? 0.012 : 0.07;
-    b.cyl(0.15 * k, hub, dish ? COLORS.grey : COLORS.steel, [x, radius, face + side * hub / 2]).cyl(0.065 * k, 0.05, dish ? dark : COLORS.grey, [x, radius, face + side * hub]);
+    b.cyl(0.15 * k, hub, dish ? inner : rim, [x, radius, face + side * hub / 2]).cyl(0.065 * k, 0.05, dish ? dark : inner, [x, radius, face + side * hub]);
     for (let i = 0; i < holes; i++) {
       const a = (i + 0.5) * 360 / holes * DEG;
-      dot(b, 0.026 * k, dark, [x + Math.cos(a) * 0.19 * k, radius + Math.sin(a) * 0.19 * k, face + side * 0.006], side);
-      dot(b, 0.014 * k, dark, [x + Math.cos(a) * 0.112 * k, radius + Math.sin(a) * 0.112 * k, face + side * (hub + 0.002)], side);
+      dot(b, 0.026 * k, hole, [x + Math.cos(a) * 0.19 * k, radius + Math.sin(a) * 0.19 * k, face + side * 0.006], side);
+      dot(b, 0.014 * k, black ? COLORS.grey : dark, [x + Math.cos(a) * 0.112 * k, radius + Math.sin(a) * 0.112 * k, face + side * (hub + 0.002)], side);
     }
   }
 
@@ -697,9 +698,17 @@
       return shelves;
     }
 
-    // Klappe mit zwei roten Verschlüssen; Ursprung am Scharnier unten in der Mitte
+    // Platz des Scharniers: unten an der Öffnung, bei einem eigenen Deckel an der Stelle at
+    flapHome(comp) {
+      const [u0, u1, v0] = comp.opening;
+      const [v, d] = comp.flap.at || [v0, 0.012];
+      return this.toLocal(comp.face, (u0 + u1) / 2, v, d);
+    }
+
+    // Klappe mit zwei roten Verschlüssen oder eigener Deckel; Ursprung am Scharnier in der Mitte
     flapBuilder(comp) {
       const b = new ModelBuilder(this.T, this.style);
+      if (comp.flap.model) return b.model(comp.flap.model);
       const [u0, u1, v0, v1] = comp.opening;
       const w = u1 - u0;
       const h = v1 - v0;
@@ -814,9 +823,8 @@
       if (swing) MODELS[unit.swing.body](b);
       else b.merge(this.panelBuilder(), none, none).merge(this.shelfBuilder(), none, none);
       for (const comp of unit.compartments.filter((c) => Boolean(c.swing) === swing && !c.onDoor)) {
-        const [u0, u1, v0] = comp.opening;
         const turn = [0, FACE_YAW[comp.face] / DEG, 0];
-        if (comp.flap) b.merge(this.flapBuilder(comp), this.toLocal(comp.face, (u0 + u1) / 2, v0, 0.012).toArray(), turn);
+        if (comp.flap) b.merge(this.flapBuilder(comp), this.flapHome(comp).toArray(), turn);
         if (comp.box) b.merge(this.crateBuilder(comp), this.crateHome(comp).toArray(), turn);
         if (comp.strap) b.merge(this.strapBuilder(comp), none, none);
         for (const item of comp.items) {
@@ -994,9 +1002,9 @@
 
       // Klappe mit Scharnier unten und zwei roten Verschlüssen
       if (comp.flap) {
-        const flap = this.flapBuilder(comp).build({ outline: false });
+        const flap = this.flapBuilder(comp).build({ outline: Boolean(comp.flap.model) });
         part.flap = new T.Group();
-        part.flap.position.copy(this.toLocal(comp.face, (u0 + u1) / 2, v0, 0.012));
+        part.flap.position.copy(this.flapHome(comp));
         part.flap.rotation.y = yaw;
         part.flap.inner = flap;
         part.flap.add(flap);
@@ -1491,7 +1499,7 @@
         const itemsHome = part.items.every((entry) => entry.t < 0.25);
         if (part.flap) {
           spring(part, 'flapT', 'flapV', part.open || !itemsHome ? 1 : 0);
-          part.flap.inner.rotation.x = Math.max(0, part.flapT) * 172 * DEG;
+          part.flap.inner.rotation.x = Math.max(0, part.flapT) * (part.comp.flap.turn || 172) * DEG;
         }
         if (part.crate) {
           spring(part, 'crateT', 'crateV', part.open || !itemsHome ? 1 : 0);
@@ -1608,24 +1616,29 @@
       // Rollläden und Klappen je Bereich: move setzt die Lage zwischen zu (0) und offen (1)
       this.doors = new Map(Object.entries(parts.doors).map(([id, leaves]) => [id, {
         t: 0, v: 0, open: false,
-        leaves: leaves.map(({ draw, hinge, move, lamps = [] }) => {
+        leaves: leaves.map(({ draw, hinge, move, lamps = [], load }) => {
           const object = group(draw);
           object.lamps = lamps.map((lamp) => this.lamp(lamp));
           if (lamps.length > 0) object.add(...object.lamps);
           object.position.set(...hinge);
           root.add(object);
-          return { object, move };
+          return { object, move, load };
         })
       }]));
-      for (const { text, face, u, v, scale } of unit.signs) {
-        const sign = this.sign(text, face, u, v, scale).translateZ(0.02); // vor die Rillen der Rollläden
+      for (const { text, face, u, v, scale, d = 0 } of unit.signs) {
+        const sign = this.sign(text, face, u, v, scale).translateZ(0.02 - d); // vor die Rillen der Rollläden
         root.add(sign);
         this.doors.get(text)?.leaves[0].object.attach(sign);
       }
-      this.planes = unit.areas.flatMap((area) => (area.planes || []).map(([face, u0, u1, v0, v1]) => {
+      this.planes = unit.areas.flatMap((area) => (area.planes || []).map(([face, u0, u1, v0, v1, d = 0]) => {
         const plane = new T.Mesh(new T.PlaneGeometry(u1 - u0, v1 - v0), new T.MeshBasicMaterial({ visible: false }));
-        plane.position.copy(this.toLocal(face, (u0 + u1) / 2, (v0 + v1) / 2, -0.03));
-        plane.rotation.y = FACE_YAW[face];
+        if (face === 'T') { // waagerecht von oben: x0, x1, z0, z1 und die Höhe
+          plane.position.set((u0 + u1) / 2, d, (v0 + v1) / 2);
+          plane.rotation.x = -Math.PI / 2;
+        } else {
+          plane.position.copy(this.toLocal(face, (u0 + u1) / 2, (v0 + v1) / 2, d - 0.03));
+          plane.rotation.y = FACE_YAW[face];
+        }
         plane.userData.id = area.id;
         root.add(plane);
         return plane;
@@ -1893,6 +1906,7 @@
       door.bay.position.set(x, y, z);
       door.bay.rotation.y = turn * DEG;
       door.bay.visible = false;
+      door.through = this.doors.get(area.bay.through); // Fach gegenüber, durch das man dieses auch sieht
       if (unit.swing) {
         // Schwenkwand dreht sich um ihre Säule bei x, z
         door.swing = new this.T.Group();
@@ -1916,6 +1930,7 @@
         door.open = id === areaId;
         if (door.open && area.bay) this.buildBay(area);
       });
+      this.unit.areas.filter((other) => areaId && other.bay?.through === areaId).forEach((other) => this.buildBay(other));
       this.containers.forEach((object, id) => {
         for (const part of object.children) part.visible = part === object.cover ? covered.includes(id) : !covered.includes(id);
         object.halo.visible = id === containerId;
@@ -2002,12 +2017,13 @@
       this.doors.forEach((door) => {
         spring(door, 't', 'v', door.open ? 1 : 0, 22);
         const t = Math.max(0, Math.min(1, door.t));
-        door.leaves.forEach(({ object, move }) => {
+        door.leaves.forEach(({ object, move, load }) => {
           move(object, t);
+          if (load) object.visible = !this.doors.get(load).hidden; // Geräte am Deckel zeichnet das Fach selbst, solange es offen ist
           object.lamps.forEach((lamp) => { lamp.visible = door.open && t > 0.9; }); // Lichtmast leuchtet, sobald er oben ist
         });
         // hidden: Das Fach ist gerade offen und wird mit einzelnen Geräten gezeichnet
-        if (door.bay) door.bay.visible = (t > 0.005 || door.always) && !door.hidden;
+        if (door.bay) door.bay.visible = (t > 0.005 || door.always || door.through?.t > 0.005) && !door.hidden;
         // Die Schwenkwand folgt erst, wenn der Rollladen halb offen ist
         if (door.swing) door.swing.rotation.y = (Math.max(0, t * 2 - 1) - 1) * 90 * DEG;
       });

@@ -12,10 +12,11 @@
 //   view            [u, v, radius, winkel, neigung]  Bildausschnitt beim Öffnen, wenn der übliche für lange oder viele Geräte zu eng ist;
 //                   winkel (Grad, darf fehlen) dreht den Blick seitlich, negativ von links; neigung (Bogenmaß, darf fehlen) blickt von oben
 //   cut             Tiefe, ab der die Nahansicht zeichnet; was davor liegt und das Fach verdeckt, wird abgeschnitten
-//   onDoor          true: Fach an einer Fahrzeugtür; am ganzen Fahrzeug zeichnet die Tür seine Geräte mit
+//   onDoor          true: Fach an einer Fahrzeugtür oder auf einem Deckel; am ganzen Fahrzeug zeichnet die Tür oder der Deckel seine Geräte mit
 //   at              Tiefe, in der die Öffnung liegt, wenn sie nicht in der Außenseite sitzt
 //   alsoOn          weitere Seiten, von denen aus man das Fach sieht: [Seite, u0, u1, v0, v1]
 //   flap / strap    true: Klappe / roter Gurt vor dem Fach, 'upright' für einen senkrechten Gurt
+//   flap            statt true auch ein eigener Deckel: { model, at: [v, d] Scharnier, turn: Öffnungswinkel in Grad, negativ nach oben }
 //   box             true: graue Kiste, oben offen, bis zur Mitte des Containers; beim Öffnen fährt sie heraus.
 //                   Eine Zahl statt true ist die Tiefe einer kürzeren oder längeren Kiste.
 //                   Ist sie auch in echt leer: items: []

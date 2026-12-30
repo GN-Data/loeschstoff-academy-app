@@ -10,7 +10,8 @@
 //   outside: true, wenn man das Fach von außen öffnet; zählt beim Üben zu „Nur außen“
 //   inText: Ortsangabe im Satz, wenn „im <Kennung>“ nicht passt
 //   view:   Blick der Kamera: yaw und pitch im Bogenmaß, box [x0, x1, y0, y1, z0, z1] ist der gezeigte Ausschnitt
-//   planes: Tippflächen [Seite, u0, u1, v0, v1]; ohne Angabe zählt das bewegliche Teil selbst
+//   planes: Tippflächen [Seite, u0, u1, v0, v1]; ohne Angabe zählt das bewegliche Teil selbst.
+//           ['T', x0, x1, z0, z1, y] ist eine waagerechte Fläche von oben in der Höhe y
 //   lift:   true, wenn sich beim Auswählen die Ladebordwand öffnet
 //   ghostView: Blick von schräg oben, solange „Durchblick“ an ist
 //   units:  Rollcontainer mit Platz: { id, x, z, place }, von hinten gesehen, erst die vordere Reihe, je Reihe von links nach rechts
@@ -18,6 +19,7 @@
 //           always: true, wenn die Beladung ohne Tür immer zu sehen ist
 //           only: Kennungen der Fächer, wenn man durch diese Tür nur einen Teil von einem Fach mit eigener Ansicht sieht;
 //           der Bereich ist dann ein zweiter Eingang und zählt bei Übung und Prüfung nicht extra
+//           through: Bereich gegenüber, dessen Fach man durch dieses hindurch sieht; seine Beladung wird mitgezeichnet
 //           alone: true, wenn das Fach eine eigene Ansicht ohne das Fahrzeug braucht, weil Dach und Wände die Sicht nehmen
 (window.DEFAULT_VEHICLES = window.DEFAULT_VEHICLES || []).push({
   id: 'gw',

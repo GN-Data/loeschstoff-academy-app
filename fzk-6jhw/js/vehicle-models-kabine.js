@@ -207,6 +207,8 @@
     b.merge(part, [x, 0, 0]);
   }
 
+  Object.assign(window.Vehicle3D.kit, { redRopeBag }); // auch für js/vehicle-models-lf-kabine.js
+
   window.Vehicle3D.addModels({
     // Innenraum ohne Dach: Vordersitze, Trennwand mit Gestell, Konsole, Sitzbank mit offener Klappe; front zeichnet Boden und Türen dazu
     'bay-cab'(b, front = false) {

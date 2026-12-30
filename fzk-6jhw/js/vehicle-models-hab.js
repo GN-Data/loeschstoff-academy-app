@@ -311,6 +311,8 @@
     for (let i = 0; i < 6; i++) b.ring(0.012, 0.003, COLORS.steel, [0.115 + i * 0.002, 0.1 - i * 0.02, -0.08], [0, i % 2 ? 90 : 0, 0]);
   }
 
+  Object.assign(window.Vehicle3D.kit, { coupling, hoseRoll }); // auch für js/vehicle-models-lf-links.js
+
   window.Vehicle3D.addModels({
     // ---------- Einbauten ----------
 

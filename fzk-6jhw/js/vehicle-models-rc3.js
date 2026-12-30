@@ -163,6 +163,8 @@
     for (const at of preview ? [0.58] : [-x, x]) foldedSign(b, at);
   }
 
+  Object.assign(window.Vehicle3D.kit, { openSign }); // auch für js/vehicle-models-lf-kabine.js
+
   window.Vehicle3D.addModels({
     // Vier Kanister Ölbindemittel hintereinander
     'binder-cans-row'(b) {
