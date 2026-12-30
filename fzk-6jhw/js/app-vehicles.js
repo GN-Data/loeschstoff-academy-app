@@ -371,6 +371,7 @@ class VehicleTrainer {
         this.act('setup');
       });
     }
+    if (this.allOpen) steps.push(() => this.act('unfold'));
     if (this.selected) steps.push(() => this.act('shut'));
     if (this.zoom) steps.push(() => this.act('zoom'));
     return steps;
@@ -1256,6 +1257,17 @@ class VehicleOverview extends VehicleTrainer {
     return this.unit.areas.find((area) => area.id === this.selected);
   }
 
+  // Am Fahrzeug stehen alle Türen, Klappen und Rollläden offen. Ist ein Bereich gewählt, ist nur er offen, nach seinem Schließen wieder alles
+  get allOpen() {
+    return Boolean(this.stage?.allOpen) && !this.selected;
+  }
+
+  // Beim Üben und in der Prüfung ist das Fahrzeug zu
+  setMode(mode) {
+    this.stage?.setAllOpen(false);
+    super.setMode(mode);
+  }
+
   // Zusätzlich zu den gemeinsamen Knöpfen: Bereich wählen, Rollcontainer wählen und öffnen
   act(action, value) {
     if (action === 'scope') {
@@ -1271,9 +1283,16 @@ class VehicleOverview extends VehicleTrainer {
     else if (action === 'ghost') {
       this.toggleGhost();
       this.draw();
+    } else if (action === 'unfold') {
+      const open = !this.allOpen;
+      this.selected = this.container = null;
+      this.ghost = false;
+      this.stage?.setAllOpen(open);
+      this.draw();
     } else if (action === 'reset') {
       this.selected = this.container = null;
       this.ghost = false;
+      this.stage?.setAllOpen(false);
       this.stage?.resetView();
       this.draw();
     } else super.act(action, value);
@@ -1309,7 +1328,9 @@ class VehicleOverview extends VehicleTrainer {
     await super.loadStage();
     if (this.closed) return;
     if (this.selected) this.stage?.approach(this.selected);
+    else if (this.allOpen) this.stage.look(null); // zurück aus einem Bereich: wieder alles zeigen, was offen steht
     this.enterSoon();
+    this.drawFrame(); // Zustand von „Alles öffnen“ steht erst mit der 3D-Ansicht fest
   }
 
   // Gewählt ist ein Gerätefach, das gerade aufgeht
@@ -1347,17 +1368,27 @@ class VehicleOverview extends VehicleTrainer {
   }
 
   // Am 3D-Modell angetippt: Rollcontainer oder Bereich.
-  // Ein Tipp ins Freie schließt den offenen Bereich.
-  // Manche Stellen gehören zu einem bestimmten Fach (comp), das danach gleich aufgeht.
+  // Ein Tipp ins Freie schließt den offenen Bereich, ohne offenen Bereich alles, was offen steht.
+  // Manche Stellen gehören zu einem bestimmten Fach (comp), das danach gleich aufgeht; ohne Bereich ist comp true, wenn der Tipp das Fahrzeug getroffen hat.
   pickOnStage(id, comp) {
     if (this.mode !== 'view') this.answerOnStage(id);
-    else if (id === null) { if (this.selected) this.pickArea(null); }
-    else if (this.area?.units.some((place) => place.id === id)) this.pickContainer(id);
+    else if (id === null) {
+      if (this.selected) this.pickArea(null);
+      else if (this.allOpen && !comp) this.act('unfold');
+    } else if (this.areaOf(id)?.units.some((place) => place.id === id)) {
+      const { id: areaId } = this.areaOf(id);
+      if (this.selected !== areaId) this.pickArea(areaId);
+      this.pickContainer(id);
+    }
     else if (id !== this.selected || !this.area.planes) this.pickArea(id, comp); // der Lichtmast fährt beim zweiten Tipp wieder ein
   }
 
   viewTools() {
-    return (this.mode === 'view' ? this.tool('ghost', 'ghost', 'Durchblick', this.ghost) : '') + this.tool('reset', 'reset', 'Ansicht zurücksetzen');
+    const reset = this.tool('reset', 'reset', 'Ansicht zurücksetzen');
+    if (this.mode !== 'view') return reset;
+    return this.tool('ghost', 'ghost', 'Durchblick', this.ghost)
+      + this.tool('unfold', this.allOpen ? 'in' : 'out', this.allOpen ? 'Alles schließen' : 'Alles öffnen', this.allOpen)
+      + reset;
   }
 
   syncStage() {

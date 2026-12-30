@@ -121,6 +121,7 @@
     block(b, [-4.32, -3.36], [1.72, 2.46], [inside - 0.006, inside + 0.006], GLASS);
     block(b, [-4.37, -3.31], [1.13, 1.7], [inside - 0.02, inside + 0.02], SEAT);
     b.box(0.5, 0.05, 0.05, DARK, [-3.85, 1.6, z * (CAB - 0.09)]).box(0.7, 0.16, 0.06, DARK, [-3.85, 1.25, z * (CAB - 0.095)]);
+    b.model('stop-paddle', [-3.85, 1.35, z * (CAB - 0.13)], [0, z > 0 ? 180 : 0, -78 * z]);
     const text = (g, w, h) => {
       for (const [line, y] of [['WERKFEUERWEHR', 0], ['ISAR-AMPER-KLINIKUM', h * 0.58]]) {
         g.save();

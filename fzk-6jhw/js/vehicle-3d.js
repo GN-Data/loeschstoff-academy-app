@@ -2029,7 +2029,29 @@
       const { rig } = this;
       const { width, height, depth } = this.unit.size;
       if (rig && rig.t >= rig.mastAt) return rig.box;
-      return rig?.open ? rig.legsBox : [-width / 2, width / 2, 0, height, -depth / 2, depth / 2];
+      const closed = [-width / 2, width / 2, 0, height, -depth / 2, depth / 2];
+      if (rig?.open) return rig.legsBox;
+      return this.allOpen ? this.openBox ??= this.measureOpen(closed) : closed;
+    }
+
+    // Erweitert den Ausschnitt um alle offenen Türen, Klappen und abgenommenen Haspeln
+    measureOpen([x0, x1, y0, y1, z0, z1]) {
+      const { T } = this;
+      const box = new T.Box3(new T.Vector3(x0, y0, z0), new T.Vector3(x1, y1, z1));
+      const add = (object) => {
+        object.updateMatrix();
+        object.fill.geometry.computeBoundingBox();
+        box.union(object.fill.geometry.boundingBox.clone().applyMatrix4(object.matrix));
+      };
+      this.doors.forEach((door, id) => {
+        if (this.opensWithAll(id)) door.leaves.forEach(({ object, move }) => { move(object, 1); add(object); });
+      });
+      if (this.lift) {
+        this.lift.object.rotation.z = -90 * DEG;
+        add(this.lift.object);
+      }
+      this.wake(); // das nächste Bild stellt alles wieder auf seinen Stand
+      return [box.min.x, box.max.x, box.min.y, box.max.y, box.min.z, box.max.z];
     }
 
     // Fährt Stützen und Mast aus oder ein, die Kamera geht mit
@@ -2262,16 +2284,18 @@
 
     // Zeigt einen Bereich, darin markiert einen Rollcontainer; ohne Bereich ist das Fahrzeug geschlossen.
     // Rollcontainer aus covered sind verdeckt, die Beladung von Gerätefächern daraus bleibt auch bei „Durchblick“ verborgen.
+    // Ohne Bereich steht nach setAllOpen alles offen, was sich von außen öffnen lässt.
     show(areaId, containerId, ghost, covered = []) {
       const area = this.unit.areas.find((a) => a.id === areaId);
-      if (this.lift) this.lift.open = Boolean(area?.lift);
-      if (this.rig && area) Object.assign(this.rig, { open: false, hurry: true }); // Fächer öffnen sich nur in Fahrstellung
+      const all = this.wideOpen = Boolean(this.allOpen && !area);
+      if (this.lift) this.lift.open = Boolean(area?.lift) || all;
+      if (this.rig && (area || all)) Object.assign(this.rig, { open: false, hurry: true }); // Fächer öffnen sich nur in Fahrstellung
       if (this.lift?.open || ghost) this.unit.areas.forEach((a) => a.units.forEach((place) => this.buildContainer(place)));
-      if (ghost) this.unit.areas.filter((a) => a.bay).forEach((a) => this.buildBay(a));
+      if (ghost || all) this.unit.areas.filter((a) => a.bay).forEach((a) => this.buildBay(a));
       this.doors.forEach((door, id) => {
-        door.open = id === areaId;
+        door.open = all ? this.opensWithAll(id) : id === areaId;
         door.covered = covered.includes(id);
-        if (door.open && area.bay) this.buildBay(area);
+        if (door.open && area?.bay) this.buildBay(area);
       });
       this.unit.areas.filter((other) => areaId && other.bay?.through === areaId).forEach((other) => this.buildBay(other));
       this.containers.forEach((object, id) => {
@@ -2283,10 +2307,22 @@
       this.setGhost(ghost);
     }
 
+    // Öffnet oder schließt alles, was sich von außen öffnen lässt; show setzt es um. Die Kamera zeigt das ganze Fahrzeug von etwas weiter oben
+    setAllOpen(on) {
+      this.allOpen = on;
+      if (this.rig && on) this.rig.open = false;
+      this.look(null);
+    }
+
+    // true, wenn dieser Bereich bei setAllOpen mit aufgeht: jeder mit Tür, Klappe oder Rollladen, nicht der Lichtmast
+    opensWithAll(id) {
+      return this.doors.get(id).leaves.length > 0 && Boolean(this.unit.areas.find((area) => area.id === id)?.bay);
+    }
+
     // Kamera auf einen Bereich oder das ganze Fahrzeug; yaw und pitch überschreiben den Blick des Bereichs
     look(areaId, view = {}) {
       const area = this.unit.areas.find((a) => a.id === areaId);
-      const { yaw, pitch, box } = { yaw: this.goal.yaw, pitch: 0.16, box: this.wholeBox(), ...area?.view, ...view };
+      const { yaw, pitch, box } = { yaw: this.goal.yaw, pitch: this.allOpen && !area ? 0.36 : 0.16, box: this.wholeBox(), ...area?.view, ...view };
       this.moveTo({ yaw, pitch, ...this.boxView(box, yaw, pitch) });
       this.framed = { areaId, view: { ...view, yaw }, goal: { ...this.goal } };
     }
@@ -2336,9 +2372,28 @@
     // Rollcontainer zählen, sobald man sie sieht: durch das offene Heck oder die durchsichtigen Wände
     pick(clientX, clientY) {
       const anyOpen = [...this.doors.values()].some((door) => door.open);
+      if (this.wideOpen) {
+        const found = this.pickOpen(clientX, clientY);
+        if (found) return found;
+      }
       const visible = this.lift?.open && (this.ghostGoal || Math.sin(this.view.yaw) > 0.3);
       return ((visible && this.hit(clientX, clientY, [...this.containers.values()].map((object) => object.fill)))
         || this.hit(clientX, clientY, [...this.planes, ...(anyOpen ? [] : this.rig?.touch || [])]))?.object.userData;
+    }
+
+    // Steht alles offen, zählt der vorderste Treffer: der Bereich, seine offene Tür oder eine abgenommene Haspel. Vor den Rollcontainern liegt nur die Fläche des Hecks
+    pickOpen(clientX, clientY) {
+      const leaves = new Map([...this.doors].flatMap(([id, door]) => (door.open ? door.leaves.map(({ object, load }) => [object.fill, load || id]) : [])));
+      const found = this.hit(clientX, clientY, [...this.planes, ...leaves.keys()])?.object;
+      if (!found) return null;
+      const id = leaves.get(found) || found.userData.id;
+      const area = this.unit.areas.find((entry) => entry.id === id);
+      return area?.units.length > 0 ? null : (leaves.has(found) ? { id } : found.userData);
+    }
+
+    // true, wenn das Fahrzeug unter dem Finger liegt
+    hitsBody(clientX, clientY) {
+      return Boolean(this.hit(clientX, clientY, [this.base, ...this.ghostGroups()].map((group) => group.fill)));
     }
 
     // Alles, was die Beladung verdeckt: Wände, Verkleidung, Türen, Rollläden, Klappen und Ladebordwand
@@ -2370,7 +2425,7 @@
           object.lamps.forEach((lamp) => { lamp.visible = door.open && t > 0.9; }); // Lichtmast leuchtet, sobald er oben ist
         });
         // hidden: Das Fach ist gerade offen und wird mit einzelnen Geräten gezeichnet
-        if (door.bay) door.bay.visible = (t > 0.005 || door.always || door.through?.t > 0.005 || this.seenThrough(door)) && !door.hidden;
+        if (door.bay) door.bay.visible = (t > 0.005 || door.always || door.through?.t > 0.005 || this.seenThrough(door)) && !door.hidden && !this.shownByTwin(door);
         // Die Schwenkwand folgt erst, wenn der Rollladen halb offen ist
         if (door.swing) door.swing.rotation.y = (Math.max(0, t * 2 - 1) - 1) * 90 * DEG;
       });
@@ -2379,6 +2434,11 @@
       this.inside.visible = this.ghost > 0.01 || openings.some((opening) => opening.t > 0.005);
       if (this.lining) this.lining.visible = this.inside.visible;
       return false;
+    }
+
+    // true, wenn eine zweite Tür mit derselben Beladung (only) sie schon zeigt: Sind beide offen, zeichnet sie die Haupttür; ist der zweite Eingang gewählt, nur dieser
+    shownByTwin(door) {
+      return [...this.doors.values()].some((other) => other !== door && other.unitId && other.unitId === door.unitId && (door.only ? other.t > 0.005 : other.hidden));
     }
 
     // true, wenn man die Beladung hinter dieser Tür bei „Durchblick“ sieht; haben zwei Türen dieselbe Beladung, zählt nur eine davon
