@@ -1631,22 +1631,93 @@
       }));
       unit.areas.filter((area) => !area.planes).forEach((area) => this.planes.push(...this.touchBoxes(area.id)));
       this.buildBeacons(parts.beacons);
+      this.rig = null; // Stützen und Mast, nicht an jedem Fahrzeug
+      if (parts.rig) this.buildRig(parts.rig, group);
       this.containers = new Map();
-      root.add(this.shadow(unit.size.width + 1.6, unit.size.depth + 1.6));
+      this.ground = this.shadow(unit.size.width + 1.6, unit.size.depth + 1.6);
+      root.add(this.ground);
       this.buildAhead();
+    }
+
+    // Ruft action auf, wenn innerhalb von ms Millisekunden count Tipps kommen
+    quickTaps(count, ms, action) {
+      let taps = [];
+      return () => {
+        const now = performance.now();
+        taps = [...taps.filter((time) => now - time < ms), now];
+        if (taps.length < count) return;
+        taps = [];
+        action();
+      };
+    }
+
+    // Verstecktes Extra: Ein Doppeltipp auf Stützen, Mast oder Korb fährt alles nacheinander aus und wieder ein
+    buildRig({ nodes, move, seconds, mastAt, legsBox, box }, group) {
+      const { T } = this;
+      this.rig = { t: 0, open: false, hurry: false, move, seconds, mastAt, legsBox, box, nodes: new Map(), live: [], touch: [] };
+      const tap = this.quickTaps(2, 500, () => this.setRig(!this.rig.open));
+      for (const { id, parent, at = [0, 0, 0], turn = 0, draw, touch, live } of nodes) {
+        const object = group(draw);
+        object.position.set(...at);
+        object.rotation.z = turn * DEG;
+        (this.rig.nodes.get(parent) || this.root).add(object);
+        this.rig.nodes.set(id, object);
+        if (live) this.rig.live.push({ object, redraw: (t) => group((b) => draw(b, t)) });
+        if (!touch) continue;
+        const area = touch === 'box' ? this.touchBox(object, 0.15) : object.fill;
+        area.userData.tap = tap;
+        this.rig.touch.push(area);
+      }
+    }
+
+    // Ausschnitt für das ganze Fahrzeug, passend zum Stand von Stützen und Mast
+    wholeBox() {
+      const { rig } = this;
+      const { width, height, depth } = this.unit.size;
+      if (rig && rig.t >= rig.mastAt) return rig.box;
+      return rig?.open ? rig.legsBox : [-width / 2, width / 2, 0, height, -depth / 2, depth / 2];
+    }
+
+    // Fährt Stützen und Mast aus oder ein, die Kamera geht mit
+    setRig(open) {
+      this.rig.open = open;
+      this.rig.hurry = false;
+      this.look(null, { yaw: this.goal.yaw, pitch: this.goal.pitch });
+      this.wake();
+    }
+
+    // Bewegt Stützen und Mast um dt Sekunden weiter; true, solange sie unterwegs sind
+    moveRig(dt) {
+      const { rig } = this;
+      const target = rig?.open ? 1 : 0;
+      if (!rig || rig.t === target) return false;
+      const step = this.reduceMotion ? 1 : dt / rig.seconds * (rig.hurry ? 6 : 1);
+      const mast = rig.t >= rig.mastAt;
+      rig.t = rig.open ? Math.min(1, rig.t + step) : Math.max(0, rig.t - step);
+      this.placeRig();
+      // Sobald sich der Mast hebt oder wieder liegt, passt der Ausschnitt neu
+      if (mast !== rig.t >= rig.mastAt && this.untouched && !this.framed.areaId) this.look(null, { yaw: this.goal.yaw, pitch: this.goal.pitch });
+      return rig.t !== target;
+    }
+
+    // Stellt Stützen und Mast auf ihren Stand; der Schatten bleibt am Boden, wenn sich das Fahrzeug hebt
+    placeRig() {
+      const { rig, root, ground } = this;
+      root.position.y = rig.move(rig.nodes, rig.t);
+      ground.position.y = 0.001 - root.position.y;
+      for (const { object, redraw } of rig.live) {
+        const next = redraw(rig.t);
+        for (const part of ['fill', 'hull', 'lines']) {
+          object[part].geometry.dispose();
+          object[part].geometry = next[part].geometry;
+        }
+      }
     }
 
     // Verstecktes Extra: Dreimal schnell auf das Blaulicht tippen schaltet es ein und aus
     buildBeacons(lamps) {
       const { T } = this;
-      let taps = [];
-      const tap = () => {
-        const now = performance.now();
-        taps = [...taps.filter((time) => now - time < 1200), now];
-        if (taps.length < 3) return;
-        taps = [];
-        this.setBeacons(!this.beaconTimer);
-      };
+      const tap = this.quickTaps(3, 1200, () => this.setBeacons(!this.beaconTimer));
       this.beacons = lamps.map((entry) => {
         const light = this.lamp(entry);
         light.turn = entry.turn;
@@ -1701,23 +1772,34 @@
       if (on) this.beaconTimer = setInterval(flash, 170);
     }
 
-    // Beim Wechsel in ein Gerätefach und beim Schließen geht das Blaulicht aus
+    // Beim Wechsel in ein Gerätefach und beim Schließen geht das Blaulicht aus, Stützen und Mast stehen in Fahrstellung
     pause() {
       this.setBeacons(false);
+      if (this.rig?.t) {
+        Object.assign(this.rig, { t: 0, open: false });
+        this.placeRig();
+      }
       super.pause();
     }
 
     // Unsichtbare Kästen um bewegliche Teile, etwas größer, damit man auch schmale trifft
     touchBoxes(id) {
-      const { T } = this;
       return this.doors.get(id).leaves.map(({ object }) => {
-        const box = new T.Box3().setFromObject(object.fill).expandByScalar(0.1);
-        const mesh = new T.Mesh(new T.BoxGeometry(...box.getSize(new T.Vector3()).toArray()), new T.MeshBasicMaterial({ visible: false }));
-        box.getCenter(mesh.position);
+        const mesh = this.touchBox(object, 0.1);
         mesh.userData.id = id;
-        object.add(mesh);
         return mesh;
       });
+    }
+
+    // Unsichtbarer Kasten um ein bewegliches Teil, ringsum um margin größer; er bewegt sich mit
+    touchBox(object, margin) {
+      const { T } = this;
+      object.fill.geometry.computeBoundingBox();
+      const box = object.fill.geometry.boundingBox.clone().expandByScalar(margin);
+      const mesh = new T.Mesh(new T.BoxGeometry(...box.getSize(new T.Vector3()).toArray()), new T.MeshBasicMaterial({ visible: false }));
+      box.getCenter(mesh.position);
+      object.add(mesh);
+      return mesh;
     }
 
     // Baut die Beladung in kleinen Schritten vor, solange nichts in Bewegung ist: Das Fahrzeug ist früher zu sehen und die Bereiche öffnen ohne Wartezeit
@@ -1827,6 +1909,7 @@
     show(areaId, containerId, ghost, covered = []) {
       const area = this.unit.areas.find((a) => a.id === areaId);
       if (this.lift) this.lift.open = Boolean(area?.lift);
+      if (this.rig && area) Object.assign(this.rig, { open: false, hurry: true }); // Fächer öffnen sich nur in Fahrstellung
       if (this.lift?.open || ghost) this.unit.areas.forEach((a) => a.units.forEach((place) => this.buildContainer(place)));
       this.doors.forEach((door, id) => {
         door.open = id === areaId;
@@ -1844,8 +1927,7 @@
     // Kamera auf einen Bereich oder das ganze Fahrzeug; yaw und pitch überschreiben den Blick des Bereichs
     look(areaId, view = {}) {
       const area = this.unit.areas.find((a) => a.id === areaId);
-      const { width, height, depth } = this.unit.size;
-      const { yaw, pitch, box } = { yaw: this.goal.yaw, pitch: 0.16, box: [-width / 2, width / 2, 0, height, -depth / 2, depth / 2], ...area?.view, ...view };
+      const { yaw, pitch, box } = { yaw: this.goal.yaw, pitch: 0.16, box: this.wholeBox(), ...area?.view, ...view };
       this.moveTo({ yaw, pitch, ...this.boxView(box, yaw, pitch) });
       this.framed = { areaId, view: { ...view, yaw }, goal: { ...this.goal } };
     }
@@ -1861,17 +1943,21 @@
       this.framed = null;
     }
 
-    // true, wenn Rollladen, Klappe oder Tür und die Schwenkwand ganz offen sind
+    // true, wenn Rollladen, Klappe oder Tür und die Schwenkwand ganz offen sind und der Mast in Fahrstellung liegt
     isOpen(areaId) {
-      return this.doors.get(areaId).t > 0.99;
+      return this.doors.get(areaId).t > 0.99 && !this.rig?.t;
     }
 
     // Ändert sich die Größe, passt der Ausschnitt neu, solange niemand selbst gedreht oder gezoomt hat
     resize() {
-      const { framed, goal } = this;
-      const untouched = framed && ['yaw', 'pitch', 'dist'].every((key) => goal[key] === framed.goal[key]);
+      const { framed, untouched } = this;
       super.resize();
       if (untouched) this.look(framed.areaId, framed.view);
+    }
+
+    // true, solange niemand den Ausschnitt selbst gedreht oder gezoomt hat
+    get untouched() {
+      return Boolean(this.framed) && ['yaw', 'pitch', 'dist'].every((key) => this.goal[key] === this.framed.goal[key]);
     }
 
     // Startansicht: Front und Fahrerseite
@@ -1885,18 +1971,25 @@
     }
 
     maxDistance() {
-      return this.fitDistance(6);
+      return this.fitDistance(this.rig?.t > 0 ? 9 : 6);
     }
 
     // Rollcontainer zählen, sobald man sie sieht: durch das offene Heck oder die durchsichtigen Wände
     pick(clientX, clientY) {
+      const anyOpen = [...this.doors.values()].some((door) => door.open);
       const visible = this.lift?.open && (this.ghostGoal || Math.sin(this.view.yaw) > 0.3);
       return ((visible && this.hit(clientX, clientY, [...this.containers.values()].map((object) => object.fill)))
-        || this.hit(clientX, clientY, this.planes))?.object.userData;
+        || this.hit(clientX, clientY, [...this.planes, ...(anyOpen ? [] : this.rig?.touch || [])]))?.object.userData;
     }
 
     ghostGroups() {
       return [this.shell];
+    }
+
+    // Zusätzlich zu Kamera und Türen bewegen sich Stützen und Mast
+    update(dt) {
+      const moving = super.update(dt);
+      return this.moveRig(dt) || moving;
     }
 
     // Bewegt Ladebordwand, Rollläden und Klappen; der Innenraum wird nur gezeichnet, wenn man hineinsehen kann

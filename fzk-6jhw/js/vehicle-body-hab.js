@@ -2,7 +2,7 @@
  * Hubarbeitsbühne 33/1 für die 3D-Ansicht der Fahrzeugkunde (Issue #10), gezeichnet aus Grundkörpern.
  * Maße in Metern: Länge 9,30 mit Arbeitskorb, Breite 2,51, Höhe 3,45; alles andere ist nach Fotos geschätzt.
  * x von der Front (-4,65) zum Korb (+4,65), y ab Straße, z zur Fahrerseite (+) und Beifahrerseite (-).
- * Der Teleskoparm bleibt in Fahrstellung. Getrennte Teile wie beim Gerätewagen: base (Fahrerhaus, Fahrgestell, Bühne),
+ * Stützen, Teleskoparm und Korb fahren nach einem Doppeltipp aus (RIG). Getrennte Teile wie beim Gerätewagen: base (Fahrerhaus, Fahrgestell, Bühne),
  * shell (Wände und Dach des Geräteaufbaus), inside (Innenräume), doors (Fahrerhaustüren und Rollläden).
  */
 (function() {
@@ -34,6 +34,10 @@
   const [SHUT0, SHUT1, SHUT_LOW, SHUT_TOP] = [0.52, 1.98, 1.27, 2.32]; // Öffnung der Rollläden
   const BOOM = { at: [-2.6, 2.78, 0], tilt: 3.8 }; // Fußpunkt und Neigung des Teleskoparms
   const TURN = -0.9; // Mitte des Drehkranzes
+  const LEGS = [[-2.4, 1], [-2.4, -1], [2.28, 1], [2.28, -1]]; // Stützen: x und Seite
+  const [LIFT_LOW, LIFT_HIGH] = [[-0.5, 2.36], [0.95, 2.78]]; // Enden des Hubzylinders in Fahrstellung
+  const HEAD = 6.56; // Gelenk am Kopf des Teleskoparms, x im Arm
+  const BASKET = [3.66, 0.68]; // Gelenk am Korb in Fahrstellung
 
   // ---------- Hilfen ----------
 
@@ -273,12 +277,11 @@
 
   // ---------- Fahrgestell und Plattform ----------
 
-  // Stütze mit Kasten aus Riffelblech, gestreiftem Rohr und Teller
+  // Stütze mit Kasten aus Riffelblech, gestreiftem Rohr und dem Träger, der sie nach außen schiebt
   function drawSupport(b, x, s) {
     const z = s * (HALF - 0.14);
     treadBox(b, [x - 0.14, x + 0.14], [1.02, 1.66], [z - 0.13, z + 0.13]);
-    b.cyl(0.1, 0.56, RED, [x, 0.76, z], [90, 0, 0]).cyl(0.075, 0.06, COLORS.steel, [x, 0.46, z], [90, 0, 0]);
-    b.cyl(0.16, 0.05, DARK, [x, 0.42, z], [90, 0, 0], { front: 0.12 }).cyl(0.2, 0.05, RED, [x, 0.37, z], [90, 0, 0]);
+    b.cyl(0.1, 0.56, RED, [x, 0.76, z], [90, 0, 0]).box(0.085, 0.17, 1.9, RED, [x + s * 0.045, 1.14, s * 0.15]);
     // Streifen folgen der Rundung des Rohrs und steigen zu beiden Seiten an
     const radius = 0.1025;
     for (let k = 0; k < 3; k++) for (const turn of [-1, 1]) {
@@ -302,7 +305,14 @@
     b.cyl(0.014, 0.05, YELLOW, [x - 0.1, 1.0, z + s * 0.12], [90, 0, 0]);
   }
 
-  // Fahrgestell, Räder, Plattform aus Riffelblech, Seitenschutz und Stützen
+  // Stempel mit Teller, der aus der Stütze nach unten fährt
+  function drawFoot(b, x, s) {
+    const z = s * (HALF - 0.14);
+    b.cyl(0.075, 0.6, COLORS.steel, [x, 0.73, z], [90, 0, 0]);
+    b.cyl(0.16, 0.05, DARK, [x, 0.42, z], [90, 0, 0], { front: 0.12 }).cyl(0.2, 0.05, RED, [x, 0.37, z], [90, 0, 0]);
+  }
+
+  // Fahrgestell, Räder, Plattform aus Riffelblech und Seitenschutz
   function drawChassis(b) {
     for (const z of [-0.4, 0.4]) b.box(7.1, 0.26, 0.09, DARK, [-0.4, 0.82, z]);
     b.cyl(0.3, 0.95, DARK, [-1.2, 0.76, -0.72], [0, 90, 0]).box(0.5, 0.36, 0.5, COLORS.black, [-1.75, 0.78, 0.85]).box(0.44, 0.4, 0.4, COLORS.crate, [-1.05, 0.78, 0.88]);
@@ -324,7 +334,6 @@
       }
       plate(b, fender, 0.42, DARK, [0, 0, s * 1.03]);
       b.box(0.02, 0.36, 0.4, COLORS.black, [REAR_AXLE + 0.57, 0.36, s * 1.03]).box(0.06, 0.05, 0.05, AMBER, [REAR_AXLE - 0.62, 0.84, s * 1.16]);
-      for (const x of [-2.4, 2.28]) drawSupport(b, x, s);
     }
     // Querträger der Stützen
     for (const x of [-2.4, 2.28]) b.box(0.2, 0.2, 2.0, DARK, [x, 1.14, 0]);
@@ -441,47 +450,54 @@
       lettering('112', PALE, '900')(g, w - h * 1.14, h * 0.84);
     };
     sideDecal(b, 0.68, 0.23, call, ...at(1.335, 0), 0.349, -tilt);
-    // Hubzylinder unter dem Arm
-    const [low, high] = [[-0.5, 2.36], [0.95, 2.78]];
-    const angle = Math.atan2(high[1] - low[1], high[0] - low[0]) / DEG;
-    const reach = Math.hypot(high[0] - low[0], high[1] - low[1]);
-    const cylinder = b.empty();
-    cylinder.cyl(0.075, reach * 0.72, RED, [reach * 0.36, 0, 0], [0, 90, 0]).cyl(0.045, reach * 0.4, COLORS.steel, [reach * 0.8, 0, 0], [0, 90, 0]).cyl(0.085, 0.05, RED, [reach * 0.72, 0, 0], [0, 90, 0]);
-    cylinder.cyl(0.055, 0.46, COLORS.steel, [reach, 0, 0]).cyl(0.06, 0.6, RED, [0, 0, 0]);
-    b.merge(cylinder, [...low, 0], [0, 0, angle]);
   }
 
-  // Teleskoparm mit ineinandergeschobenen Teilen, Schlauch und Schriftzug; x läuft im Arm vom Drehpunkt zum Korb
+  // Hubzylinder unter dem Arm: Rohr am Drehkranz und Kolbenstange am Arm, beide entlang x
+  const LIFT_LENGTH = Math.hypot(LIFT_HIGH[0] - LIFT_LOW[0], LIFT_HIGH[1] - LIFT_LOW[1]);
+  function drawLiftTube(b) {
+    b.cyl(0.075, LIFT_LENGTH * 0.88, RED, [LIFT_LENGTH * 0.44, 0, 0], [0, 90, 0]).cyl(0.085, 0.05, RED, [LIFT_LENGTH * 0.88, 0, 0], [0, 90, 0]).cyl(0.06, 0.6, RED, [0, 0, 0]);
+  }
+  function drawLiftRod(b) {
+    b.cyl(0.045, LIFT_LENGTH - 0.02, COLORS.steel, [-LIFT_LENGTH / 2 + 0.01, 0, 0], [0, 90, 0]).cyl(0.055, 0.46, COLORS.steel, [0, 0, 0]);
+  }
+
+  // Stück des Teleskoparms von x0 bis x1, im Querschnitt um d kleiner als der äußere Kasten
+  function boomPart(b, x0, x1, d) {
+    const section = (x) => [[0.23, 0.18], [0.23, -0.18], [-0.05, -0.2], [-0.23, -0.1], [-0.23, 0.1], [-0.05, 0.2]].map(([y, z]) => [x, y * (1 - d), z * (1 - d)]);
+    loft(b, [section(x0), section(x1)], RED);
+  }
+
+  // Halter mit Rollen für den Schlauch
+  function hoseRoller(b, x) {
+    b.box(0.05, 0.26, 0.02, RED, [x, 0.3, 0.15]).box(0.05, 0.02, 0.12, RED, [x, 0.24, 0.1]).cyl(0.035, 0.1, DARK, [x, HOSE - 0.075, 0.1]).cyl(0.03, 0.1, DARK, [x, HOSE + 0.07, 0.1]);
+  }
+
+  // Äußerer Kasten des Teleskoparms mit Schriftzug; x läuft im Arm vom Drehpunkt zum Korb
+  const HOSE = 0.36; // Höhe des Schlauchs über der Mitte des Arms
   function drawBoom(b) {
-    const g = b.empty();
-    // Querschnitt um d kleiner als der äußere Kasten
-    const section = (x, d) => [[0.23, 0.18], [0.23, -0.18], [-0.05, -0.2], [-0.23, -0.1], [-0.23, 0.1], [-0.05, 0.2]].map(([y, z]) => [x, y * (1 - d), z * (1 - d)]);
-    const part = (x0, x1, d) => loft(g, [section(x0, d), section(x1, d)], RED);
-    part(0.15, 5.5, 0);
-    part(5.48, 5.56, -0.08);
-    [[5.56, 5.72, 0.12], [5.72, 5.88, 0.24], [5.88, 6.02, 0.36]].forEach(([x0, x1, d]) => { part(x0, x1, d); part(x1 - 0.04, x1, d - 0.09); });
+    boomPart(b, 0.15, 5.5, 0);
+    boomPart(b, 5.48, 5.56, -0.08);
     // Fußstück mit schwarzem Gummi, liegt vor dem Drehpunkt hinter dem Fahrerhaus
-    plate(g, [[-0.2, 0.12], [0.3, 0.22], [0.7, 0.22], [0.55, -0.25], [0.1, -0.36], [-0.2, -0.3]], 0.5, RED);
-    g.box(0.5, 0.05, 0.4, DARK, [-0.02, -0.36, 0], [0, 0, -8]).box(0.012, 0.18, 0.3, WHITE, [-0.206, -0.08, 0]);
+    plate(b, [[-0.2, 0.12], [0.3, 0.22], [0.7, 0.22], [0.55, -0.25], [0.1, -0.36], [-0.2, -0.3]], 0.5, RED);
+    b.box(0.5, 0.05, 0.4, DARK, [-0.02, -0.36, 0], [0, 0, -8]).box(0.012, 0.18, 0.3, WHITE, [-0.206, -0.08, 0]);
     for (const z of [-1, 1]) {
-      g.box(4.6, 0.045, 0.008, WHITE, [3.15, 0.195, z * 0.186], [0, 0, 0]);
-      for (let x = 0.9; x < 5.4; x += 0.75) g.line([x, 0.17, z * 0.192], [x, 0.22, z * 0.192], COLORS.grey);
+      b.box(4.6, 0.045, 0.008, WHITE, [3.15, 0.195, z * 0.186], [0, 0, 0]);
+      for (let x = 0.9; x < 5.4; x += 0.75) b.line([x, 0.17, z * 0.192], [x, 0.22, z * 0.192], COLORS.grey);
     }
-    sideDecal(g, 1.65, 0.2, lettering('FEUERWEHR', PALE), 4.05, 0.055, 0.203);
-    // Lasche für den Hubzylinder, Halter und Rollen für den Schlauch
-    for (const z of [-1, 1]) plate(g, [[3.2, -0.05], [4.0, -0.05], [3.75, -0.3], [3.42, -0.3]], 0.02, RED, [0, 0, z * 0.21]);
-    const [hose, rollers] = [0.36, [3.7, 5.4, 5.62, 5.82]];
-    for (const x of rollers) {
-      g.box(0.05, 0.26, 0.02, RED, [x, 0.3, 0.15]).box(0.05, 0.02, 0.12, RED, [x, 0.24, 0.1]).cyl(0.035, 0.1, DARK, [x, hose - 0.075, 0.1]).cyl(0.03, 0.1, DARK, [x, hose + 0.07, 0.1]);
-    }
-    // Kopfstück mit Gelenk zum Korbarm
-    plate(g, [[5.98, 0.14], [6.25, 0.2], [6.62, 0.12], [6.72, -0.02], [6.6, -0.14], [6.0, -0.15]], 0.22, RED);
-    g.cyl(0.06, 0.28, COLORS.steel, [6.56, 0.0, 0]).cyl(0.04, 0.26, COLORS.steel, [6.2, -0.02, 0]);
-    b.merge(g, BOOM.at, [0, 0, BOOM.tilt]);
-    // Schlauch: von der Haspel über die Rollen, in einer Schlaufe um den Kopf und am Korbarm hinunter
-    const onBoom = (x, y, z) => [BOOM.at[0] + x * Math.cos(BOOM.tilt * DEG) - y * Math.sin(BOOM.tilt * DEG), BOOM.at[1] + x * Math.sin(BOOM.tilt * DEG) + y * Math.cos(BOOM.tilt * DEG), z];
-    b.tube([[-0.62, 2.86, 0.6], [-0.2, 2.93, 0.5], [0.3, 3.06, 0.25], onBoom(3.7, hose, 0.1), onBoom(5.6, hose, 0.1), onBoom(6.1, 0.38, 0.1), [4.02, 3.41, 0.12], [4.3, 3.36, 0.17], [4.42, 3.16, 0.2], [4.24, 2.86, 0.2], [3.84, 2.4, 0.17], [3.63, 2.12, 0.16], [3.6, 1.6, 0.16], [3.6, 0.9, 0.16], [3.68, 0.62, 0.14], [3.95, 0.58, 0.12]], 0.036, COLORS.black);
-    b.cyl(0.048, 0.16, COLORS.steel, onBoom(6.02, 0.375, 0.1), [0, 90, 0]);
+    sideDecal(b, 1.65, 0.2, lettering('FEUERWEHR', PALE), 4.05, 0.055, 0.203);
+    // Lasche für den Hubzylinder
+    for (const z of [-1, 1]) plate(b, [[3.2, -0.05], [4.0, -0.05], [3.75, -0.3], [3.42, -0.3]], 0.02, RED, [0, 0, z * 0.21]);
+    for (const x of [3.7, 5.4]) hoseRoller(b, x);
+  }
+
+  // Ausfahrbares Teil i des Teleskoparms (0 bis 2), eingefahren steckt es im vorigen; am letzten sitzt der Kopf mit dem Gelenk zum Korbarm
+  function drawBoomStage(b, i) {
+    const [end, d] = [[5.72, 0.12], [5.88, 0.24], [6.02, 0.36]][i];
+    boomPart(b, end - REACH - 0.3, end, d);
+    boomPart(b, end - 0.04, end, d - 0.09);
+    if (i < 2) { hoseRoller(b, end - 0.08); return; }
+    plate(b, [[5.98, 0.14], [6.25, 0.2], [6.62, 0.12], [6.72, -0.02], [6.6, -0.14], [6.0, -0.15]], 0.22, RED);
+    b.cyl(0.06, 0.28, COLORS.steel, [HEAD, 0.0, 0]).cyl(0.04, 0.26, COLORS.steel, [6.2, -0.02, 0]).cyl(0.048, 0.16, COLORS.steel, [6.02, HOSE + 0.015, 0.1], [0, 90, 0]);
   }
 
   // Graues Steuerpult mit schwarzer Haube, gleich am Bedienstand und im Korb; Ursprung unten in der Mitte, breit entlang z
@@ -520,11 +536,15 @@
     drawConsole(b, [-0.52, 2.5, -0.7], 0.08, 18);
     b.box(0.06, 0.2, 0.22, RED, [-0.62, 2.74, -0.33]).box(0.02, 0.09, 0.15, DARK, [-0.66, 2.78, -0.33]).box(0.05, 0.14, 0.18, DARK, [-0.8, 2.52, -0.36]).box(0.05, 0.14, 0.1, COLORS.alu, [-1.02, 2.5, -0.36]);
     for (const q of [-0.41, -0.36, -0.31, -0.26]) b.cyl(0.01, 0.02, COLORS.arrow, [-0.66, 2.68, q], [0, 90, 0], { seg: 8 });
-    // Trittfläche am Drehkranz mit Leiter, Treppe auf der Plattform und Haltebügel
+    // Trittfläche am Drehkranz mit Leiter
     treadBox(b, [-1.18, -0.4], [1.62, 1.68], [-1.0, -0.62], 0.08);
     b.box(0.4, 0.05, 0.3, RED, [-0.85, 1.6, -0.5]);
     for (const x of [-1.0, -0.56]) b.box(0.03, 0.3, 0.05, COLORS.alu, [x, 1.47, -0.98]);
     b.box(0.47, 0.03, 0.08, COLORS.alu, [-0.78, 1.33, -0.98]);
+  }
+
+  // Treppe auf der Plattform und Haltebügel zum Bedienstand, sie drehen nicht mit
+  function drawStairs(b) {
     for (const q of [-1.18, -0.92]) b.box(1.3, 0.07, 0.03, COLORS.alu, [-1.29, 1.38, q]).box(0.34, 0.07, 0.03, COLORS.alu, [-0.5, 1.29, q], [0, 0, -34]);
     for (const x of [-1.84, -1.49, -1.14, -0.76, -0.5]) b.box(0.13, 0.025, 0.24, COLORS.steel, [x, x > -0.54 ? 1.3 : 1.4, -1.05]);
     for (const x of [-1.79, -0.94]) b.cyl(0.015, 0.17, DARK, [x, 1.28, -1.05], [90, 0, 0]);
@@ -592,9 +612,100 @@
     b.tube([[4.0, 0.66, 0.12], [4.3, 0.64, 0.14], [4.48, 0.66, 0.16], [4.48, 0.8, 0.16]], 0.035, COLORS.steel);
   }
 
+  // ---------- Stützen, Teleskoparm und Korb ausfahren ----------
+
+  const REACH = 0.9; // Weg je Teil des Teleskoparms, etwa die halbe Höhe
+  const FOOT_GAP = 0.345; // Teller über der Straße in Fahrstellung
+  const RISE = 0.14; // so hoch schweben die Reifen
+  const MAST_AT = 0.34; // Zeitpunkt, ab dem sich der Mast hebt
+
+  // Punkt um deg Grad um den Ursprung gedreht
+  const spin = ([x, y], deg) => [x * Math.cos(deg * DEG) - y * Math.sin(deg * DEG), x * Math.sin(deg * DEG) + y * Math.cos(deg * DEG)];
+
+  // Lage aller Teile zur Zeit t (0 Fahrstellung, 1 ausgefahren): erst die Stützen nach außen und auf den Boden, dann hebt sich
+  // das Fahrzeug, danach richtet sich der Arm auf, dreht zur Fahrerseite, fährt aus und klappt den Korbarm nach vorn
+  function poseAt(t) {
+    const phase = (from, to) => { const k = Math.max(0, Math.min(1, (t - from) / (to - from))); return k * k * (3 - 2 * k); };
+    const rise = phase(0.27, 0.34) * RISE;
+    return {
+      out: phase(0, 0.16) * 1.2, down: phase(0.15, 0.28) * FOOT_GAP + rise, rise,
+      up: phase(MAST_AT, 0.78) * 40, swing: phase(0.46, 0.86) * -25, reach: phase(0.56, 1) * REACH, jib: phase(0.42, 0.96) * 93
+    };
+  }
+
+  // Schlauch: von der Haspel über die Rollen, in einer Schlaufe um den Kopf und am Korbarm hinunter; er folgt der Lage des Arms
+  function drawHose(b, t = 0) {
+    const { up, jib, reach } = poseAt(t);
+    const onBoom = (x, y) => { const [p, q] = spin([x, y], BOOM.tilt + up); return [BOOM.at[0] - TURN + p, BOOM.at[1] + q]; };
+    const head = onBoom(HEAD + reach * 3, 0);
+    const rest = spin([HEAD, 0], BOOM.tilt).map((v, i) => v + BOOM.at[i]);
+    const swung = (x, y, deg) => spin([x - rest[0], y - rest[1]], deg).map((v, i) => v + head[i]);
+    const basket = swung(...BASKET, jib);
+    b.tube([
+      [-0.62 - TURN, 2.86, 0.6], [...onBoom(3.7, HOSE), 0.1], [...onBoom(5.64 + reach, HOSE), 0.1], [...onBoom(6.1 + reach * 3, 0.38), 0.1],
+      [...swung(4.02, 3.41, up), 0.12], [...swung(4.3, 3.36, up), 0.17], [...swung(4.42, 3.16, (up + jib) / 2), 0.2], [...swung(4.24, 2.86, jib), 0.2],
+      [...swung(3.84, 2.4, jib), 0.17], [...swung(3.63, 2.12, jib), 0.16], [...swung(3.6, 1.6, jib), 0.16], [...swung(3.6, 0.9, jib), 0.16], [...swung(3.68, 0.62, jib), 0.14],
+      [basket[0] + 0.29, basket[1] - 0.1, 0.12]
+    ], 0.036, COLORS.black);
+  }
+
+  // Zeichnung in Fahrzeugmaßen, verschoben auf ihr Gelenk
+  const hung = (draw, x, y = 0) => (b) => { const g = b.empty(); draw(g); b.merge(g, [-x, -y, 0]); };
+  const [JIB_X, JIB_Y] = spin([HEAD, 0], BOOM.tilt).map((v, i) => v + BOOM.at[i]);
+
+  // Bewegliche Teile, Eltern zuerst: at ist das Gelenk im Elternteil, turn die Drehung in Fahrstellung,
+  // touch die Fläche zum Antippen ('box' großzügig, 'shape' genau), live wird bei jeder Bewegung neu gezeichnet
+  const RIG_NODES = [
+    ...LEGS.flatMap(([x, s], i) => [
+      { id: `leg${i}`, draw: (b) => drawSupport(b, x, s), touch: 'box' },
+      { id: `foot${i}`, parent: `leg${i}`, draw: (b) => drawFoot(b, x, s) }
+    ]),
+    { id: 'turret', at: [TURN, 0, 0], draw: hung((b) => { drawReel(b); drawTurret(b); drawOperator(b); }, TURN), touch: 'shape' },
+    { id: 'tube', parent: 'turret', at: [LIFT_LOW[0] - TURN, LIFT_LOW[1], 0], turn: Math.atan2(LIFT_HIGH[1] - LIFT_LOW[1], LIFT_HIGH[0] - LIFT_LOW[0]) / DEG, draw: drawLiftTube },
+    { id: 'rod', parent: 'tube', at: [LIFT_LENGTH, 0, 0], draw: drawLiftRod },
+    { id: 'boom', parent: 'turret', at: [BOOM.at[0] - TURN, BOOM.at[1], 0], turn: BOOM.tilt, draw: drawBoom, touch: 'box' },
+    ...[0, 1, 2].map((i) => ({ id: `stage${i}`, parent: i ? `stage${i - 1}` : 'boom', draw: (b) => drawBoomStage(b, i), touch: 'shape' })),
+    { id: 'jib', parent: 'stage2', at: [HEAD, 0, 0], turn: -BOOM.tilt, draw: hung(drawJib, JIB_X, JIB_Y), touch: 'shape' },
+    { id: 'basket', parent: 'jib', at: [BASKET[0] - JIB_X, BASKET[1] - JIB_Y, 0], draw: hung(drawBasket, ...BASKET), touch: 'box' },
+    { id: 'hose', parent: 'turret', draw: drawHose, live: true }
+  ];
+
+  // Stellt alle Teile auf die Zeit t und liefert, wie weit das Fahrzeug angehoben ist
+  function moveRig(nodes, t) {
+    const { out, down, rise, up, swing, reach, jib } = poseAt(t);
+    LEGS.forEach(([, s], i) => {
+      nodes.get(`leg${i}`).position.z = s * out;
+      nodes.get(`foot${i}`).position.y = -down;
+    });
+    nodes.get('turret').rotation.y = swing * DEG;
+    nodes.get('boom').rotation.z = (BOOM.tilt + up) * DEG;
+    for (const i of [0, 1, 2]) nodes.get(`stage${i}`).position.x = reach;
+    // Der Korbarm hängt am Arm und der Korb bleibt waagerecht
+    nodes.get('jib').rotation.z = (jib - BOOM.tilt - up) * DEG;
+    nodes.get('basket').rotation.z = -jib * DEG;
+    // Hubzylinder zeigt immer auf seine Lasche am Arm
+    const [x, y] = spin([LIFT_HIGH[0] - BOOM.at[0], LIFT_HIGH[1] - BOOM.at[1]], up).map((v, i) => v + BOOM.at[i] - LIFT_LOW[i]);
+    nodes.get('tube').rotation.z = Math.atan2(y, x);
+    nodes.get('rod').position.x = Math.hypot(x, y);
+    return rise;
+  }
+
+  // Dauer in Sekunden; ab mastAt hebt sich der Mast. Ausschnitte: legsBox mit Stützen, box mit ausgefahrenem Mast
+  const RIG = { nodes: RIG_NODES, move: moveRig, seconds: 9, mastAt: MAST_AT, legsBox: [-4.65, 4.65, 0, 3.5, -2.3, 2.3], box: [-4.65, 6.6, 0, 10.4, -2.45, 4.2] };
+
+  // Alle beweglichen Teile in Fahrstellung, für das Vorschaubild
+  function drawRig(b, parent) {
+    for (const { id, at, turn = 0, draw } of RIG_NODES.filter((node) => node.parent === parent)) {
+      const g = b.empty();
+      draw(g);
+      drawRig(g, id);
+      b.merge(g, at, [0, 0, turn]);
+    }
+  }
+
   // Alles, was fest steht und nie durchsichtig wird
   function drawBase(b) {
-    for (const draw of [drawCab, drawFront, drawCabSteps, drawChassis, drawTail, drawReel, drawTurret, drawBoom, drawOperator, drawJib, drawBasket]) draw(b);
+    for (const draw of [drawCab, drawFront, drawCabSteps, drawChassis, drawTail, drawStairs]) draw(b);
     drawShutterFrames(b);
     drawAttached(b);
   }
@@ -696,12 +807,13 @@
     ...[0.55, 0.3].map((q) => ({ at: [BOX1 + 0.05, BOX_TOP - 0.03, z * q], ...REARWARD }))
   ]);
 
-  window.Vehicle3D.addVehicle('hab', { doors: DOORS, beacons: BEACONS, base: drawBase, shell: drawShell, inside: drawInside });
+  window.Vehicle3D.addVehicle('hab', { doors: DOORS, beacons: BEACONS, rig: RIG, base: drawBase, shell: drawShell, inside: drawInside });
 
   // Ganzes Fahrzeug mit geschlossenen Türen, nur für das Vorschaubild in der Auswahl
   window.Vehicle3D.addModels({
     'vehicle-hab'(b) {
       drawBase(b);
+      drawRig(b);
       drawShell(b);
       b.model('bay-hab-outside', [0, 0, 0]);
       for (const z of [1, -1]) {
