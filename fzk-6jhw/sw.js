@@ -5,7 +5,7 @@
 // damit sich Produktiv-App und Vorschau auf derselben Domain nicht gegenseitig die Caches löschen.
 const CACHE_PREFIX = 'loeschstoff-academy-fzk-v';
 // Nach jeder Änderung an Skripten, Styles oder Daten hochzählen, damit installierte Apps die neue Version laden
-const CACHE_NAME = 'loeschstoff-academy-fzk-v219';
+const CACHE_NAME = 'loeschstoff-academy-fzk-v220';
 // Eigener Cache für PDFs ("Offline speichern" in js/app.js); passt nicht zum Präfix und bleibt bei Updates erhalten
 const PDF_CACHE_NAME = 'loeschstoff-academy-fzk-pdfs-v1';
 // Dateien, die beim Installieren vorab gespeichert werden (neue Dateien hier ergänzen).
@@ -38,7 +38,7 @@ const ASSETS_TO_CACHE = [
   './data/vehicle-lf-g3.js?v=7',
   './data/vehicle-lf-g5.js?v=4',
   './data/vehicle-lf-klappfach-links.js?v=6',
-  './data/vehicle-lf-g2.js?v=8',
+  './data/vehicle-lf-g2.js?v=9',
   './data/vehicle-lf-g4.js?v=6',
   './data/vehicle-lf-g6.js?v=6',
   './data/vehicle-lf-klappfach-rechts.js?v=7',

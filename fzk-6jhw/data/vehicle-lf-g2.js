@@ -108,10 +108,7 @@
           rest: [4.46, 0.83, 0.42, 0, 0, 0], out: [4.5, 0.95, -0.7, 0, -15, 0] },
         { name: 'Scheinwerferbrücke mit 2 Halogenstrahlern', count: 1, model: 'light-bridge-steel',
           info: 'Tragegestell mit zwei Scheinwerfern und ihren Kabeln. Sie kommt auf das Dreibeinstativ und leuchtet die Einsatzstelle von oben aus. Den Strom liefert der Stromerzeuger.',
-          rest: [3.72, 0.82, 0.36, 0, 90, 90], out: [3.75, 1.0, -0.8, 0, 15, 0] },
-        { name: 'Bolzenschneider groß', count: 1, model: 'bolt-cutter-tubes',
-          info: 'Zum Durchtrennen von Ketten, Bügelschlössern und Stäben.',
-          rest: [5.08, 0.7, 0.55, 0, 90, 0], out: [4.6, 1.2, -0.85, 0, 0, 8] }
+          rest: [3.72, 0.82, 0.36, 0, 90, 90], out: [3.75, 1.0, -0.8, 0, 15, 0] }
       ]
     }
   ]
