@@ -33,7 +33,7 @@
       ]
     },
     {
-      id: 'LF-Dach_3', name: 'Auf der Dachbox links', onDoor: true, face: 'A', at: 0.05, opening: [2.25, 6.65, 3.06, 3.3], view: [4.45, 3.4, 2.3, -10, 0.45],
+      id: 'LF-Dach_3', name: 'Auf der Dachbox links', below: 'Dachbox links', onDoor: true, face: 'A', at: 0.05, opening: [2.25, 6.65, 3.06, 3.3], view: [4.45, 3.4, 2.3, -10, 0.45],
       items: [
         { name: 'Steckleiter 4-teilig', count: 1, model: 'section-ladders-4',
           info: 'Vier gleiche Teile, die sich zusammenstecken lassen. Damit kommt man bis in das zweite Obergeschoss.',
@@ -41,7 +41,7 @@
       ]
     },
     {
-      id: 'LF-Dach_4', name: 'Auf der Dachbox rechts', onDoor: true, face: 'A', at: 1.85, opening: [2.4, 8.1, 3.06, 3.4], view: [5.2, 3.5, 2.7, 10, 0.5],
+      id: 'LF-Dach_4', name: 'Auf der Dachbox rechts', below: 'Dachbox rechts', onDoor: true, face: 'A', at: 1.85, opening: [2.4, 8.1, 3.06, 3.4], view: [5.2, 3.5, 2.7, 10, 0.5],
       items: [
         { name: 'Schiebeleiter 3-teilig', count: 1, model: 'extension-ladder-3',
           info: 'Drei Leiterteile, die sich mit einem Seil ausziehen lassen. Die beiden Stützstangen sichern sie gegen Umkippen.',

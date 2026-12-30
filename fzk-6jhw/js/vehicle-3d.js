@@ -17,8 +17,9 @@
     ochre: 0xe0b03c, crate: 0x9aa5af, foil: 0xeef4f8, tire: 0x8c98a4, arrow: 0x5cb8ff
   };
 
-  const SHARP = Math.min(window.devicePixelRatio || 1, 2); // Bildpunkte je CSS-Pixel im Stillstand
-  let motionRatio = SHARP; // in Bewegung; sinkt, wenn das Gerät nicht flüssig zeichnet
+  const SHARP = Math.min(window.devicePixelRatio || 1, 3); // Bildpunkte je CSS-Pixel im Stillstand
+  const COARSE = Math.min(SHARP, 1.5); // so grob darf es in Bewegung höchstens werden, darunter wirkt das Bild verwaschen
+  let motionRatio = Math.min(SHARP, 2); // in Bewegung; sinkt, wenn das Gerät nicht flüssig zeichnet
 
   let threePromise = null;
 
@@ -854,7 +855,7 @@
 
       // Zeichenfläche, Kamera und Licht
       this.renderer = around ? around.stage.renderer : new T.WebGLRenderer({ antialias: true, alpha: true });
-      this.renderer.setPixelRatio(SHARP);
+      if (!around) this.renderer.setPixelRatio(SHARP); // sonst bleibt die Auflösung der laufenden Bühne
       this.canvas = this.renderer.domElement;
       this.canvas.className = 'vehicle-canvas';
       this.canvas.setAttribute('role', 'img');
@@ -912,6 +913,7 @@
       this.paused = true;
       cancelAnimationFrame(this.frame);
       clearTimeout(this.sharpen);
+      this.endFade();
       this.frame = 0;
       this.resizeObserver.disconnect();
       this.input.abort();
@@ -1382,8 +1384,9 @@
       const size = this.renderer.getSize(new this.T.Vector2());
       const same = size.x === w && size.y === h;
       if (same && Math.abs(this.camera.aspect - w / h) < 0.001) return; // Beobachter meldet sich auch ohne Änderung
+      this.endFade();
       if (!same) this.renderer.setSize(w, h, false);
-      this.setRatio(SHARP);
+      this.setRatio(this.renderer.getPixelRatio()); // scharf wird es erst im Stillstand, sonst springt das Bild mitten in der Bewegung
       this.camera.aspect = w / h;
       this.camera.updateProjectionMatrix();
       // Bildausschnitt beibehalten, wenn sich die Höhe der Leiste darunter ändert
@@ -1408,7 +1411,7 @@
       if (ms > 250) return; // Pause, kein langsames Bild
       this.times.push(ms);
       if (this.times.length < 10) return;
-      if (this.times.reduce((sum, v) => sum + v) > 240) motionRatio = Math.max(1, motionRatio - 0.25);
+      if (this.times.reduce((sum, v) => sum + v) > 240) motionRatio = Math.max(COARSE, motionRatio - 0.25);
       this.times = [];
     }
 
@@ -1426,7 +1429,10 @@
       const dt = this.lastTime ? Math.min(0.04, (now - this.lastTime) / 1000) : 1 / 60;
       if (this.lastTime) this.checkSpeed(now - this.lastTime);
       const moving = this.update(dt);
-      if (moving) this.setRatio(motionRatio);
+      if (moving) {
+        this.endFade();
+        this.setRatio(motionRatio);
+      }
       this.renderer.render(this.scene, this.camera);
       this.placeCallouts();
       if (moving && !this.disposed) {
@@ -1434,11 +1440,31 @@
         this.frame = requestAnimationFrame((t) => this.tick(t));
       } else if (this.renderer.getPixelRatio() !== SHARP) {
         // Erst kurz nach dem Stillstand scharf stellen, sonst hakt das Ende der Bewegung
-        this.sharpen = setTimeout(() => {
-          this.setRatio(SHARP);
-          this.renderer.render(this.scene, this.camera);
-        }, 250);
+        this.sharpen = setTimeout(() => this.sharpenImage(), 120);
       }
+    }
+
+    // Zeichnet das ruhende Bild scharf; das gröbere liegt noch darüber und blendet aus, damit nichts springt
+    sharpenImage() {
+      this.endFade();
+      const { canvas } = this;
+      const fade = document.createElement('canvas');
+      fade.className = 'vehicle-fade';
+      fade.setAttribute('aria-hidden', 'true');
+      [fade.width, fade.height] = [canvas.width, canvas.height];
+      this.renderer.render(this.scene, this.camera); // die Kopie gelingt nur direkt nach dem Zeichnen
+      fade.getContext('2d').drawImage(canvas, 0, 0);
+      canvas.after(fade);
+      this.fade = fade;
+      this.setRatio(SHARP);
+      this.renderer.render(this.scene, this.camera);
+      fade.addEventListener('animationend', () => fade.remove());
+    }
+
+    // Entfernt das ausblendende Bild, sobald sich wieder etwas bewegt
+    endFade() {
+      this.fade?.remove();
+      this.fade = null;
     }
 
     // Bewegt Kamera, Klappen und Geräte einen Schritt weiter; false, wenn alles ruht

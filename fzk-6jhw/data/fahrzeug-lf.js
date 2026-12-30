@@ -153,7 +153,7 @@
       outside: true,
       info: 'Der Deckel geht zur Fahrerseite hin auf und nimmt die Steckleiter mit.',
       view: { yaw: 3.3, pitch: 0.75, box: [-0.9, 2.3, 2.7, 3.5, 0.5, 1.3] },
-      planes: [['B', 2.14, 5.18, 2.78, 3.03, 1.83], ['A', 3.45, 6.6, 2.95, 3.08]],
+      planes: [['T', -0.95, 2.25, 0.56, 1.27, 3.1], ['A', 3.4, 6.6, 2.95, 3.4], ['B', 2.09, 5.29, 2.78, 3.4, 1.83]],
       bay: { id: 'LF-Dachbox-links', x: 0, y: 0, z: 0, turn: 0 }
     },
     {
@@ -163,7 +163,7 @@
       outside: true,
       info: 'Der Deckel geht zur Beifahrerseite hin auf und nimmt die Schiebeleiter mit.',
       view: { yaw: -0.15, pitch: 0.75, box: [-0.9, 3.3, 2.7, 3.5, -1.3, -0.5] },
-      planes: [['A', 3.5, 7.6, 2.78, 3.03, 1.83], ['B', 1.05, 5.2, 2.95, 3.08]],
+      planes: [['T', -0.95, 3.3, -1.27, -0.56, 3.1], ['B', 1.04, 5.29, 2.95, 3.4], ['A', 3.4, 7.64, 2.78, 3.4, 1.83]],
       bay: { id: 'LF-Dachbox-rechts', x: 0, y: 0, z: 0, turn: 0 }
     },
     {

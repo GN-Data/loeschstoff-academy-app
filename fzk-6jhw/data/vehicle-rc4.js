@@ -26,6 +26,7 @@
 //   together        true: Die Geräte des Fachs gehören zusammen und kommen auch beim Antippen eines Geräts gemeinsam heraus
 //   detail          Kennung einer eigenen Ansicht (Datei data/vehicle-<kennung>.js mit quiz: false), in der man das Fach abgenommen von allen Seiten ansieht;
 //                   sie steht nur hier und gehört zu keinem Bereich des Fahrzeugs
+//   below           Bereich des Fahrzeugs, der unter dem Fach liegt; ein Knopf führt dorthin
 //   info            kurze Erklärung, entfällt bei Geräten, die sich selbst erklären; infosUnverified: true zeigt den Hinweis „noch nicht fachlich geprüft“
 //   rest / out      Lage im Fach / herausgezogen: [u, v, d, rx, ry, rz], Drehung in Grad
 //   content         { model, out, view } Inhalt eines Sets, nur auf der Seite A. Er erscheint, wenn das Gerät allein herausgefahren ist:

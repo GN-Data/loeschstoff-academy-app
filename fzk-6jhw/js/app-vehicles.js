@@ -301,6 +301,11 @@ class VehicleTrainer {
       item: () => this.toggleItem(...value.split(':')),
       shut: () => this.shutCompartment(),
       detail: () => this.openDetail(value),
+      below: () => {
+        const { app } = this;
+        this.act('back');
+        app.vehicleTrainer.act('pick', value);
+      },
       zoom: () => { this.zoom = value || null; },
       theme: () => this.app.setTheme(this.isDark() ? 'light' : 'dark'),
       ghost: () => { this.ghost = !this.ghost; },
@@ -747,10 +752,11 @@ class VehicleTrainer {
     `;
   }
 
-  // Knopf zur eigenen Ansicht, wenn sich das Fach abnehmen und einzeln ansehen lässt
-  detailButton(comp) {
-    if (!comp.detail) return '';
-    return `<button type="button" class="btn btn-primary btn-block vehicle-enter" data-act="detail" data-value="${comp.detail}">🔍 ${this.app.escapeHtml(vehicleUnit(comp.detail).title)} abnehmen und ansehen</button>`;
+  // Knopf zur eigenen Ansicht, wenn sich das Fach abnehmen und einzeln ansehen lässt, oder zum Bereich darunter
+  detailButton({ detail, below }) {
+    if (!detail && !(below && this.from)) return '';
+    const [act, value, text] = detail ? ['detail', detail, `${vehicleUnit(detail).title} abnehmen und ansehen`] : ['below', below, `${below} öffnen`];
+    return `<button type="button" class="btn btn-primary btn-block vehicle-enter" data-act="${act}" data-value="${value}">🔍 ${this.app.escapeHtml(text)}</button>`;
   }
 
   // Beladung: je Fach eine Karte; ist ein Fach offen, steht dort nur dessen Karte
