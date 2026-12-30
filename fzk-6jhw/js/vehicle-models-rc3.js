@@ -39,8 +39,8 @@
     return b.merge(part, p, r);
   }
 
-  // Gelber Kanister mit Griffloch, eingeprägtem Kreuz, Verschluss und orangem Aufkleber, 0,4 × 0,37 × 0,16 m
-  function binderCan(b, p) {
+  // Gelber Kanister mit Griffloch, eingeprägtem Kreuz und Verschluss, 0,4 × 0,37 × 0,16 m; Ölbinder trägt orange, Chemikalienbinder weiße Aufkleber
+  function binderCan(b, p, { turn = 0, chemical = false } = {}) {
     const { T } = b;
     const part = b.empty();
     const outline = [[-0.17, -0.185], [0.17, -0.185], [0.2, -0.155], [0.2, 0.09], [0.165, 0.145], [0.1, 0.15], [0.085, 0.175], [-0.165, 0.175], [-0.2, 0.14], [-0.2, -0.155]];
@@ -53,8 +53,8 @@
       part.box(0.13, 0.055, 0.005, CAN_DARK, [0, -0.045, z]);
     }
     part.cyl(0.03, 0.045, CAN_DARK, [0.155, 0.165, 0], [-90, 28, 0]).ring(0.018, 0.004, CAN_DARK, [0.172, 0.195, 0], [0, 0, 0]);
-    for (const x of [-1, 1]) part.box(0.004, 0.17, 0.09, COLORS.orange, [x * 0.209, -0.055, 0]);
-    b.merge(part, p, [0, 0, 0]);
+    for (const x of [-1, 1]) part.box(0.004, chemical ? 0.022 : 0.17, chemical ? 0.12 : 0.09, chemical ? COLORS.white : COLORS.orange, [x * 0.209, chemical ? 0.05 : -0.055, 0]);
+    b.merge(part, p, [0, turn, 0]);
   }
 
   // Stiel von oben nach unten; im Vorschaubild kurz, damit der Kopf groß genug zu sehen ist
@@ -157,6 +157,12 @@
     b.merge(part, p, [0, 0, 0]);
   }
 
+  // Zwei Faltsignale in roter Hülle bei ±x; im Vorschaubild ein aufgestelltes und eines in der Hülle
+  function signPair(b, x, preview) {
+    if (preview) openSign(b);
+    for (const at of preview ? [0.58] : [-x, x]) foldedSign(b, at);
+  }
+
   window.Vehicle3D.addModels({
     // Vier Kanister Ölbindemittel hintereinander
     'binder-cans-row'(b) {
@@ -166,6 +172,11 @@
     // Zwei Kanister Ölbindemittel übereinander
     'binder-cans-stack'(b) {
       for (const y of [-0.195, 0.195]) binderCan(b, [0, y, 0]);
+    },
+
+    // Zwei Kanister Chemikalienbinder nebeneinander, Verschluss hinten
+    'binder-cans'(b) {
+      for (const x of [-0.09, 0.09]) binderCan(b, [x, 0, 0], { turn: 90, chemical: true });
     },
 
     // Viereckiges Paket aus weißem Vlies, Lage auf Lage
@@ -271,13 +282,9 @@
       for (const side of [-1, 1]) sideBrush(b, preview ? [side * 0.135, 0, 0] : [0, side * 0.027, 0]);
     },
 
-    // Zwei Faltsignale in roter Hülle; im Vorschaubild ein aufgestelltes und eines in der Hülle
-    'folding-signs'(b, preview = false) {
-      if (preview) {
-        openSign(b);
-        foldedSign(b, 0.58);
-      } else for (const x of [-0.27, 0.27]) foldedSign(b, x);
-    },
+    // Zwei Faltsignale, am RC3 mit Abstand, im G2 dicht nebeneinander
+    'folding-signs': (b, preview) => signPair(b, 0.27, preview),
+    'folded-signs': (b, preview) => signPair(b, 0.064, preview),
 
     // Drei verzinkte Auffangwannen, umgedreht gestapelt; im Vorschaubild mit der Öffnung nach oben
     'drip-trays'(b, preview = false) {

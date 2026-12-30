@@ -11,6 +11,7 @@
   const BAG_DARK = 0x9c1822;
   const NEON = 0xe2ec2f;
   const AMBER = 0xffa51e;
+  const RIM = 0xe2491b; // Rahmen der Warnblitzleuchte
   const RED = 0xd8281f;
   const ORANGE = 0xf0602a; // Gurte
   const TAG = 0xffc91c;
@@ -53,13 +54,51 @@
     b.merge(part, [x, y, z], [0, turn, 0]);
   }
 
-  // Warnblitzleuchte: rotes Gehäuse hinten, gelbe Scheibe mit Drahtbügel vorn
+  // Warnblitzleuchte, stehend: gelbe Riffelscheibe im roten Rahmen mit Drahtbügel, darunter das rot-schwarze Gehäuse;
+  // legs klappt die beiden Standfüße aus
+  function standingLight(b, legs) {
+    // Gehäuse: roter Deckel mit schräger Fuge, darunter der schwarze Akkukasten
+    const seam = [[-0.075, -0.136], [0.034, -0.106], [0.089, -0.099]];
+    const top = [[0.088, -0.083], [0.079, -0.059], [0.062, -0.042], [0.036, -0.033], [-0.029, -0.035], [-0.06, -0.046], [-0.072, -0.06]];
+    plate(b, rounded([[-0.072, -0.158], [0.086, -0.158], [0.086, -0.098], [0.034, -0.104], [-0.072, -0.134]], 0.006), 0.074, COLORS.black);
+    plate(b, [...seam, ...top], 0.074, RED);
+    plate(b, [[-0.066, -0.128], [0.03, -0.101], [0.03, -0.043], [-0.026, -0.043], [-0.054, -0.052], [-0.066, -0.066]], 0.08, RED);
+    plate(b, [...seam, [0.09, -0.093], [0.034, -0.1], [-0.076, -0.13]], 0.084, RED);
+    plate(b, [[-0.074, -0.158], [0.088, -0.158], [0.088, -0.153], [-0.074, -0.153]], 0.08, COLORS.black);
+    // Schalter, Griffmulde und Taster
+    b.box(0.02, 0.007, 0.03, COLORS.black, [0.071, -0.047, 0], [0, 0, -45]).box(0.024, 0.006, 0.034, COLORS.black, [-0.049, -0.041, 0], [0, 0, 20]);
+    // Rahmen mit Hals und Gelenk
+    b.cyl(0.088, 0.034, RIM, [0, 0.05, 0], undefined, { seg: 48 });
+    b.box(0.056, 0.016, 0.05, RIM, [0.002, -0.032, 0]).box(0.028, 0.016, 0.022, AMBER, [0, 0.144, 0]);
+    for (const x of [-0.007, 0, 0.007]) b.box(0.003, 0.017, 0.024, RIM, [x, 0.144, 0]);
+    b.tube(rounded([[-0.013, 0.146], [-0.044, 0.163], [-0.042, 0.178], [0.042, 0.178], [0.044, 0.163], [0.013, 0.146]], 0.004).map(([x, y]) => [x, y, 0]), 0.003, COLORS.steel, true);
+    // Scheibe auf beiden Seiten gewölbt
+    const [radius, bulge] = [0.087, 0.031]; // der Rand steckt im Rahmen
+    b.add(new b.T.SphereGeometry(radius, 40, 20).scale(1, 1, bulge / radius), AMBER, [0, 0.05, 0], undefined, false);
+    const face = (r) => bulge * Math.sqrt(1 - (r / radius) ** 2);
+    for (const s of [-1, 1]) {
+      // Riffel, abwechselnd dunkel und hell
+      for (let i = 0; i < 8; i++) b.ring(0.021 + i * 0.007, 0.001, i % 2 ? 0xffe08a : 0xc9720a, [0, 0.05, s * face(0.021 + i * 0.007)]);
+      b.ring(0.077, 0.002, 0xffc33d, [0, 0.05, s * 0.018]).ring(0.086, 0.002, RIM, [0, 0.05, s * 0.017]);
+      // Leuchtmittel hinter der Mitte
+      b.add(new b.T.BoxGeometry(0.024, 0.024, 0.003), 0xe88a12, [0, 0.05, s * (face(0) - 0.001)], undefined, false).cyl(0.008, 0.003, 0xb85a08, [0, 0.05, s * face(0)], undefined, { seg: 20 }).cyl(0.004, 0.004, 0xfff0b8, [0, 0.05, s * (face(0) + 0.001)]);
+      for (const angle of [90, 217, 323]) b.cyl(0.004, 0.004, COLORS.steel, [0.082 * Math.cos(angle * DEG), 0.05 + 0.082 * Math.sin(angle * DEG), s * 0.019]);
+      b.cyl(0.005, 0.006, COLORS.black, [0.016, -0.052, s * 0.041]).cyl(0.002, 0.002, COLORS.steel, [0.016, -0.052, s * 0.045]);
+      b.decal(0.08, 0.012, lettering('FEUERWEHR', '#1B2430', '700'), [-0.019, -0.083, s * 0.041], [0, s > 0 ? 0 : 180, 0]);
+    }
+    if (!legs) return;
+    for (const s of [-1, 1]) {
+      const leg = b.empty();
+      leg.box(0.074, 0.011, 0.016, COLORS.black, [0.037, -0.012, 0], [0, 0, -16]).cyl(0.011, 0.016, COLORS.black, [0.074, -0.026, 0], [90, 0, 0]).cyl(0.013, 0.008, COLORS.black, [0, -0.002, 0], [90, 0, 0]);
+      b.merge(leg, [0.007 + s * 0.05, -0.16, 0], [0, s > 0 ? -30 : 210, 0]);
+    }
+  }
+
+  // Warnblitzleuchte liegend, Scheibe nach vorn (+z) und hochkant in der Ladehalterung
   function flashLight(b, x) {
-    b.box(0.066, 0.09, 0.13, RED, [x, 0, -0.075]).box(0.056, 0.105, 0.09, RED, [x, 0, -0.06]).box(0.07, 0.07, 0.03, COLORS.black, [x, 0, -0.145]).box(0.022, 0.006, 0.022, COLORS.black, [x, 0.055, -0.045]);
-    b.add(new b.T.SphereGeometry(0.088, 28, 16).scale(0.4, 1, 1), AMBER, [x, 0, 0.07], undefined, false);
-    for (const r of [0.028, 0.05, 0.07]) for (const s of [-1, 1]) b.ring(r, 0.0022, 0xffd27a, [x + s * 0.035 * Math.sqrt(1 - (r / 0.088) ** 2), 0, 0.07], [0, 90, 0]);
-    b.ring(0.089, 0.003, 0xd98407, [x, 0, 0.07], [0, 90, 0]);
-    b.tube([[x - 0.026, -0.05, 0.11], [x - 0.02, -0.02, 0.165], [x, 0.0, 0.178], [x + 0.02, -0.02, 0.165], [x + 0.026, -0.05, 0.11]], 0.0035, COLORS.steel);
+    const light = b.empty();
+    standingLight(light, false);
+    b.merge(light, [x, 0, 0], [90, 90, 0]);
   }
 
   // Anhänger mit Kennung, leer
@@ -199,12 +238,21 @@
     b.merge(part, [x, y, z], [-90, turn, 0]);
   }
 
-  // Weißer Karton mit gelb-schwarzem Band
-  function tapeCarton(b, x, turn) {
-    const part = b.empty();
-    part.box(0.13, 0.08, 0.16, COLORS.white, [0, 0, 0]).line([-0.065, 0.041, 0], [0.065, 0.041, 0], COLORS.grey);
-    part.box(0.05, 0.004, 0.09, COLORS.yellow, [0.02, 0.043, 0.05], [6, 12, 0]).box(0.05, 0.005, 0.02, COLORS.black, [0.02, 0.044, 0.05], [6, 12, 0]);
-    b.merge(part, [x, 0, 0], [0, turn, 0]);
+  // Karton mit Einmalhandschuhen, liegt entlang z, Mitte in Höhe y; open zeigt den Handschuh in der Öffnung
+  function gloveCarton(b, y = 0, open = true) {
+    b.box(0.12, 0.07, 0.24, COLORS.white, [0, y, 0]).box(0.121, 0.012, 0.1, 0x2b4aa8, [0, y - 0.015, 0.04]).box(0.08, 0.012, 0.003, 0x2b4aa8, [0, y + 0.01, 0.121]);
+    if (!open) return;
+    b.box(0.05, 0.003, 0.11, 0x2b4aa8, [0, y + 0.036, -0.03]);
+    cloth(b, [0.045, 0.03, 0.07], 0x5a72d8, [0, y + 0.045, -0.03]);
+  }
+
+  // Wolldecke mit hellen Streifen, einmal umgeschlagen
+  function woolBlanket(b, x, y) {
+    for (const q of [-0.019, 0.017]) {
+      const size = [0.47, 0.044, 0.3];
+      cloth(b, size, WOOL, [x, y + q, 0]);
+      for (const [from, to] of [[-0.62, -0.52], [0.1, 0.16], [0.56, 0.66]]) cloth(b, size, COLORS.foil, [x, y + q, 0], { from, to });
+    }
   }
 
   // Schlüssel für Überflurhydranten: links Ring mit Sechskant, dann Dreikant, Hakenbogen für die Kupplungen und Hebel mit Dreikantrohr
@@ -230,7 +278,7 @@
     b.cyl(0.013, 0.07, COLORS.grey, [0.063, 0.003, 0], undefined, { seg: 18 });
   }
 
-  Object.assign(window.Vehicle3D.kit, { band, ropeBag, flashLight }); // auch für js/vehicle-models-kabine.js und js/vehicle-models-hab.js
+  Object.assign(window.Vehicle3D.kit, { band, ropeBag, standingLight, flashLight }); // auch für js/vehicle-models-kabine.js und js/vehicle-models-hab.js
 
   window.Vehicle3D.addModels({
     // Ausbau im Heck: Ablage aus Riffelblech, darauf das Gestell aus Aluprofilen, unten Boden mit Seitenkästen und fest verbaute Halter.
@@ -413,20 +461,12 @@
       }
     },
 
-    // Zwei weiße Kartons mit gelb-schwarzem Absperrband
-    'barrier-tape-cartons'(b) {
-      tapeCarton(b, -0.085, 6);
-      tapeCarton(b, 0.085, -14);
+    // Zwei oder drei Wolldecken übereinander
+    'wool-blankets-2'(b) {
+      for (const [y, x] of [[-0.038, 0], [0.038, 0.01]]) woolBlanket(b, x, y);
     },
-
-    // Drei Wolldecken übereinander, mit hellen Streifen
     'wool-blankets-3'(b) {
-      for (const [i, x] of [[-1, 0], [0, 0.01], [1, -0.006]]) for (const q of [-0.019, 0.017]) {
-        const size = [0.47, 0.044, 0.3];
-        const y = i * 0.076 + q;
-        cloth(b, size, WOOL, [x, y, 0]);
-        for (const [from, to] of [[-0.62, -0.52], [0.1, 0.16], [0.56, 0.66]]) cloth(b, size, COLORS.foil, [x, y, 0], { from, to });
-      }
+      for (const [y, x] of [[-0.076, 0], [0, 0.01], [0.076, -0.006]]) woolBlanket(b, x, y);
     },
 
     // Zwei Warndreiecke in ihren roten Kunststoffhüllen, hochkant; im Vorschaubild eine Hülle
@@ -462,13 +502,24 @@
 
     // Zwei Warnblitzleuchten nebeneinander; im Vorschaubild eine
     'warning-lights-2'(b, preview = false) {
-      for (const x of preview ? [0] : [-0.065, 0.065]) flashLight(b, x);
+      if (preview) standingLight(b, true);
+      else for (const x of [-0.065, 0.065]) flashLight(b, x);
+    },
+
+    // Vier Warnblitzleuchten flach übereinander, Leuchte nach -x; im Vorschaubild eine
+    'flash-lights'(b, preview = false) {
+      if (preview) return standingLight(b, true);
+      const light = b.empty();
+      flashLight(light, 0);
+      for (let i = 0; i < 4; i++) b.merge(light, [0.02, (i - 1.5) * 0.125, 0], [0, -90, 90]);
     },
 
     // Karton mit Einmalhandschuhen, liegt entlang z
-    'glove-carton'(b) {
-      b.box(0.12, 0.07, 0.24, COLORS.white, [0, 0, 0]).box(0.05, 0.003, 0.11, 0x2b4aa8, [0, 0.036, -0.03]).box(0.121, 0.012, 0.1, 0x2b4aa8, [0, -0.015, 0.04]).box(0.08, 0.012, 0.003, 0x2b4aa8, [0, 0.01, 0.121]);
-      cloth(b, [0.045, 0.03, 0.07], 0x5a72d8, [0, 0.045, -0.03]);
+    'glove-carton': (b) => gloveCarton(b),
+
+    // Vier Kartons mit Einmalhandschuhen übereinander, der oberste ist offen
+    'disposable-gloves'(b) {
+      for (let i = 0; i < 4; i++) gloveCarton(b, (i - 1.5) * 0.071, i === 3);
     },
 
     // Zwei Atemschutzgeräte nebeneinander; im Vorschaubild eines

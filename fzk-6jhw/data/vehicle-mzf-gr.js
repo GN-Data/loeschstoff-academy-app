@@ -66,8 +66,8 @@
         { name: 'Absperrband rot-weiß', count: 4, model: 'barrier-tape-red-white',
           info: 'Kennzeichnet den Gefahrenbereich, damit ihn niemand unbeabsichtigt betritt. Zwei der Rollen stecken auf einem blauen Abroller.',
           rest: [0.38, 0.89, 0.92, 0, 0, 0], out: [0.26, 1.14, -0.45, 50, 10, 0] },
-        { name: 'Absperrband gelb-schwarz', count: 2, model: 'barrier-tape-cartons',
-          info: 'Kennzeichnet einen Gefahrenbereich. Beide Rollen liegen in weißen Kartons.',
+        { name: 'Absperrband gelb-schwarz', count: 2, model: 'barrier-tapes-2',
+          info: 'Kennzeichnet den Gefahrenbereich, damit ihn niemand unbeabsichtigt betritt.',
           rest: [0.65, 0.86, 0.9, 0, 90, 0], out: [0.72, 1.14, -0.45, 35, 10, 0] }
       ]
     },
@@ -98,7 +98,7 @@
           rest: [0.11, 0.47, 0.72, 70, 0, 0], out: [0.03, 0.45, -0.5, 0, 15, 0] },
         { name: 'Warnblitzleuchte LED „Feuerwehr“', count: 2, model: 'warning-lights-2',
           info: 'Gelbe Blitzleuchte zum Absichern der Einsatzstelle im Verkehr. Im Fahrzeug steckt sie in ihrer Ladehalterung.',
-          rest: [0.11, 0.16, 0.42, 0, 0, 0], out: [0.42, 0.68, -0.5, 15, 50, 0] },
+          rest: [0.11, 0.16, 0.42, 0, 0, 0], out: [0.42, 0.68, -0.5, -90, 0, 50] },
         { name: 'Einmalschutzhandschuhe', count: 1, model: 'glove-carton',
           info: 'Dünne Schutzhandschuhe für die Versorgung von Verletzten. Nach einmaligem Gebrauch wegwerfen.',
           rest: [0.1, 0.066, 0.2, 0, 0, 0], out: [0.44, 0.3, -0.5, 35, 30, 0] }

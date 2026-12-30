@@ -7,7 +7,6 @@
   const BLUE = 0x2458c9;
   const SHEET_BLUE = 0x2f9be0;
   const GLOVE_GREEN = 0x2f5a48;
-  const NEON = 0xf2ee3a; // Gelb der Kanister
   const SUIT_ORANGE = 0xe9573a;
   const WOOD = 0xc98f4e;
 
@@ -18,6 +17,13 @@
       b.cyl(radius * 0.56, 0.003, core, [x + side * width / 2, 0, z], [0, 90, 0], { seg: 28 });
       b.cyl(radius * 0.48, 0.004, COLORS.black, [x + side * width / 2, 0, z], [0, 90, 0], { seg: 28 });
     }
+  }
+
+  // Rolle gelb-schwarzes Absperrband, Achse quer (x), das Ende hängt lose
+  function barrierTape(b) {
+    tapeRoll(b, 0.064, 0.075, COLORS.black, COLORS.yellow, 0, 0);
+    for (const x of [-0.034, 0.034]) b.cyl(0.0648, 0.008, COLORS.yellow, [x, 0, 0], [0, 90, 0], { seg: 36 });
+    b.box(0.075, 0.003, 0.05, COLORS.yellow, [0, -0.052, 0.063], [14, 0, 0]).box(0.03, 0.004, 0.051, COLORS.black, [0.01, -0.051, 0.063], [14, 0, 0]);
   }
 
   // Gummistiefel, Spitze nach +z, Höhe 0,31 m
@@ -36,10 +42,10 @@
     b.cyl(0.011, 0.07, GLOVE_GREEN, [x + thumb * 0.048, 0.045, z + 0.004], [90, thumb * 35, 0], { seg: 10 });
   }
 
-  // Absperrstange mit Öse links und Haken rechts, Spitze unten, Länge 1,24 m
-  function stake(b, x, z, thick = 1) {
+  // Absperrstange mit Öse links und Haken rechts, Spitze unten; low ist das untere Ende
+  function stake(b, x, z, thick = 1, low = -0.58) {
     const red = COLORS.red;
-    b.cyl(0.007 * thick, 1.2, red, [x, 0.02, z], [90, 0, 0], { seg: 8 }).cyl(0.001, 0.05, red, [x, -0.6, z], [90, 0, 0], { seg: 8, front: 0.007 * thick });
+    b.cyl(0.007 * thick, 0.62 - low, red, [x, (0.62 + low) / 2, z], [90, 0, 0], { seg: 8 }).cyl(0.001, 0.05, red, [x, low - 0.02, z], [90, 0, 0], { seg: 8, front: 0.007 * thick });
     b.tube([[x, 0.61, z], [x - 0.045, 0.61, z], [x - 0.05, 0.6, z], [x - 0.05, 0.36, z], [x - 0.045, 0.35, z], [x, 0.35, z]], 0.005 * thick, red);
     b.tube([[x, 0.6, z], [x + 0.045, 0.6, z], [x + 0.05, 0.59, z], [x + 0.05, 0.51, z], [x + 0.038, 0.49, z], [x + 0.022, 0.5, z], [x + 0.02, 0.52, z]], 0.005 * thick, red);
   }
@@ -76,17 +82,6 @@
       stack.merge(b, [0, 0, preview ? 0 : 0.095], [0, 0, 0]);
     },
 
-    // Vier Packungen Einmalhandschuhe übereinander, eine Farbe je Größe
-    'disposable-gloves'(b) {
-      [COLORS.arrow, COLORS.ochre, COLORS.red, BLUE].forEach((color, i) => {
-        const y = (i - 1.5) * 0.071;
-        b.box(0.24, 0.068, 0.12, COLORS.white, [0, y, 0]);
-        b.box(0.06, 0.05, 0.003, color, [-0.08, y, 0.061]).box(0.1, 0.012, 0.003, color, [0.03, y + 0.012, 0.061]);
-      });
-      // Öffnung der obersten Packung mit herausschauendem Handschuh
-      b.box(0.12, 0.003, 0.045, COLORS.grey, [0, 0.142, 0]).box(0.06, 0.02, 0.02, SHEET_BLUE, [0, 0.15, 0], [0, 15, 12]);
-    },
-
     // Schlosserhammer: schwarzer Kopf mit Finne, Holzstiel mit schwarzem Griff
     hammer(b) {
       b.box(0.055, 0.036, 0.036, COLORS.black, [0.028, 0.13, 0]).box(0.02, 0.04, 0.04, COLORS.black, [0.062, 0.13, 0]);
@@ -97,10 +92,15 @@
     },
 
     // Rolle gelb-schwarzes Absperrband, das Ende hängt lose
-    'barrier-tape'(b) {
-      tapeRoll(b, 0.064, 0.075, COLORS.black, COLORS.yellow, 0, 0);
-      for (const x of [-0.034, 0.034]) b.cyl(0.0648, 0.008, COLORS.yellow, [x, 0, 0], [0, 90, 0], { seg: 36 });
-      b.box(0.075, 0.003, 0.05, COLORS.yellow, [0, -0.052, 0.063], [14, 0, 0]).box(0.03, 0.004, 0.051, COLORS.black, [0.01, -0.051, 0.063], [14, 0, 0]);
+    'barrier-tape': (b) => barrierTape(b),
+
+    // Zwei Rollen gelb-schwarzes Absperrband nebeneinander
+    'barrier-tapes-2'(b) {
+      for (const [x, turn] of [[-0.085, 6], [0.085, -14]]) {
+        const roll = b.empty();
+        barrierTape(roll);
+        b.merge(roll, [x, 0, 0], [0, turn, 0]);
+      }
     },
 
     // Vier Paar schwarze Gummistiefel nebeneinander; im Vorschaubild ein Paar
@@ -126,18 +126,6 @@
         const x = side * 0.066 + z * 0.9;
         b.tube([[x, -0.17, z], [x, 0, z], [x, 0.2, z], [x + 0.008, 0.23, z], [x + 0.035, 0.238, z], [x + 0.07, 0.228, z]], 0.008, COLORS.black);
         b.tube([[x, -0.17, z], [x - 0.035, -0.173, z], [x - 0.054, -0.2, z], [x - 0.035, -0.228, z], [x + 0.035, -0.228, z], [x + 0.054, -0.2, z], [x + 0.035, -0.173, z]], 0.009, COLORS.black, true);
-      }
-    },
-
-    // Zwei gelbe Kanister mit Griff in Längsrichtung und Schraubdeckel hinten
-    'binder-cans'(b) {
-      for (const x of [-0.09, 0.09]) {
-        b.box(0.16, 0.26, 0.36, NEON, [x, -0.04, 0]);
-        b.box(0.14, 0.06, 0.1, NEON, [x, 0.115, 0.12]).box(0.14, 0.05, 0.09, NEON, [x, 0.11, -0.12]);
-        b.box(0.035, 0.028, 0.18, NEON, [x, 0.138, 0.01]);
-        b.cyl(0.036, 0.04, COLORS.yellow, [x, 0.145, -0.145], [-65, 0, 0], { seg: 10 }).cyl(0.014, 0.02, COLORS.yellow, [x, 0.165, -0.16], [-65, 0, 0], { seg: 10 });
-        b.box(0.12, 0.02, 0.003, COLORS.white, [x, 0.035, 0.181]);
-        for (const side of [-1, 1]) b.box(0.003, 0.12, 0.14, COLORS.yellow, [x + side * 0.0805, -0.06, 0]);
       }
     },
 
@@ -224,6 +212,16 @@
       if (preview) for (const x of [-0.16, 0, 0.16]) stake(b, x, 0, 1.6);
       else for (let i = 0; i < 10; i++) {
         stake(b, ((i % 5) - 2) * 0.026 + (i < 5 ? 0 : 0.01), i < 5 ? 0.01 : -0.01);
+      }
+    },
+
+    // Sieben kürzere Absperrstangen, zum Platzsparen hochkant gedreht; im Vorschaubild drei
+    'barrier-stakes-7'(b, preview = false) {
+      if (preview) { for (const x of [-0.16, 0, 0.16]) stake(b, x, 0, 1.6, -0.38); return; }
+      for (let i = 0; i < 7; i++) {
+        const part = b.empty();
+        stake(part, 0, 0, 1.4, -0.38);
+        b.merge(part, [(i - 3) * 0.024, -0.1, 0], [0, 65, 0]);
       }
     }
   });

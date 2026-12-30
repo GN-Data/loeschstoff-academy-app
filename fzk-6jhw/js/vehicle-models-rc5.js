@@ -11,12 +11,12 @@
   const BLUE = 0x2f78c4;
 
   // Zusammengeklapptes Stativ mit Teller unten und Steckzapfen oben, Höhe 1,02 m
-  function foldedTripod(b, x) {
+  function foldedTripod(b, x, color) {
     b.cyl(0.075, 0.012, COLORS.steel, [x, -0.5, 0], [90, 0, 0], { seg: 3 });
     for (const angle of [90, 210, 330]) {
       const dx = Math.cos(angle * DEG) * 0.046;
       const dz = Math.sin(angle * DEG) * 0.046;
-      b.cyl(0.015, 0.78, LEG, [x + dx, -0.05, dz], [90, 0, 0], { seg: 14 });
+      b.cyl(0.015, 0.78, color, [x + dx, -0.05, dz], [90, 0, 0], { seg: 14 });
       b.cyl(0.019, 0.05, COLORS.black, [x + dx, -0.46, dz], [90, 0, 0], { seg: 14 });
     }
     b.cyl(0.012, 0.9, COLORS.steel, [x, -0.05, 0], [90, 0, 0], { seg: 12 });
@@ -27,11 +27,11 @@
   }
 
   // Aufgestelltes Stativ, nur für das Vorschaubild
-  function openTripod(b) {
+  function openTripod(b, color) {
     for (const angle of [90, 210, 330]) {
       const dx = Math.cos(angle * DEG);
       const dz = Math.sin(angle * DEG);
-      b.tube([[dx * 0.05, 0.3, dz * 0.05], [dx * 0.19, -0.1, dz * 0.19], [dx * 0.33, -0.5, dz * 0.33]], 0.016, LEG);
+      b.tube([[dx * 0.05, 0.3, dz * 0.05], [dx * 0.19, -0.1, dz * 0.19], [dx * 0.33, -0.5, dz * 0.33]], 0.016, color);
       b.tube([[0, -0.25, 0], [dx * 0.12, -0.25, dz * 0.12], [dx * 0.24, -0.25, dz * 0.24]], 0.007, COLORS.steel);
       b.cyl(0.024, 0.05, COLORS.black, [dx * 0.335, -0.51, dz * 0.335], [90, 0, 0], { seg: 12 });
     }
@@ -135,8 +135,14 @@
 
     // Zwei Dreibeinstative mit orangen Beinen; im Vorschaubild ein aufgestelltes
     tripods(b, preview = false) {
-      if (preview) openTripod(b);
-      else for (const x of [-0.095, 0.095]) foldedTripod(b, x);
+      if (preview) openTripod(b, LEG);
+      else for (const x of [-0.095, 0.095]) foldedTripod(b, x, LEG);
+    },
+
+    // Dasselbe Stativ einzeln mit gelben Beinen
+    'tripod-single'(b, preview = false) {
+      if (preview) openTripod(b, COLORS.yellow);
+      else foldedTripod(b, 0, COLORS.yellow);
     },
 
     // 360-Grad-Beleuchtung: klarer Zylinder mit gelben Streifen und schwarzen Kappen

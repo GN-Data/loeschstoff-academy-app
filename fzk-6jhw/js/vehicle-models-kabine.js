@@ -17,7 +17,6 @@
   const PLATE = 0x47505c; // Trageplatte der Atemschutzgeräte
   const NAVY = 0x26324a;
   const BLUE = 0x2f86d6; // Handrad der Atemluftflasche
-  const WOOL = 0x8b8279;
   const REFLEX = 0xe9f2a0;
   const REFLEX_NEON = 0xe2ec2f; // Leuchtstreifen und Schnallen der Leinenbeutel
   const BRASS = 0xe0c98a; // helle Ringe am Leinenbeutel
@@ -497,17 +496,6 @@
     'warning-triangle-case'(b) {
       b.box(0.36, 0.14, 0.06, 0xe5b81c, [0, 0, 0]).box(0.38, 0.12, 0.05, 0xe5b81c, [0, 0, 0]).box(0.385, 0.01, 0.066, COLORS.ochre, [0, 0.02, 0]);
       b.box(0.2, 0.05, 0.004, COLORS.ochre, [-0.03, -0.025, 0.032]);
-    },
-
-    // Zwei Wolldecken, graubraun mit hellen Streifen, je einmal umgeschlagen
-    'wool-blankets-2'(b) {
-      for (const [y, x] of [[-0.05, 0], [0.05, 0.012]]) {
-        for (const q of [-0.024, 0.022]) {
-          const size = [0.39 - Math.abs(q) * 0.3, 0.056, 0.33];
-          cloth(b, size, WOOL, [x, y + q, 0]);
-          for (const [from, to] of [[-0.62, -0.52], [0, 0.04], [0.1, 0.16], [0.22, 0.26], [0.56, 0.66]]) cloth(b, size, COLORS.foil, [x, y + q, 0], { from, to });
-        }
-      }
     }
   });
 })();

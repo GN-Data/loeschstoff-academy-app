@@ -7,11 +7,11 @@
   const BLUE = 0x2467bd;
   const TARP = 0xf7bd12; // Gelb der Plane
   const TARP_DARK = 0xd99f0c;
-  const HOSE = 0xf3f0e6;
   const PUMP = 0xb9c1c7;
   const OLIVE = 0x5d6b50;
   const OLIVE_DARK = 0x46523d;
   const BAG = 0xb4552f;
+  const BAG_DARK = 0x8a3c20;
   const ZINC = 0xbcc7cf;
   const CORD = 0x5d5a58; // Grau des gerippten Saugschlauchs
 
@@ -22,22 +22,6 @@
     part.ring(r * 0.68, r * 0.09, COLORS.alu, [0, 0, 0.017]);
     for (const side of [-1, 1]) part.box(r * 0.55, r * 0.26, 0.022, COLORS.steel, [0, side * r * 0.86, 0.022]);
     b.merge(part, p, turn);
-  }
-
-  // Flachliegende Schlauchrolle: Windungen als Ringe um die Hochachse
-  function hoseRoll(b, r, h, p) {
-    b.cyl(r, h, HOSE, p, [90, 0, 0], { seg: 36 }).cyl(0.035, 0.004, COLORS.grey, [p[0], p[1] + h / 2 + 0.001, p[2]], [90, 0, 0]);
-    for (let q = 0.055; q < r; q += 0.024) b.ring(q, 0.0035, 0xcfc9ba, [p[0], p[1] + h / 2, p[2]], [90, 0, 0]);
-  }
-
-  // Zwei gleiche Schlauchrollen nebeneinander, je eine Kupplung mit kurzem Schlauchstück bei [±x, z]
-  function hosePair(b, r, h, couplingRadius, [x, z]) {
-    for (const side of [-1, 1]) {
-      hoseRoll(b, r, h, [side * (r + 0.005), 0, 0]);
-      const y = couplingRadius - h / 2;
-      b.tube([[side * (r + 0.005 + (x > r ? 0.08 : -0.03)), 0, r * 0.75], [side * x, y, z - 0.03]], h * 0.35, HOSE);
-      coupling(b, couplingRadius, [side * x, y, z]);
-    }
   }
 
   // Ein Wasserabzieher, Lippe unten, Höhe 1,5 m: schwarz mit breiter Gummilippe oder weiß mit blauen Griffen
@@ -54,21 +38,60 @@
     b.add(new b.T.CylinderGeometry(r1, r0, h, 28).scale(1, 1, flat), color, p);
   }
 
-  // Beutel aus rotbraunem Stoff mit roter Leine und Karabiner, Höhe 0,2 m
+  // Weicher Stoffbeutel um die Hochachse; rows sind Querschnitte [Höhe, halbe Breite, halbe Tiefe, Faltentiefe, Welle in der Höhe]
+  function pouch(b, rows, color) {
+    const [sides, steps, positions, index] = [48, 5, [], []];
+    const curve = (k, t) => { // glatter Übergang zwischen den Querschnitten
+      const at = (i) => rows[Math.min(rows.length - 1, Math.max(0, i))][k];
+      const [i, u] = [Math.floor(t), t % 1];
+      const [p, q, m, n] = [at(i), at(i + 1), (at(i + 1) - at(i - 1)) / 2, (at(i + 2) - at(i)) / 2];
+      return p + u * m + u * u * (3 * (q - p) - 2 * m - n) + u * u * u * (2 * (p - q) + m + n);
+    };
+    const last = (rows.length - 1) * steps;
+    for (let i = 0; i <= last; i++) {
+      const [y, w, d, fold, wave] = [0, 1, 2, 3, 4].map((k) => curve(k, i / steps));
+      for (let k = 0; k < sides; k++) {
+        const a = k / sides * Math.PI * 2;
+        const pleat = 1 + fold * Math.cos(a * 7 + 0.6);
+        const [c, q] = [Math.cos(a), Math.sin(a)];
+        positions.push(Math.sign(c) * Math.abs(c) ** 0.85 * w * pleat, y + wave * Math.sin(a * 2 + 0.9), q * d * pleat);
+        const [p, next] = [i * sides + k, i * sides + (k + 1) % sides];
+        if (i < last) index.push(p, p + sides, next, next, p + sides, next + sides);
+      }
+    }
+    const geometry = new b.T.BufferGeometry();
+    geometry.setAttribute('position', new b.T.Float32BufferAttribute(positions, 3));
+    geometry.setIndex(index);
+    geometry.computeVertexNormals();
+    return b.add(geometry, color, undefined, undefined, false);
+  }
+
+  // Leinenbeutel mit Mehrzweckleine, Höhe 0,24 m: unten breit mit zwei Zipfeln, oben gerafft,
+  // davor Gurt mit Steckschnalle, rote Leine mit Kausche und Karabiner
   function ropeBag(b, p) {
     const bag = b.empty();
-    sack(bag, 0.086, 0.076, 0.13, 0.55, BAG, [0, -0.035, 0]);
-    sack(bag, 0.076, 0.034, 0.045, 0.55, BAG, [0, 0.052, 0]);
-    sack(bag, 0.03, 0.05, 0.03, 0.6, 0x9a4626, [0, 0.088, 0]);
-    bag.box(0.026, 0.06, 0.006, COLORS.black, [0.012, 0.045, 0.036], [-28, 0, 0]).box(0.034, 0.026, 0.012, COLORS.black, [0.014, 0.008, 0.046]);
-    // Leinenschlaufe um den Beutelhals, daran der Karabiner
-    const loop = [];
-    for (let i = 0; i <= 14; i++) {
-      const angle = (150 - i * 22) * DEG;
-      loop.push([Math.cos(angle) * 0.052, 0.04 + Math.sin(angle) * 0.042, 0.052]);
+    pouch(bag, [[-0.119, 0.05, 0.001, 0, 0], [-0.118, 0.095, 0.009, 0, 0], [-0.106, 0.089, 0.024, 0, 0], [-0.075, 0.077, 0.042, 0, 0], [-0.02, 0.068, 0.049, 0, 0], [0.03, 0.063, 0.045, 0.02, 0], [0.058, 0.053, 0.036, 0.07, 0],
+      [0.074, 0.043, 0.027, 0.13, 0], [0.09, 0.048, 0.03, 0.17, 0.003], [0.112, 0.062, 0.038, 0.16, 0.009], [0.117, 0.058, 0.034, 0.16, 0.009], [0.108, 0.046, 0.026, 0.15, 0.007]], BAG);
+    pouch(bag, [[0.115, 0.056, 0.032, 0.16, 0.009], [0.1, 0.042, 0.024, 0.15, 0.006], [0.09, 0.001, 0.001, 0, 0]], BAG_DARK); // dunkle Öffnung
+    for (const [x, y, u, v] of [[-0.03, 0.055, -0.042, 0.02], [0.036, 0.055, 0.046, 0.01], [-0.05, -0.066, -0.076, -0.102], [0.05, -0.066, 0.078, -0.102]]) bag.line([x, y, 0.043], [u, v, v < 0 ? 0.028 : 0.046], BAG_DARK);
+    bag.line([-0.086, -0.108, 0.02], [0.086, -0.108, 0.024], BAG_DARK);
+    // Gurt schräg über die Vorderseite, in der Mitte die Steckschnalle, unten das lose Ende
+    const strap = b.empty();
+    strap.box(0.024, 0.03, 0.004, COLORS.black, [0, 0.036, -0.003]).box(0.03, 0.036, 0.01, COLORS.black, [0, 0.008, 0.002]).box(0.018, 0.022, 0.003, 0x4a525c, [0, 0.01, 0.0085]);
+    strap.box(0.034, 0.008, 0.012, COLORS.black, [0, -0.015, 0.002]).box(0.024, 0.034, 0.005, COLORS.black, [0, -0.035, 0.001]);
+    bag.merge(strap, [0.012, 0.018, 0.05], [-4, 0, 28]);
+    // Leine als offene Schlaufe, beide Enden laufen links in die Kausche; kurze Striche zeigen das Geflecht
+    const loop = [[-0.05, -0.02, 0.058], [-0.036, -0.002, 0.056], [-0.036, 0.014, 0.056], [-0.05, 0.03, 0.052], [-0.052, 0.048, 0.046], [-0.036, 0.064, 0.042], [-0.004, 0.071, 0.045], [0.03, 0.06, 0.054], [0.046, 0.034, 0.06], [0.04, 0.006, 0.064], [0.016, -0.012, 0.064], [-0.012, -0.018, 0.062], [-0.05, -0.02, 0.06]];
+    bag.tube(loop, 0.0075, COLORS.red);
+    const curve = new b.T.CatmullRomCurve3(loop.map((q) => new b.T.Vector3(...q)), false, 'catmullrom', 0.3);
+    for (let i = 1; i < 34; i++) {
+      const [q, t] = [curve.getPointAt(i / 34), curve.getTangentAt(i / 34)];
+      const [nx, ny] = [-t.y * 0.005, t.x * 0.005];
+      bag.line([q.x - nx - t.x * 0.003, q.y - ny - t.y * 0.003, q.z + 0.006], [q.x + nx + t.x * 0.003, q.y + ny + t.y * 0.003, q.z + 0.006], COLORS.darkRed);
     }
-    bag.tube(loop, 0.0055, COLORS.red);
-    bag.tube([[-0.035, 0.005, 0.054], [-0.052, -0.015, 0.054], [-0.056, -0.05, 0.053], [-0.042, -0.058, 0.053], [-0.028, -0.02, 0.054]], 0.004, COLORS.steel, true);
+    bag.tube([[-0.018, -0.011, 0.066], [-0.042, -0.01, 0.065], [-0.058, -0.021, 0.063], [-0.044, -0.033, 0.063], [-0.018, -0.028, 0.066]], 0.0042, COLORS.steel);
+    bag.tube([[-0.05, -0.02, 0.066], [-0.064, -0.032, 0.066], [-0.084, -0.07, 0.06], [-0.083, -0.083, 0.058], [-0.07, -0.082, 0.058], [-0.054, -0.052, 0.062]], 0.0045, COLORS.grey, true);
+    bag.cyl(0.006, 0.012, COLORS.steel, [-0.059, -0.062, 0.061], [90, 0, -28], { seg: 10 });
     b.merge(bag, p, [0, 0, 0]);
   }
 
@@ -152,16 +175,6 @@
       const ramp = b.empty();
       openRamp(ramp);
       b.merge(ramp, [0, 0, 0], [37, 49, -19]);
-    },
-
-    // Zwei B-Schläuche als Rollen nebeneinander, die Kupplungen vorn
-    'pressure-hoses-b'(b) {
-      hosePair(b, 0.165, 0.105, 0.058, [0.1, 0.22]);
-    },
-
-    // Zwei C-Schläuche: kleinere und schmalere Rollen als die B-Schläuche
-    'pressure-hoses-c'(b) {
-      hosePair(b, 0.15, 0.07, 0.044, [0.285, 0.17]);
     },
 
     // Kugelabsperrhahn: Gehäuse mit B-Kupplung an beiden Enden, oben der Hebel
@@ -282,6 +295,9 @@
       if (preview) { ropeBag(b, [0, 0, 0]); return; }
       for (const x of [-0.088, 0.088]) for (const z of [-0.07, 0.07]) ropeBag(b, [x, 0, z]);
     },
+
+    // Ein einzelner Beutel mit Mehrzweckleine
+    'utility-rope': (b) => ropeBag(b, [0, 0, 0]),
 
     // Zwei zusammengelegte Wathosen; im Vorschaubild eine ganze
     waders(b, preview = false) {

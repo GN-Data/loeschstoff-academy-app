@@ -29,7 +29,7 @@
           rest: [0.4, 1.34, 0.82, 0, 80, 0], out: [1.2, 1.34, -0.5, 0, 0, 0] },
         { name: 'Warnblitzleuchte LED „Feuerwehr“', count: 4, model: 'flash-lights',
           info: 'Gelbe Blitzleuchte zum Absichern der Einsatzstelle im Verkehr. Im Fahrzeug steckt sie in ihrer Ladehalterung.',
-          rest: [0.17, 1.342, 0.17, 0, 0, 0], out: [0.02, 1.52, -0.5, 0, 20, 0] }
+          rest: [0.17, 1.342, 0.17, 0, 0, 0], out: [0.24, 1.5, -0.55, 0, 50, -90] }
       ]
     },
     {
@@ -79,7 +79,7 @@
           rest: [0.75, 0.75, 0.56, -90, 0, 0], out: [0.68, 1.2, -0.35, 0, 0, 0] },
         { name: 'Absperrstangen', count: 7, model: 'barrier-stakes-7',
           info: 'Werden in den Boden gesteckt oder eingeschlagen. An den Haken wird das Absperrband geführt, um den Gefahrenbereich abzusperren.',
-          rest: [0.84, 0.74, 0.56, 90, 0, 0], out: [0.95, 1.2, -0.35, 0, 0, 0] },
+          rest: [0.84, 0.75, 0.57, -90, 0, 0], out: [0.95, 1.2, -0.35, 0, -50, 0] },
         { name: 'Straßenbesen ohne Stiel', count: 4, model: 'broom-heads',
           info: 'Besenköpfe zum Reinigen der Fahrbahn. Vor dem Kehren kommt ein Mehrzweckstiel darauf.',
           rest: [0.5, 0.836, 0.129, 0, 0, 0], out: [-0.2, 0.42, -0.6, 0, 12, 0] },
@@ -99,15 +99,15 @@
       items: [
         { name: 'Teleskop-Dreibeinstativ 4,7 m', count: 1, model: 'tripod-single',
           info: 'Standfuß für Beleuchtung. Die drei Beine ganz spreizen, die Mitte lässt sich nach oben ausziehen. So leuchtet das Licht von oben und blendet weniger. Das Stativ wird immer abgespannt.',
-          rest: [1.095, 0.9, 0.56, 90, 0, 0], out: [1.0, 0.95, -0.45, 0, 0, 0] }
+          rest: [1.105, 0.9, 0.56, 90, 0, 0], out: [1.0, 0.95, -0.45, 0, 0, 0] }
       ]
     },
     {
-      id: 'G2_8', name: 'Rechts, mittlerer Halter', face: 'A', opening: [0.97, 1.24, 0.665, 0.81], view: [1.0, 0.9, 0.68, 17],
+      id: 'G2_8', name: 'Rechts, mittlerer Halter', face: 'A', opening: [0.97, 1.24, 0.665, 0.81], view: [1.0, 0.9, 0.85, 17],
       items: [
         { name: 'Faltsignal „Feuerwehr“', count: 2, model: 'folded-signs',
           info: 'Zusammenklappbares Warnzeichen. Es wird aufgestellt und warnt den Verkehr vor der Einsatzstelle.',
-          rest: [1.095, 0.74, 0.42, 90, 0, 0], out: [1.0, 0.95, -0.45, 0, 0, 0] }
+          rest: [1.105, 0.74, 0.47, -90, 0, 0], out: [1.0, 0.9, -0.35, 0, 0, 0] }
       ]
     },
     {

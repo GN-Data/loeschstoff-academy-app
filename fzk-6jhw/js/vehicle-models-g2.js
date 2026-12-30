@@ -68,12 +68,6 @@
     b.cyl(0.02, 0.08, COLORS.white, [0, y + 0.045, z + 0.01], [70, 0, 0], { seg: 14 }).cyl(0.013, 0.082, COLORS.black, [0, y + 0.0455, z + 0.0105], [70, 0, 0], { seg: 14 });
   }
 
-  // Absperrstange mit offener Öse, Länge 1 m
-  function stake(b, x, z) {
-    b.cyl(0.006, 1, RUST, [x, 0, z], [90, 0, 0], { seg: 8 });
-    b.tube([[x, 0.5, z], [x - 0.03, 0.5, z], [x - 0.035, 0.49, z], [x - 0.035, 0.37, z], [x - 0.028, 0.355, z], [x, 0.355, z]], 0.005, RUST);
-  }
-
   // Stütze des Stab-Fast-Systems: gelbes Rohr, unten Kralle, oben schwenkbare Fußplatte; daneben Ratsche und Gurt in der Farbe color
   function strut(b, color) {
     b.box(0.052, 0.62, 0.052, COLORS.yellow, [0, -0.02, 0]).box(0.056, 0.05, 0.056, COLORS.black, [0, -0.35, 0]).box(0.03, 0.05, 0.03, COLORS.steel, [0, -0.39, 0]);
@@ -199,17 +193,6 @@
       b.ring(0.064, 0.006, BLUE, [0, -0.13, 0], [90, 0, 0]);
     },
 
-    // Vier Warnblitzleuchten übereinander: rotes Gehäuse mit Griff, gelbe Linse; im Vorschaubild eine
-    'flash-lights'(b, preview = false) {
-      for (let i = 0; i < (preview ? 1 : 4); i++) {
-        const y = preview ? 0 : (i - 1.5) * 0.125;
-        b.box(0.12, 0.085, 0.085, EXTINGUISHER, [0.065, y, 0]).box(0.05, 0.1, 0.1, COLORS.black, [0.135, y, 0]).box(0.07, 0.02, 0.03, COLORS.darkRed, [0.06, y + 0.052, 0]);
-        b.add(new b.T.SphereGeometry(0.06, 24, 16).scale(1.25, 0.86, 1.05), AMBER, [-0.055, y, 0], undefined, false);
-        for (const x of [-0.09, -0.055, -0.02]) b.ring(0.05 + (x === -0.055 ? 0.007 : 0), 0.0025, 0xffd27a, [x, y, 0], [0, 90, 0]);
-        b.tube([[0.0, y + 0.045, 0.045], [-0.08, y + 0.03, 0.062], [-0.135, y, 0.03], [-0.08, y - 0.03, 0.062], [0.0, y - 0.045, 0.045]], 0.004, COLORS.steel);
-      }
-    },
-
     // Fest verbaute Kabeltrommel: graues rundes Gehäuse, Spiralkabel und weiße Verteilerdose mit blauer Steckdose
     'fixed-reel'(b) {
       b.cyl(0.19, 0.13, COLORS.grey, [0, 0, 0], undefined, { seg: 44 }).cyl(0.165, 0.18, COLORS.grey, [0, 0, 0], undefined, { seg: 44, front: 0.15 });
@@ -290,12 +273,6 @@
       b.tube([[0, 0.43, 0], [0, 0.48, 0.005], [0, 0.515, 0.03], [0, 0.52, 0.07]], 0.014, COLORS.black).box(0.045, 0.014, 0.05, COLORS.steel, [0, 0.513, 0.09], [12, 0, 0]);
     },
 
-    // Sieben rotbraune Absperrstangen; im Vorschaubild drei
-    'barrier-stakes-7'(b, preview = false) {
-      if (preview) for (const x of [-0.11, 0, 0.11]) stake(b, x, 0);
-      else for (let i = 0; i < 7; i++) stake(b, (i - 3) * 0.028, (i % 2) * 0.02);
-    },
-
     // Drei Wasserabzieher ohne Stiel übereinander
     'squeegee-heads'(b, preview = false) {
       for (const i of preview ? [0] : [-1, 0, 1]) squeegeeHead(b, i * 0.1, 0);
@@ -320,24 +297,6 @@
       b.tube([[0, -0.3, 0], [0.008, -0.15, 0], [0, 0.02, 0], [0, 0.17, 0]], 0.017, WOOD);
       plate(b, [[-0.045, 0.11], [0.03, 0.115], [0.1, 0.075], [0.105, 0.21], [0.03, 0.175], [-0.045, 0.175]], 0.034, GREEN, [0, 0, 0]);
       plate(b, [[0.09, 0.08], [0.125, 0.065], [0.13, 0.22], [0.095, 0.205]], 0.014, COLORS.steel, [0, 0, 0]);
-    },
-
-    // Ein zusammengelegtes Dreibeinstativ mit Aufnahme oben
-    'tripod-single'(b) {
-      b.cyl(0.02, 0.96, COLORS.steel, [0, 0, 0], [90, 0, 0]).cyl(0.03, 0.05, COLORS.black, [0, 0.36, 0], [90, 0, 0]);
-      for (let i = 0; i < 3; i++) {
-        const a = (i * 120 + 30) * DEG;
-        b.cyl(0.013, 0.84, COLORS.yellow, [Math.cos(a) * 0.036, -0.06, Math.sin(a) * 0.036], [90, 0, 0], { seg: 12 });
-      }
-      b.cyl(0.045, 0.02, COLORS.steel, [0, 0.47, 0], [90, 0, 0]).cyl(0.022, 0.05, COLORS.alu, [0, 0.5, 0], [90, 0, 0]);
-    },
-
-    // Zwei zusammengelegte Faltsignale nebeneinander
-    'folded-signs'(b) {
-      for (const x of [-0.05, 0.05]) {
-        b.cyl(0.036, 0.62, COLORS.red, [x, 0, 0], [-90, 0, 0], { front: 0.046, seg: 10 }).cyl(0.03, 0.03, COLORS.white, [x, 0.32, 0], [90, 0, 0], { seg: 10 });
-        b.tube([[x - 0.026, 0.31, 0.01], [x - 0.022, 0.375, 0.01], [x + 0.022, 0.375, 0.01], [x + 0.026, 0.31, 0.01]], 0.004, COLORS.steel).cyl(0.01, 0.06, COLORS.steel, [x, 0.35, 0], [90, 0, 0]);
-      }
     },
 
     // Abgasschlauch: gewellter Metallschlauch mit Anschluss und Holzgriff

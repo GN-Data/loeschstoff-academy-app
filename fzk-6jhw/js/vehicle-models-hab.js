@@ -3,7 +3,7 @@
  * Aufbau und Regeln: siehe Kopf von js/vehicle-models-rc4.js.
  */
 (function() {
-  const { COLORS, DEG, plate, chequer, cloth, rounded, loft, band, ropeBag, flashLight, airBottle, sheet, cabSeat, handset, digitalRadio, jack } = window.Vehicle3D.kit;
+  const { COLORS, DEG, plate, chequer, cloth, rounded, loft, band, ropeBag, standingLight, flashLight, airBottle, sheet, cabSeat, handset, digitalRadio, jack } = window.Vehicle3D.kit;
   const RED = 0xd8281f;
   const DARK = 0x2b323b;
   const IRON = 0x3a3536; // geschmiedeter dunkler Stahl
@@ -108,7 +108,7 @@
   }
 
   // Aufgerollter Schlauch, Achse nach +z; die Kupplung liegt links oben an der Rolle
-  function hoseRoll(b, r, w, color, couplingRadius, x = 0) {
+  function hoseRoll(b, r, w, color, couplingRadius, x = 0, lift = 0) {
     const edge = color === NEON ? 0x9aa516 : 0xc3bba6;
     b.cyl(r, w, color, [x, 0, 0], undefined, { seg: 36 }).cyl(0.026, w + 0.004, COLORS.grey, [x, 0, 0]);
     for (const s of [-1, 1]) for (let q = 0.045; q < r - 0.006; q += 0.02) b.ring(q, 0.003, edge, [x, 0, s * w / 2]);
@@ -116,7 +116,17 @@
     const [px, py] = [x - r * 0.98, r * 0.62];
     b.box(r * 0.95, 0.012, w * 0.92, color, [x - r * 0.38, r * 0.97, 0], [0, 0, 8]);
     b.box(0.06, w * 0.5, w * 0.8, color, [px + 0.035, py + 0.03, 0], [0, 0, 20]);
-    coupling(b, couplingRadius, [px - 0.03, py + 0.01, 0], [0, -90, 0], PURPLE);
+    coupling(b, couplingRadius, [px - 0.03, py + 0.01, lift], [0, -90, 0], PURPLE);
+  }
+
+  // Zwei gleiche helle Schlauchrollen flach nebeneinander, Kupplungen vorn; im Vorschaubild stehend hintereinander
+  function hosePair(b, r, w, couplingRadius, preview) {
+    for (const s of [-1, 1]) {
+      const roll = b.empty();
+      hoseRoll(roll, r, w, HOSE, couplingRadius, 0, preview ? 0 : couplingRadius - w / 2); // flach liegt die Kupplung auf dem Boden auf
+      if (preview) b.merge(roll, [s * 0.01, 0, s * (w / 2 + 0.08)]);
+      else b.merge(roll, [s * (r + 0.005), 0, 0], [-90, 0, 122]);
+    }
   }
 
   // Feste Kiste aus Riffelblech mit schwarzem Klappgriff, Inhaltsschild und Nummer; Ursprung unten in der Mitte, dividers sind Trennbleche
@@ -367,14 +377,6 @@
       b.merge(g, [0, 0, 0], [0, 90, 0]);
     },
 
-    // Mehrzweckleine im orangen Beutel, das helle Seil hängt heraus; liegt entlang z
-    'utility-rope'(b) {
-      const oval = (r, y, z) => Array.from({ length: 14 }, (_, i) => [Math.cos(i / 14 * 6.283) * r, y + Math.sin(i / 14 * 6.283) * r * 0.9, z]);
-      loft(b, [oval(0.05, 0, -0.19), oval(0.075, 0.004, -0.16), oval(0.08, 0, 0.02), oval(0.07, -0.004, 0.13), oval(0.03, 0, 0.18), oval(0.045, 0.004, 0.21)], ORANGE);
-      b.ring(0.034, 0.007, ROPE, [0, 0, 0.18]).tube([[0.0, 0.034, 0.18], [0.03, 0.075, 0.12], [0.02, 0.09, 0.02], [-0.02, 0.09, -0.08], [-0.05, 0.05, -0.15], [-0.075, -0.01, -0.13]], 0.008, ROPE);
-      for (const [x, z] of [[-0.03, -0.1], [0.035, -0.04], [-0.02, 0.07]]) b.line([x, 0.071, z], [x + 0.03, 0.066, z + 0.05], 0xc24a0c);
-    },
-
     // ---------- Kiste 5 ----------
 
     // Feuerlöschdecke: weißer Stoff in durchsichtiger Folie mit grauem Etikett
@@ -397,6 +399,10 @@
     },
 
     'hose-b-20': (b) => hoseRoll(b, 0.15, 0.1, HOSE, 0.062),
+
+    // Je zwei B- und C-Schläuche des RC2
+    'pressure-hoses-b': (b, preview) => hosePair(b, 0.15, 0.1, 0.062, preview),
+    'pressure-hoses-c': (b, preview) => hosePair(b, 0.135, 0.065, 0.048, preview),
 
     // Zwei C-Schläuche, einer hell und einer gelb, hintereinander
     'hoses-c-20'(b) {
@@ -632,9 +638,10 @@
 
     // Zwei Warnblitzleuchten, stehen aufrecht in ihren Ladehaltern; im Vorschaubild eine
     'warning-lights-upright-2'(b, preview = false) {
+      if (preview) return standingLight(b, true);
       const lamp = b.empty();
       flashLight(lamp, 0);
-      for (const x of preview ? [0] : [-0.09, 0.09]) b.merge(lamp, [x, 0, 0], [-90, 0, 72]);
+      for (const x of [-0.09, 0.09]) b.merge(lamp, [x, 0, 0], [-90, 0, 72]);
     },
 
     // Zwei Reserveflaschen übereinander, liegen entlang z: dunkelblauer Überzug, Ventil mit blauem Handrad vorn; im Vorschaubild eine

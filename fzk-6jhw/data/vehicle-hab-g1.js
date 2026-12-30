@@ -72,7 +72,7 @@
           rest: [0.54, 0.17, 0.47, 0, 0, 90], out: [0.18, 0.3, -0.75, 0, 0, 0] },
         { name: 'Mehrzweckleine', count: 1, model: 'utility-rope',
           info: 'Leine zum Befestigen, Sichern und Hochziehen von Geräten. Sie ist nicht zum Sichern von Personen gedacht.',
-          rest: [0.89, 0.2, 0.29, -8, 6, 0], out: [1.25, 0.32, -0.75, 20, 60, 0] }
+          rest: [0.89, 0.13, 0.29, -90, 0, 0], out: [1.25, 0.32, -0.75, 0, -20, 0] }
       ]
     },
     {

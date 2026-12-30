@@ -39,7 +39,7 @@
           info: 'Schutzanzug für Einsätze mit gefährlichen Stoffen. Er schützt gegen feste und begrenzt gegen flüssige Stoffe, aber nicht gegen Gase und Hitze. Zum Set gehören auch ein Unterziehanzug und Schnittschutzhandschuhe zum Überziehen.',
           rest: [0.3, 0.253, 0.2, -90, 0, 0], out: [0.24, 0.55, -0.5, -12, 12, 0] },
         { name: 'Einmalschutzhandschuhe', count: 4, model: 'disposable-gloves',
-          rest: [0.6, 0.243, 0.2, 0, 90, 0], out: [0.75, 0.52, -0.45, 0, -25, 0] }
+          rest: [0.6, 0.243, 0.2, 0, 0, 0], out: [0.75, 0.52, -0.45, 12, 45, 0] }
       ]
     },
     {
@@ -82,7 +82,7 @@
       items: [
         { name: 'Chemikalienbinder (Kanister)', count: 2, model: 'binder-cans',
           info: 'Streumittel, das ausgelaufene Flüssigkeiten auf festem Boden aufsaugt. Der Stoff wird dabei nicht neutralisiert, sondern bleibt gefährlich. Das benutzte Bindemittel deshalb nur mit Schutzausrüstung aufnehmen.',
-          rest: [0.265, 0.255, 0.225, 0, 0, 0], out: [0.265, 0.34, -0.5, 0, 32, 0] }
+          rest: [0.265, 0.275, 0.235, 0, 0, 0], out: [0.265, 0.34, -0.5, 0, 32, 0] }
       ]
     },
     {

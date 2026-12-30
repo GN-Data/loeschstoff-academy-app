@@ -33,10 +33,10 @@
           rest: [0.32, 1.52, 0.26, 0, 90, 0], out: [0.4, 1.9, -0.42, 25, 20, 0] },
         { name: 'Druckschlauch B', count: 2, model: 'pressure-hoses-b',
           info: 'Leitet das Wasser nach draußen. Den Schlauch ohne Knicke verlegen, sonst fließt weniger Wasser ab.',
-          rest: [0.4, 1.435, 0.55, 0, 180, 0], out: [0.4, 1.56, -0.52, 32, 0, 0] },
+          rest: [0.4, 1.4325, 0.55, 0, 180, 0], out: [0.4, 1.56, -0.52, 32, 0, 0] },
         { name: 'Druckschlauch C', count: 2, model: 'pressure-hoses-c',
           info: 'Leitet das Wasser nach draußen. Den Schlauch ohne Knicke verlegen, sonst fließt weniger Wasser ab.',
-          rest: [0.4, 1.4175, 0.19, 0, 180, 0], out: [0.4, 1.2, -0.5, 32, 0, 0] }
+          rest: [0.4, 1.415, 0.2, 0, 180, 0], out: [0.4, 1.2, -0.5, 32, 0, 0] }
       ]
     },
     {
