@@ -78,20 +78,7 @@
     },
 
     // Turbolüfter Akku: roter Ring, schwarzes Gitter, Griffbügel
-    'battery-fan'(b) {
-      b.cyl(0.215, 0.12, COLORS.red, [0, 0, 0], [0, 0, 0], { open: true, seg: 40 });
-      b.cyl(0.21, 0.008, 0x4a525c, [0, 0, 0], [0, 0, 0], { seg: 40 });
-      for (let r = 0.04; r < 0.21; r += 0.028) b.ring(r, 0.0035, COLORS.black, [0, 0, 0.062]);
-      for (let i = 0; i < 6; i++) b.cyl(0.004, 0.42, COLORS.black, [0, 0, 0.06], [90, 0, 0].map((v, k) => (k === 1 ? i * 30 : v)), { seg: 6 });
-      b.cyl(0.045, 0.02, COLORS.red, [0, 0, 0.062]).ring(0.216, 0.008, COLORS.red, [0, 0, 0.06]);
-      // Umlaufender Bügel mit Schaumgriffen
-      b.tube([[-0.2, 0.17, -0.04], [-0.265, 0.1, -0.03], [-0.265, -0.13, -0.03], [-0.17, -0.245, -0.03], [0.17, -0.245, -0.03], [0.265, -0.13, -0.03], [0.265, 0.1, -0.03], [0.2, 0.17, -0.04]], 0.011, COLORS.steel);
-      b.cyl(0.019, 0.17, COLORS.black, [0, -0.247, -0.03], [0, 90, 0]);
-      for (const x of [-0.265, 0.265]) b.cyl(0.018, 0.12, COLORS.black, [x, -0.01, -0.03], [90, 0, 0]);
-      // Akkukasten hinten, Aufkleber an der Unterkante
-      b.box(0.24, 0.16, 0.07, COLORS.black, [0, 0.02, -0.085]).box(0.14, 0.006, 0.07, COLORS.white, [-0.02, -0.215, 0]);
-      b.box(0.07, 0.03, 0.05, COLORS.yellow, [0.12, -0.18, 0], [0, 0, 34]);
-    },
+    'battery-fan': (b) => b.model('fan-trolley', [0, 0, 0], [0, 180, 0]),
 
     // Gelbe Kunststoff-Kabeltrommel im Chromgestell
     'yellow-reel'(b) {

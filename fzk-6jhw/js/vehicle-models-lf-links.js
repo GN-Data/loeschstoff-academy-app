@@ -3,7 +3,7 @@
  * Aufbau und Regeln: siehe Kopf von js/vehicle-models-rc4.js.
  */
 (function() {
-  const { COLORS, DEG, coil, plate, chequer, cloth, rounded, loft, band, standingLight, flashLight, airBottle, coupling, hoseRoll } = window.Vehicle3D.kit;
+  const { COLORS, DEG, coil, plate, chequer, cloth, rounded, loft, band, standingLight, flashLight, coupling, hoseRoll, spareBottle, greyStretcher } = window.Vehicle3D.kit;
   const DARK = 0x2b323b;
   const RED = 0xd62b20;
   const CRIMSON = 0xa81f2e; // rotes Nylon der Taschen
@@ -13,7 +13,6 @@
   const WOOD = 0xc99657;
   const TIMBER = 0xa9774a; // Rüstholz
   const TUB = 0x7d858d; // graue Kunststoffwanne
-  const CLOTH = 0x7f878c; // graues Tuch der Krankentragen
   const CANVAS = 0xe9e3d2;
   const STRAP = 0x2456c8; // blaue Haltegurte
   const TOOL_BLUE = 0x2d5f86;
@@ -291,12 +290,6 @@
     });
   }
 
-  // Reserveflasche entlang z, Ventil mit Handrad in der Farbe color vorn
-  function rackBottle(b, x, y, color) {
-    airBottle(b, 0.062, 0.52, [x, y, 0.235], [-90, 0, 0]);
-    b.cyl(0.015, 0.05, COLORS.steel, [x, y, 0.24]).cyl(0.013, 0.04, COLORS.steel, [x - 0.028, y, 0.245], [0, 90, 0]).cyl(0.026, 0.026, color, [x, y, 0.272], undefined, { front: 0.022, seg: 8 });
-  }
-
   // Saugschlauch A entlang z: schwarzer Rippenschlauch mit Kupplungen an beiden Enden
   function suctionHose(b, x, y, length, half = false) {
     const r = 0.055;
@@ -486,25 +479,10 @@
       target.merge(b, [0, 0, 0], preview ? [32, 0, 0] : [0, 0, 0]);
     },
 
-    // Zwei zusammengelegte Krankentragen: je zwei Stangen im grauen Tuch mit hochstehenden Metallfüßen an beiden Enden, lang entlang x; im Vorschaubild eine, kürzer
+    // Zwei zusammengelegte Krankentragen, lang entlang x; im Vorschaubild eine, kürzer
     'stretchers-grey-2'(b, preview = false) {
-      const half = preview ? 0.42 : 0.98;
-      for (const q of preview ? [0] : [-0.088, 0.088]) {
-        for (const s of [-1, 1]) {
-          const z = q + s * 0.036;
-          b.cyl(0.022, half * 2, 0xc8bfae, [0, 0, z], [0, 90, 0]);
-          for (const e of [-1, 1]) b.cyl(0.025, 0.05, DARK, [e * (half - 0.09), 0, z], [0, 90, 0]);
-          for (const x of [-half + 0.17, half - 0.17]) {
-            // Umgeklappter Fuß aus Blech mit Bolzen
-            b.box(0.045, 0.11, 0.034, COLORS.steel, [x, 0.07, z]).box(0.05, 0.012, 0.04, COLORS.alu, [x, 0.127, z]).cyl(0.006, 0.05, COLORS.grey, [x, 0.09, z]);
-          }
-        }
-        // Gemeinsames Tuch um beide Stangen, mit zwei Riemen gehalten
-        const wrap = (k, r, w) => Array.from({ length: 20 }, (_, j) => { const a = j / 20 * Math.PI * 2; return [k, Math.sin(a) * r * (1 + Math.sin(j * 2.1 + k * 9) * 0.05), q + Math.cos(a) * w]; });
-        loft(b, [-1, -0.6, -0.2, 0.2, 0.6, 1].map((k, i) => wrap(k * (half - 0.24), 0.038 + (i % 2) * 0.004, 0.071 + (i % 2) * 0.003)), q > 0 ? 0x737b80 : CLOTH);
-        for (const x of [-half * 0.4, half * 0.4]) loft(b, [x - 0.018, x + 0.018].map((k) => wrap(k, 0.047, 0.078)), DARK);
-        for (const s of [-1, 1]) b.line([-half * 0.7, 0.036, q + s * 0.02], [half * 0.68, 0.038, q + s * 0.024], 0x4f575c);
-      }
+      if (preview) greyStretcher(b, 0.42);
+      else for (const s of [-1, 1]) greyStretcher(b, 0.98, { z: s * 0.088, color: s > 0 ? 0x737b80 : undefined });
     },
 
     // Vier Kletterhelme hintereinander entlang z; im Vorschaubild einer von der Seite
@@ -649,6 +627,10 @@
       for (let i = 0; i < 7; i++) b.box(0.19, 0.055, 0.008, 0x4a535d, [Math.cos(i * 0.897) * 0.115, y + Math.sin(i * 0.897) * 0.115, 0.02], [24, 0, i * 51.4]);
       for (let r = 0.03; r < 0.24; r += 0.021) b.ring(r, 0.0028, COLORS.black, [0, y, 0.098]);
       for (let i = 0; i < 12; i++) b.line([Math.cos(i * 0.5236) * 0.04, y + Math.sin(i * 0.5236) * 0.04, 0.102], [Math.cos(i * 0.5236) * 0.235, y + Math.sin(i * 0.5236) * 0.235, 0.102], 0x7a848e);
+      // Vorderseite mit Gitter und roter Nabe
+      for (let r = 0.066; r < 0.24; r += 0.028) b.ring(r, 0.0035, COLORS.black, [0, y, -0.077]);
+      for (let i = 0; i < 6; i++) b.box(0.008, 0.46, 0.006, COLORS.black, [0, y, -0.077], [0, 0, i * 30]);
+      b.cyl(0.045, 0.02, RED, [0, y, -0.077]).ring(0.24, 0.014, RED, [0, y, -0.075]);
       b.ring(0.24, 0.014, RED, [0, y, 0.095]).cyl(0.045, 0.01, DARK, [0, y, 0.102]).box(0.14, 0.03, 0.012, COLORS.black, [0, y + 0.228, 0.103]);
       for (let i = 0; i < 8; i++) b.cyl(0.006, 0.006, COLORS.steel, [Math.cos(i * 0.785 + 0.2) * 0.24, y + Math.sin(i * 0.785 + 0.2) * 0.24, 0.111], undefined, { seg: 10 });
       // Kasten mit Akku, Drehknopf, blauem Stecker und Kabel
@@ -734,9 +716,9 @@
 
     // Sechs Reserveflaschen in ihren Köchern, Ventil vorn; im Vorschaubild eine
     'spare-bottles-rack-6'(b, preview = false) {
-      if (preview) { part(b, [0, 0, 0], [12, -40, 0], (g) => rackBottle(g, 0, 0, HANDLE_BLUE)); return; }
+      if (preview) { spareBottle(b, 0, 0); return; }
       for (const [col, row] of [[-1, 1], [-1, 0], [0, 0], [1, 0], [-1, -1], [0, -1]]) {
-        rackBottle(b, col * 0.143, row * 0.22, row === 1 || (col === 0 && row === 0) ? DARK : HANDLE_BLUE);
+        spareBottle(b, col * 0.143, row * 0.22, 0.066, row === 1 || (col === 0 && row === 0) ? DARK : undefined);
       }
     },
 

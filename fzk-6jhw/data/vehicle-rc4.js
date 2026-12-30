@@ -93,7 +93,7 @@
       items: [
         { name: 'Turbolüfter Akku', count: 1, model: 'battery-fan',
           info: 'Überdrucklüfter mit Akku. Er braucht am Einsatzort weder Kabel noch Stromerzeuger und stößt keine Abgase aus.',
-          rest: [0.4, 0.83, 0.27, -90, 0, 0], out: [0.4, 0.95, -0.5, 0, 28, 0] }
+          rest: [0.4, 0.845, 0.29, -90, 0, 180], out: [0.4, 0.95, -0.5, 0, 28, 0] }
       ]
     },
     {

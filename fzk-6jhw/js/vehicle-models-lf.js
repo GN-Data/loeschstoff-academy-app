@@ -3,16 +3,14 @@
  * Aufbau und Regeln: siehe Kopf von js/vehicle-models-rc4.js.
  */
 (function() {
-  const { COLORS, DEG, plate, chequer, cloth, rounded, loft, lettering } = window.Vehicle3D.kit;
+  const { COLORS, DEG, plate, chequer, cloth, rounded, loft, lettering, beater, squeegee, clothesPack } = window.Vehicle3D.kit;
   const DARK = 0x2b323b;
-  const RUBBER = 0x3a3533; // Gummilappen der Feuerpatschen
   const RED = 0xd62b20;
   const BRICK = 0xc4553f; // Borsten der Kehrbesen
   const WOOD = 0xc99657;
   const ZINC = 0xaab5be;
   const BLUE = 0x2f73c4;
   const RUST = 0x7a4a3c; // Grundierung der Abschleppstange
-  const FILM = 0xcfd8df; // Folie der eingeschweißten Kleidung
 
   const rect = (x0, x1, y0, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
 
@@ -99,23 +97,6 @@
     }
   }
 
-  // Wasserabzieher: Aluminiumstiel mit blauen Griffen, weiße Schiene und schwarze Gummilippe oben
-  function squeegee(b, low = -0.7) {
-    handle(b, low, 0.62, [0, 0], COLORS.steel, 0.013);
-    b.cyl(0.018, 0.12, BLUE, [0, low + 0.06, 0], [90, 0, 0], { seg: 14 }).cyl(0.019, 0.09, BLUE, [0, 0.5, 0], [90, 0, 0], { seg: 14 });
-    b.box(0.5, 0.035, 0.035, COLORS.white, [0, 0.64, 0]).box(0.52, 0.05, 0.014, COLORS.black, [0, 0.68, 0]);
-  }
-
-  // Feuerpatsche: Fächer aus Gummilappen oben, rote Tülle, Holzstiel unten
-  function beater(b, low = -0.95) {
-    handle(b, low, 0.42);
-    b.cyl(0.024, 0.13, RED, [0, 0.45, 0], [90, 0, 0], { seg: 16 }).box(0.05, 0.035, 0.03, RED, [0.02, 0.45, 0.02]).cyl(0.012, 0.05, COLORS.steel, [0.02, 0.45, 0.04]);
-    plate(b, [[-0.03, 0.5], [0.03, 0.5], [0.08, 0.62], [-0.08, 0.62]], 0.014, RED);
-    const fan = Array.from({ length: 13 }, (_, i) => { const a = (62 + i * 56 / 12) * DEG; return [Math.cos(a) * 0.56, 0.44 + Math.sin(a) * 0.56]; });
-    plate(b, [[-0.075, 0.6], [0.075, 0.6], ...fan], 0.007, RUBBER, [0, 0, -0.004]);
-    for (let i = 1; i < 12; i++) { const a = (62 + i * 56 / 12) * DEG; b.line([Math.cos(a) * 0.2, 0.44 + Math.sin(a) * 0.2, 0.001], [Math.cos(a) * 0.55, 0.44 + Math.sin(a) * 0.55, 0.001], COLORS.black); }
-  }
-
   // ---------- Taschen und Kleidung ----------
 
   // Schwarze Packtasche des Hitzeschutzanzugs, liegt flach: Reißverschluss, zwei Griffe, Anhänger ohne Text
@@ -126,17 +107,6 @@
     part.tube([[-0.17, 0.085, 0.02], [0, 0.117, 0], [0.17, 0.085, 0.01]], 0.005, COLORS.yellow);
     for (const s of [-1, 1]) part.tube([[-0.08, 0.1, s * 0.07], [-0.05, 0.135, s * 0.09], [0.05, 0.135, s * 0.09], [0.08, 0.1, s * 0.07]], 0.009, COLORS.black);
     part.box(0.05, 0.004, 0.09, COLORS.white, [0.07, 0.115, 0.13], [22, 20, 0]);
-    b.merge(part, p, [0, turn, 0]);
-  }
-
-  // Eingeschweißtes Kleidungspaket mit Größenzettel
-  function clothesPack(b, p, size, turn = 0) {
-    const part = b.empty();
-    cloth(part, [0.25, 0.08, 0.27], 0x39424d, [0, 0, 0]);
-    cloth(part, [0.27, 0.03, 0.29], FILM, [0, -0.028, 0]);
-    part.box(0.13, 0.004, 0.17, COLORS.white, [0.01, 0.044, -0.02], [0, 6, 0]);
-    part.decal(0.06, 0.08, lettering(size, '#2b323b', '700'), [0.01, 0.048, -0.02], [-90, 0, 0]);
-    for (const s of [-1, 1]) part.line([s * 0.1, 0.045, -0.11], [s * 0.06, 0.05, 0.12], COLORS.white);
     b.merge(part, p, [0, turn, 0]);
   }
 

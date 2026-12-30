@@ -28,7 +28,7 @@
     {
       id: 'HAB-G2_2', name: 'Links', face: 'A', opening: [0.02, 0.315, 0.03, 0.5], view: [0.4, 0.6, 1.0, 12, 0.15],
       items: [
-        { name: 'Bolzenschneider', count: 1, model: 'bolt-cutter-blue',
+        { name: 'Bolzenschneider', count: 1, model: 'bolt-cutter',
           info: 'Zum Durchtrennen von Ketten, Schlössern und Stäben. Er hängt an der linken Seitenwand.',
           rest: [0.055, 0.46, 0.13, 0, 90, -90], out: [-0.12, 0.98, -0.5, 0, 0, -90] },
         { name: 'Tragetasche mit 10 Fluchthauben', count: 1, model: 'escape-hood-bag-long',

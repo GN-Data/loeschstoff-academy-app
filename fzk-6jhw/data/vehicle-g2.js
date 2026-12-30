@@ -127,7 +127,7 @@
         { name: 'Kraftstoffkanister 20 L', count: 1, model: 'fuel-can',
           info: 'Vorrat an Kraftstoff für den Stromerzeuger. Zum Nachtanken den Motor abstellen und Zündquellen fernhalten.',
           rest: [0.2, 0.26, 0.3, 0, 90, 0], out: [0.05, 0.42, -0.5, 0, 30, 0] },
-        { name: 'Ausgießer für Kraftstoffkanister', count: 1, model: 'fuel-spout',
+        { name: 'Ausgießer für Kraftstoffkanister', count: 1, model: 'canister-spout',
           info: 'Wird auf den Kanister gesetzt, damit beim Nachtanken nichts danebenläuft.',
           rest: [0.1, 0.5, 0.2, 0, 90, 0], out: [0.12, 0.9, -0.5, 0, 0, 0] }
       ]

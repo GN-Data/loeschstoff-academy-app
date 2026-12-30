@@ -72,7 +72,7 @@
           info: 'Deckt Gullys und Kanaleinläufe ab. Sie soll verhindern, dass ausgelaufene Stoffe oder verschmutztes Löschwasser in die Kanalisation fließen.',
           rest: [0.825, 0.31, 0.2, -90, 0, 0], out: [1.02, 0.56, -0.5, -15, -14, 0] },
         { name: 'Schachthaken', count: 4, model: 'manhole-hooks',
-          info: 'Damit werden Schachtdeckel und Gullyroste angehoben. Der Haken greift in die Öffnung, gezogen wird am Griff.',
+          info: 'Damit werden Schachtdeckel und Gullyroste angehoben. Die Spitze greift in die Öffnung, gezogen wird am Griff.',
           rest: [0.83, 0.15, 0.2, -90, 0, 90], out: [0.56, 0.6, -0.45, 0, 15, 0] }
       ]
     },

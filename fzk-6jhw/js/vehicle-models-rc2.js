@@ -24,14 +24,21 @@
     b.merge(part, p, turn);
   }
 
-  // Ein Wasserabzieher, Lippe unten, Höhe 1,5 m: schwarz mit breiter Gummilippe oder weiß mit blauen Griffen
-  function squeegee(b, dark) {
-    const grip = dark ? COLORS.white : 0x2f7fd0;
-    b.cyl(0.013, 1.4, COLORS.steel, [0, 0.02, 0], [90, 0, 0], { seg: 14 });
-    b.cyl(0.018, 0.13, grip, [0, 0.69, 0], [90, 0, 0], { seg: 14 }).cyl(0.021, 0.1, dark ? COLORS.white : grip, [0, -0.62, 0], [90, 0, 0], { seg: 14 });
-    b.box(0.06, 0.06, 0.03, COLORS.white, [0, -0.685, 0]).box(0.6, 0.032, 0.03, COLORS.white, [0, -0.715, 0]);
-    b.box(0.62, dark ? 0.05 : 0.026, 0.014, dark ? COLORS.black : 0xdfe5ea, [0, dark ? -0.75 : -0.74, 0]);
+  // Kopf des Wasserabziehers: weiße Schiene mit schwarzer Gummilippe oben und Tülle unten
+  function squeegeeHead(b) {
+    b.box(0.5, 0.035, 0.035, COLORS.white, [0, 0, 0]).box(0.52, 0.05, 0.014, COLORS.black, [0, 0.04, 0]).cyl(0.02, 0.06, COLORS.white, [0, -0.04, 0], [90, 0, 0], { seg: 14 }).cyl(0.013, 0.062, COLORS.black, [0, -0.0405, 0], [90, 0, 0], { seg: 14 });
   }
+
+  // Wasserabzieher: Kopf oben, Stiel mit blauen Griffen bis low nach unten
+  function squeegee(b, low = -0.7) {
+    b.cyl(0.013, 0.6 - low, COLORS.steel, [0, (0.6 + low) / 2, 0], [90, 0, 0], { seg: 14 });
+    b.cyl(0.018, 0.12, 0x2f7fd0, [0, low + 0.06, 0], [90, 0, 0], { seg: 14 }).cyl(0.019, 0.09, 0x2f7fd0, [0, 0.5, 0], [90, 0, 0], { seg: 14 });
+    const head = b.empty();
+    squeegeeHead(head);
+    b.merge(head, [0, 0.64, 0]);
+  }
+
+  Object.assign(window.Vehicle3D.kit, { squeegee, squeegeeHead }); // auch für js/vehicle-models-g2.js und js/vehicle-models-lf.js
 
   // Flacher, runder Stoffkörper um die Hochachse: unten Radius r0, oben r1, in der Tiefe auf flat gestaucht
   function sack(b, r0, r1, h, flat, color, p) {
@@ -250,16 +257,12 @@
 
     // Vier Wasserabzieher: zwei mit der Lippe nach oben, zwei mit der Lippe nach unten; im Vorschaubild ein einzelner
     squeegees(b, preview = false) {
-      const single = (dark, p, r) => {
+      if (preview) { squeegee(b, 0.05); return; }
+      for (const [x, y, z, turn] of [[-0.055, 0.02, 0, 0], [-0.02, 0, 0.045, 0], [0.05, 0.05, 0, 180], [0.085, 0.03, 0.045, 180]]) {
         const part = b.empty();
-        squeegee(part, dark);
-        b.merge(part, p, r);
-      };
-      if (preview) { single(true, [0, 0, 0], [0, 0, -38]); return; }
-      single(true, [-0.055, 0.02, 0.0], [0, 0, 180]);
-      single(true, [-0.02, 0.0, 0.045], [0, 0, 180]);
-      single(false, [0.05, 0.05, 0.0], [0, 0, 0]);
-      single(false, [0.085, 0.03, 0.045], [0, 0, 0]);
+        squeegee(part);
+        b.merge(part, [x, y, z], [0, 0, turn]);
+      }
     },
 
     // Metallkiste mit rundem Ausschnitt, darin der gerippte Saugschlauch; im Vorschaubild liegen Saugrohre und Bodensaugdüse davor

@@ -217,11 +217,11 @@
     b.box(w, h - 0.04, d, COLORS.black, [0, 0, 0]).box(w - 0.04, h, d - 0.03, COLORS.black, [0, 0, 0]).box(w - 0.05, h - 0.06, d + 0.012, DARK, [0, 0, 0]);
   }
 
-  // Bolzenschneider, liegt entlang x, Backen links; second färbt die zweite Griffkappe
-  function boltCutter(b, second = COLORS.red) {
+  // Bolzenschneider, liegt entlang x, Backen links, blaue Griffkappen
+  function boltCutter(b) {
     for (const s of [-1, 1]) {
       b.tube([[-0.24, s * 0.02, 0], [-0.1, s * 0.045, 0], [0.1, s * 0.06, 0], [0.28, s * 0.05, 0]], 0.014, COLORS.red);
-      b.tube([[0.27, s * 0.05, 0], [0.36, s * 0.044, 0], [0.44, s * 0.04, 0]], 0.019, s > 0 ? STRAP : second);
+      b.tube([[0.27, s * 0.05, 0], [0.36, s * 0.044, 0], [0.44, s * 0.04, 0]], 0.019, STRAP);
       plate(b, [[-0.42, 0.004], [-0.36, 0.04], [-0.28, 0.045], [-0.22, 0.03], [-0.22, 0.004]].map(([x, y]) => [x, y * s]), 0.022, COLORS.black);
     }
     for (const x of [-0.31, -0.245]) b.cyl(0.013, 0.034, COLORS.steel, [x, 0, 0]);
@@ -367,8 +367,7 @@
     },
 
     // Großer Bolzenschneider mit roten Griffen, waagerecht
-    'bolt-cutter': (b) => boltCutter(b),
-    'bolt-cutter-blue': (b) => boltCutter(b, STRAP),
+    'bolt-cutter': boltCutter,
 
     // Zehn Rundschlingen in vier Farben; im Vorschaubild drei
     'round-slings'(b, preview = false) {

@@ -3,15 +3,13 @@
  * Aufbau und Regeln: siehe Kopf von js/vehicle-models-rc4.js.
  */
 (function() {
-  const { COLORS, DEG, coil, plate, chequer, rounded, loft, band, coupling, hoseRoll, part, block, slide, latch, openBox, recessedGrip, beltFront, beltMark, flapFloor, hollowNozzle, lettering } = window.Vehicle3D.kit;
+  const { COLORS, DEG, coil, plate, chequer, rounded, loft, band, coupling, hoseRoll, hoseRope, part, block, slide, latch, openBox, recessedGrip, beltFront, beltMark, flapFloor, hollowNozzle, lettering, manholeHook } = window.Vehicle3D.kit;
   const DARK = 0x2b323b;
   const RED = 0xd62b20;
-  const IRON = 0x3b3f45; // dunkles Eisen der Schachthaken
   const ORANGE = 0xf4601c; // Gehäuse der Motorgeräte
   const NEON = 0xdbe52c;
   const HOSE = 0xece6d6;
   const WOOD = 0xc99657;
-  const ROPE = 0xe6d8b8;
   const REEL = 0x2b6ea3; // blaue Kabeltrommeln
   const PANEL = 0x1f55b5; // blaues Bedienfeld
   const PLUG = 0x2f86d6; // blaue Steckdosen
@@ -67,19 +65,6 @@
   function pipePiece(b, length, r, ring, color = COLORS.steel) {
     b.cyl(r, length, color, [0, 0, 0], [0, 90, 0]);
     for (const s of [-1, 1]) coupling(b, ring, [s * (length / 2 + 0.012), 0, 0], [0, s * 90, 0]);
-  }
-
-  // Schachthaken: ovaler Griff quer zum Rundstahl, unten eine Pfeilspitze
-  function manholeHook(b, p) {
-    part(b, p, [0, 0, 0], (g) => {
-      const oval = [];
-      for (const s of [1, -1]) for (let i = 0; i <= 6; i++) {
-        const t = (-90 + i * 30) * DEG;
-        oval.push([s * (0.03 + Math.cos(t) * 0.042), 0.16 + s * Math.sin(t) * 0.042, 0]);
-      }
-      g.tube(oval, 0.008, IRON, true).cyl(0.008, 0.2, IRON, [0, 0.018, 0], [90, 0, 0]);
-      g.cyl(0.022, 0.05, IRON, [0, -0.1, 0], [90, 0, 0], { front: 0.002, seg: 4 });
-    });
   }
 
   // Kette aus Eisengliedern entlang der Punkte, jedes zweite Glied um 90 Grad gedreht
@@ -163,7 +148,6 @@
     });
   }
 
-  Object.assign(window.Vehicle3D.kit, { manholeHook, ironChain }); // auch für Schachthaken anderer Fahrzeuge
 
   window.Vehicle3D.addModels({
     // ---------- Bauformen, Ursprung in der Fahrzeugmitte auf der Straße ----------
@@ -417,15 +401,12 @@
 
     // ---------- G6 ----------
 
-    // Fünf Seilschlauchhalter: heller Strick mit Holzknebel; im Vorschaubild einer
+    // Fünf Seilschlauchhalter, liegen übereinander; im Vorschaubild einer
     'rope-hose-holders-5'(b, preview = false) {
-      const holder = (g) => {
-        g.tube([[-0.12, 0, 0], [-0.04, 0.035, 0.01], [0.07, 0.03, 0.01], [0.13, 0, 0], [0.07, -0.03, 0.005], [-0.04, -0.03, 0.005], [-0.12, 0, 0]], 0.008, ROPE);
-        g.cyl(0.013, 0.1, WOOD, [-0.13, 0, 0], [90, 0, 0]).ring(0.014, 0.004, ROPE, [-0.13, 0, 0], [90, 0, 0]);
-        g.tube([[0.12, 0, 0], [0.17, 0.02, 0.0], [0.21, 0, 0], [0.17, -0.02, 0.0], [0.12, 0, 0]], 0.007, ROPE);
-      };
-      if (preview) holder(b);
-      else for (let i = 0; i < 5; i++) part(b, [(i % 3 - 1) * 0.045, (i % 2) * 0.012, (i - 2) * 0.05], [90, 0, i % 2 ? 175 : 5], holder);
+      if (preview) { hoseRope(b, 0); return; }
+      const rope = b.empty();
+      hoseRope(rope, 0);
+      for (let i = 0; i < 5; i++) b.merge(rope, [(i % 2 - 0.5) * 0.02, i * 0.022, (i % 3 - 1) * 0.02], [-90, 0, i % 2 ? 180 : 0]);
     },
 
     // Vier Rollschläuche hochkant nebeneinander, abwechselnd hell und gelb; im Vorschaubild einer

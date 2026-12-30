@@ -36,22 +36,15 @@
 
   // ---------- Geräte ----------
 
-  // Beutel mit dunkler Kleidung, obenauf ein weißes Blatt mit der Größe
-  function clothesBag(b, [x, y, z], size, turn = 0) {
+  // Eingeschweißtes Kleidungspaket mit Größenzettel
+  function clothesPack(b, p, size, turn = 0) {
     const part = b.empty();
-    cloth(part, [0.25, 0.066, 0.34], NAVY, [0, 0, 0]);
-    plate(part, [[-0.085, -0.06], [0.085, -0.07], [0.09, 0.07], [-0.08, 0.075]], 0.003, COLORS.white, [0, 0.042, 0.03], [-90, 0, 0]);
-    part.decal(0.05, 0.06, (g, w, h) => {
-      g.fillStyle = '#1B2430';
-      g.textAlign = 'center';
-      g.textBaseline = 'middle';
-      g.font = `700 ${h * 0.8}px sans-serif`;
-      g.fillText(size, w / 2, h / 2, w);
-    }, [0, 0.046, 0.03], [-90, 0, 0]);
-    // Falten der Folie
-    for (const [q, w] of [[-0.09, 0.05], [0.02, -0.04], [0.1, 0.03]]) part.line([q, 0.036, -0.14], [q + w, 0.036, -0.05], PLASTIC).line([q, 0.031, 0.12], [q + w, 0.02, 0.165], PLASTIC);
-    cloth(part, [0.17, 0.03, 0.05], PLASTIC, [0, 0.012, -0.175]);
-    b.merge(part, [x, y, z], [0, turn, 0]);
+    cloth(part, [0.25, 0.08, 0.27], 0x39424d, [0, 0, 0]);
+    cloth(part, [0.27, 0.03, 0.29], PLASTIC, [0, -0.028, 0]);
+    part.box(0.13, 0.004, 0.17, COLORS.white, [0.01, 0.044, -0.02], [0, 6, 0]);
+    part.decal(0.06, 0.08, lettering(size, '#2b323b', '700'), [0.01, 0.048, -0.02], [-90, 0, 0]);
+    for (const s of [-1, 1]) part.line([s * 0.1, 0.045, -0.11], [s * 0.06, 0.05, 0.12], COLORS.white);
+    b.merge(part, p, [0, turn, 0]);
   }
 
   // Warnblitzleuchte, stehend: gelbe Riffelscheibe im roten Rahmen mit Drahtbügel, darunter das rot-schwarze Gehäuse;
@@ -278,7 +271,7 @@
     b.cyl(0.013, 0.07, COLORS.grey, [0.063, 0.003, 0], undefined, { seg: 18 });
   }
 
-  Object.assign(window.Vehicle3D.kit, { band, ropeBag, standingLight, flashLight, mask, woolBlanket }); // auch für js/vehicle-models-kabine.js, js/vehicle-models-hab.js und js/vehicle-models-lf-kabine.js
+  Object.assign(window.Vehicle3D.kit, { band, ropeBag, standingLight, flashLight, mask, woolBlanket, clothesPack }); // auch für js/vehicle-models-kabine.js, js/vehicle-models-hab.js und js/vehicle-models-lf-kabine.js
 
   window.Vehicle3D.addModels({
     // Ausbau im Heck: Ablage aus Riffelblech, darauf das Gestell aus Aluprofilen, unten Boden mit Seitenkästen und fest verbaute Halter.
@@ -366,11 +359,11 @@
 
     // Zehnmal Ersatzkleidung im Klarsichtbeutel; im Vorschaubild ein Beutel
     'spare-clothes'(b, preview = false) {
-      if (preview) { clothesBag(b, [0, 0, 0], 'L'); return; }
+      if (preview) { clothesPack(b, [0, 0, 0], 'L'); return; }
       const sizes = ['M', 'L', 'S', 'XL'];
       for (let i = 0; i < 10; i++) {
         const [layer, place] = [Math.floor(i / 4), i % 4];
-        clothesBag(b, [(place % 2 - 0.5) * 0.265, (layer - 1) * 0.062, (place < 2 ? 0.18 : -0.18) - (layer === 2 ? 0.02 : 0)], sizes[place], (i % 3 - 1) * 4);
+        clothesPack(b, [(place % 2 - 0.5) * 0.265, (layer - 1) * 0.062, (place < 2 ? 0.18 : -0.18) - (layer === 2 ? 0.02 : 0)], sizes[place], (i % 3 - 1) * 4);
       }
     },
 

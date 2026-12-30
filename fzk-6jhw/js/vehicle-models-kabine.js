@@ -207,7 +207,30 @@
     b.merge(part, [x, 0, 0]);
   }
 
-  Object.assign(window.Vehicle3D.kit, { redRopeBag }); // auch für js/vehicle-models-lf-kabine.js
+  // Gelbe LED-Handlampe mit schwarzem Gummiband, Ursprung unten in der Mitte; tilt dreht den Kopf: 0 leuchtet nach oben, 90 nach vorn (+z)
+  function handLamp(b, tilt = 0) {
+    const ring = (w, d, y, r = 0.016) => rounded([[-w / 2, -d / 2], [w / 2, -d / 2], [w / 2, d / 2], [-w / 2, d / 2]], r).map(([x, z]) => [x, y, z]);
+    const circle = (r, y, n = 12) => Array.from({ length: n }, (_, i) => [Math.sin((i + 0.5) / n * Math.PI * 2) * r, y, Math.cos((i + 0.5) / n * Math.PI * 2) * r]);
+    // Griff mit Griffmulden, unten rund, Gummiband und Aufkleberfeld
+    loft(b, [ring(0.052, 0.044, 0), ring(0.062, 0.054, 0.008), ring(0.062, 0.054, 0.15), ring(0.05, 0.05, 0.175)], LAMP);
+    loft(b, [ring(0.066, 0.058, 0.058), ring(0.068, 0.06, 0.064), ring(0.068, 0.06, 0.092), ring(0.066, 0.058, 0.098)], COLORS.black);
+    plate(b, [[-0.02, 0.045], [0.02, 0.045], [0.012, 0.112], [-0.012, 0.112]], 0.006, COLORS.black, [0, 0, 0.031]);
+    b.box(0.034, 0.03, 0.002, COLORS.white, [0, 0.028, 0.0275]);
+    for (const s of [-1, 1]) for (const y of [0.11, 0.13, 0.15]) b.box(0.003, 0.012, 0.03, 0xd9ae12, [s * 0.0315, y, 0]);
+    // Gelenk mit schwarzen Kappen
+    b.cyl(0.02, 0.058, LAMP, [0, 0.178, 0], [0, 90, 0], { seg: 20 });
+    for (const s of [-1, 1]) b.cyl(0.015, 0.006, COLORS.black, [s * 0.031, 0.178, 0], [0, 90, 0], { seg: 18 });
+    // Kopf: schwarzer Kragen mit Schalter, kantiger gelber Ring und Glas
+    const g = b.empty();
+    loft(g, [circle(0.024, 0.012), circle(0.045, 0.028), circle(0.053, 0.05), circle(0.053, 0.056)], COLORS.black);
+    loft(g, [circle(0.055, 0.054), circle(0.06, 0.062), circle(0.058, 0.088), circle(0.052, 0.098)], LAMP);
+    g.cyl(0.046, 0.004, COLORS.white, [0, 0.099, 0], [-90, 0, 0], { seg: 28 }).cyl(0.022, 0.002, 0xfff3bf, [0, 0.102, 0], [-90, 0, 0], { seg: 20 }).ring(0.034, 0.0015, COLORS.grey, [0, 0.102, 0], [90, 0, 0]);
+    g.cyl(0.014, 0.012, LAMP, [0.052, 0.038, 0], [0, 90, 0], { seg: 16 }).cyl(0.009, 0.018, COLORS.black, [0.053, 0.038, 0], [0, 90, 0], { seg: 14 });
+    b.merge(g, [0, 0.178, 0], [tilt, 0, 0]);
+    return b;
+  }
+
+  Object.assign(window.Vehicle3D.kit, { redRopeBag, handLamp }); // auch für js/vehicle-models-lf-kabine.js
 
   window.Vehicle3D.addModels({
     // Innenraum ohne Dach: Vordersitze, Trennwand mit Gestell, Konsole, Sitzbank mit offener Klappe; front zeichnet Boden und Türen dazu
@@ -279,16 +302,15 @@
       }
     },
 
-    // Handlampe mit rundem Kopf, steht aufrecht
-    'hand-lamp'(b) {
-      b.box(0.055, 0.2, 0.05, LAMP, [0, -0.03, 0]).box(0.06, 0.05, 0.06, COLORS.black, [0, -0.12, 0]).box(0.02, 0.11, 0.006, COLORS.black, [0, -0.03, 0.028]);
-      b.cyl(0.036, 0.05, COLORS.black, [0, 0.095, 0], [90, 0, 0], { seg: 20 }).cyl(0.046, 0.045, LAMP, [0, 0.14, 0], [90, 0, 0], { seg: 8 }).cyl(0.036, 0.006, COLORS.white, [0, 0.164, 0], [90, 0, 0], { seg: 20 });
-      b.box(0.035, 0.018, 0.006, 0x7a1f3d, [0, 0.095, 0.035]).cyl(0.012, 0.02, COLORS.black, [0.042, 0.095, 0], [0, 90, 0]);
+    // Handlampe, steckt mit dem Kopf nach oben im Ladehalter; im Vorschaubild mit dem Kopf nach vorn
+    'hand-lamp'(b, preview = false) {
+      b.merge(handLamp(b.empty(), preview ? 80 : 0), [0, -0.145, 0], [0, preview ? -62 : 0, 0]);
     },
 
     // Zwei Handlampen nebeneinander; im Vorschaubild eine
     'hand-lamps-2'(b, preview = false) {
-      for (const x of preview ? [0] : [-0.07, 0.07]) b.model('hand-lamp', [x, 0, 0]);
+      if (preview) b.merge(handLamp(b.empty(), 80), [0, 0, 0], [0, -62, 0]);
+      else for (const x of [-0.07, 0.07]) b.model('hand-lamp', [x, 0, 0]);
     },
 
     // Handfunkgerät mit der größeren Sprechgarnitur und ihrem roten Knopf, wie an der Trennwand

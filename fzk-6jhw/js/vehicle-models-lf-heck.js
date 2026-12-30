@@ -91,13 +91,6 @@
     ['coupling-wrench', [-0.36, 0.98, 0.13], [0, 0, 70]]
   ];
 
-  // Zeichnet einen Kupplungsschlüssel mit Hakenbogen und schwarzem Griff
-  function wrench(b, z) {
-    const arc = (r, from, to, n) => Array.from({ length: n }, (_, i) => { const a = (from + (to - from) * i / (n - 1)) * DEG; return [-0.1 + Math.cos(a) * r, -0.035 + Math.sin(a) * r]; });
-    plate(b, [...arc(0.078, 10, 172, 14), [-0.188, -0.045], [-0.165, -0.05], ...arc(0.052, 168, 30, 12), [-0.045, -0.035], [-0.02, -0.03], [0.2, -0.03], [0.2, 0.002], [0.02, 0.002]], 0.01, COLORS.steel, [0, 0, z]);
-    plate(b, rounded([[0.06, -0.034], [0.215, -0.034], [0.215, 0.006], [0.06, 0.006]], 0.008), 0.018, DARK, [0, 0, z]);
-  }
-
   window.Vehicle3D.addModels({
     // ---------- Bauformen ----------
 
@@ -223,10 +216,9 @@
       for (const x of preview ? [0] : [-0.09, 0.09]) b.model('utility-rope', [x, 0, 0], preview ? [0, 0, 0] : [-70, 0, x < 0 ? 6 : -8]);
     },
 
-    // Kupplungsschlüssel, einzeln und zu dritt im Halter; im Vorschaubild einer
-    'coupling-wrench': (b) => wrench(b, 0),
+    // Drei Kupplungsschlüssel im Halter; im Vorschaubild einer
     'coupling-wrenches-3'(b, preview = false) {
-      for (const z of preview ? [0] : [-0.034, 0, 0.034]) wrench(b, z);
+      for (const z of preview ? [0] : [-0.034, 0, 0.034]) b.model('coupling-wrench', [0, 0, z]);
     },
 
     // ---------- Haspeln und Unterbau ----------

@@ -3,12 +3,13 @@
  * Aufbau und Regeln: siehe Kopf von js/vehicle-models-rc4.js.
  */
 (function() {
-  const { COLORS } = window.Vehicle3D.kit;
+  const { COLORS, DEG } = window.Vehicle3D.kit;
   const BLUE = 0x2458c9;
   const SHEET_BLUE = 0x2f9be0;
   const GLOVE_GREEN = 0x2f5a48;
   const SUIT_ORANGE = 0xe9573a;
   const WOOD = 0xc98f4e;
+  const IRON = 0x3b3f45;
 
   // Klebebandrolle mit der Achse quer (x)
   function tapeRoll(b, radius, width, color, core, x = 0, z = 0) {
@@ -50,8 +51,21 @@
     b.tube([[x, 0.6, z], [x + 0.045, 0.6, z], [x + 0.05, 0.59, z], [x + 0.05, 0.51, z], [x + 0.038, 0.49, z], [x + 0.022, 0.5, z], [x + 0.02, 0.52, z]], 0.005 * thick, red);
   }
 
+  // Schachthaken: ovaler Griff quer zum Rundstahl, unten eine Pfeilspitze
+  function manholeHook(b, p) {
+    const oval = [];
+    for (const s of [1, -1]) for (let i = 0; i <= 6; i++) {
+      const t = (-90 + i * 30) * DEG;
+      oval.push([s * (0.03 + Math.cos(t) * 0.042), 0.16 + s * Math.sin(t) * 0.042, 0]);
+    }
+    b.merge(b.empty().tube(oval, 0.008, IRON, true).cyl(0.008, 0.2, IRON, [0, 0.018, 0], [90, 0, 0]).cyl(0.022, 0.05, IRON, [0, -0.1, 0], [90, 0, 0], { front: 0.002, seg: 4 }), p);
+  }
+
+  Object.assign(window.Vehicle3D.kit, { manholeHook }); // auch für js/vehicle-models-lf-rechts.js
+
   window.Vehicle3D.addModels({
     // Zwei breite gelbe Klebebandrollen nebeneinander
+    'chemical-tape-1': (b) => tapeRoll(b, 0.076, 0.058, COLORS.yellow, COLORS.white),
     'chemical-tape'(b) {
       for (const x of [-0.031, 0.031]) tapeRoll(b, 0.076, 0.058, COLORS.yellow, COLORS.white, x);
     },
@@ -120,13 +134,10 @@
       b.tube([[0.05, 0.11, 0.074], [0.08, 0.02, 0.078], [0.06, -0.12, 0.074]], 0.004, 0x7cc4f2);
     },
 
-    // Vier Schachthaken in zwei Lagen: Rundstahl mit Griffbügel unten und gebogener Spitze oben
-    'manhole-hooks'(b) {
-      for (const z of [-0.018, 0.018]) for (const side of [-1, 1]) {
-        const x = side * 0.066 + z * 0.9;
-        b.tube([[x, -0.17, z], [x, 0, z], [x, 0.2, z], [x + 0.008, 0.23, z], [x + 0.035, 0.238, z], [x + 0.07, 0.228, z]], 0.008, COLORS.black);
-        b.tube([[x, -0.17, z], [x - 0.035, -0.173, z], [x - 0.054, -0.2, z], [x - 0.035, -0.228, z], [x + 0.035, -0.228, z], [x + 0.054, -0.2, z], [x + 0.035, -0.173, z]], 0.009, COLORS.black, true);
-      }
+    // Vier Schachthaken in zwei Lagen; im Vorschaubild zwei
+    'manhole-hooks'(b, preview = false) {
+      if (preview) for (const s of [-1, 1]) manholeHook(b, [s * 0.1, 0, 0]);
+      else for (const z of [-0.018, 0.018]) for (const s of [-1, 1]) manholeHook(b, [s * 0.08 + z * 0.9, 0, z]);
     },
 
     // Faltbare rote Auffangwanne, zusammengelegt; im Vorschaubild aufgestellt mit Seilen an den Ecken

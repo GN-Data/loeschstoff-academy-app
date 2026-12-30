@@ -13,7 +13,6 @@
   const PURPLE = 0xa8328f; // Kennzeichnung der Kupplungen
   const ROPE = 0xf0e8d2;
   const ROPE_DARK = 0xc9bd9c;
-  const CANVAS = 0xaab09b; // Tuch der Krankentrage
   const BLUE = 0x2f86d6; // Handräder der Atemluftflaschen
   const STRAP = 0x2456c8; // blaue Haltegurte
   const SHEET = 0xe4e8ec; // hell lackiertes Blech
@@ -186,6 +185,28 @@
     b.ring(0.026, 0.008, ROPE, [-0.185, 0.03, y], [0, 0, 0]);
   }
 
+  // Reserveflasche entlang z: dunkelblauer Überzug mit weißem Streifen, vorn das Ventil mit Handrad; radius ist der halbe Durchmesser
+  function spareBottle(b, x, y, radius = 0.082, wheel = BLUE) {
+    airBottle(b, radius, 0.51, [x, y, 0.235], [-90, 0, 0]);
+    b.box(0.022, 0.003, 0.3, COLORS.white, [x, y + radius, -0.03]);
+    b.cyl(0.018, 0.05, COLORS.steel, [x, y, 0.24]).cyl(0.013, 0.045, COLORS.steel, [x + 0.026, y, 0.245], [0, 90, 0]).cyl(0.03, 0.03, wheel, [x, y, 0.275], undefined, { front: 0.026, seg: 8 }).cyl(0.012, 0.003, COLORS.red, [x, y, 0.292]);
+  }
+
+  // Zusammengelegte Krankentrage entlang x: zwei Stangen im grauen Tuch, zwei Riemen, hochstehende Metallfüße an beiden Enden; half ist die halbe Länge
+  function greyStretcher(b, half, { y = 0, z = 0, feet = true, color = 0x8a9296 } = {}) {
+    const part = b.empty();
+    for (const s of [-0.036, 0.036]) {
+      part.cyl(0.022, half * 2, 0xc8bfae, [0, 0, s], [0, 90, 0]);
+      for (const e of [-1, 1]) part.cyl(0.025, 0.05, DARK, [e * (half - 0.09), 0, s], [0, 90, 0]);
+      if (feet) for (const x of [-half + 0.17, half - 0.17]) part.box(0.045, 0.11, 0.034, COLORS.steel, [x, 0.07, s]).box(0.05, 0.012, 0.04, COLORS.alu, [x, 0.127, s]).cyl(0.006, 0.05, COLORS.grey, [x, 0.09, s]);
+    }
+    // Gemeinsames Tuch um beide Stangen, mit zwei Riemen gehalten
+    const wrap = (k, r, w) => Array.from({ length: 20 }, (_, j) => { const a = j / 20 * Math.PI * 2; return [k, Math.sin(a) * r * (1 + Math.sin(j * 2.1 + k * 9) * 0.05), Math.cos(a) * w]; });
+    loft(part, [-1, -0.6, -0.2, 0.2, 0.6, 1].map((k, i) => wrap(k * (half - 0.24), 0.038 + (i % 2) * 0.004, 0.071 + (i % 2) * 0.003)), color);
+    for (const x of [-half * 0.4, half * 0.4]) loft(part, [x - 0.018, x + 0.018].map((k) => wrap(k, 0.047, 0.078)), DARK);
+    b.merge(part, [0, y, z]);
+  }
+
   // Schlauchhalter: helles Gurtband mit dreieckigem Haken aus Stahl und dunklem Ende
   function hoseStrap(b, x) {
     plate(b, [[-0.018, -0.22], [0.018, -0.22], [0.02, 0.1], [-0.02, 0.1]], 0.006, ROPE, [x, 0, 0]);
@@ -311,7 +332,7 @@
     for (let i = 0; i < 6; i++) b.ring(0.012, 0.003, COLORS.steel, [0.115 + i * 0.002, 0.1 - i * 0.02, -0.08], [0, i % 2 ? 90 : 0, 0]);
   }
 
-  Object.assign(window.Vehicle3D.kit, { coupling, hoseRoll }); // auch für js/vehicle-models-lf-links.js
+  Object.assign(window.Vehicle3D.kit, { coupling, hoseRoll, spareBottle, greyStretcher, hoseRope }); // auch für js/vehicle-models-lf-links.js
 
   window.Vehicle3D.addModels({
     // ---------- Einbauten ----------
@@ -496,50 +517,24 @@
       }
     },
 
-    // Zusammengeklappte Krankentrage: Holme, Tuch dazwischen, schwarze Gurte und Füße; liegt entlang x
-    'stretcher-folded'(b) {
-      const edge = 0x7f8671; // Falten und Nähte im Tuch
-      // Vier Holme, zu zweit nebeneinander; das Tuch ist um sie herumgewickelt
-      for (const [y, z, shift] of [[0.028, 0.03, 0.006], [0.028, -0.03, -0.008], [-0.032, 0.03, -0.004], [-0.032, -0.03, 0.01]]) {
-        b.cyl(0.0155, 0.95, COLORS.steel, [shift, y, z], [0, 90, 0], { seg: 18 });
-        for (const s of [-1, 1]) {
-          b.cyl(0.019, 0.012, COLORS.steel, [shift + s * 0.474, y, z], [0, 90, 0], { seg: 18 }).cyl(0.0235, 0.36, CANVAS, [shift + s * 0.268, y, z], [0, 90, 0], { seg: 18 });
-          b.line([shift + s * 0.1, y + 0.0165, z + (z > 0 ? 0.0175 : -0.0175)], [shift + s * 0.44, y + 0.0165, z + (z > 0 ? 0.0175 : -0.0175)], edge);
-          // Messingfarbene Nieten halten das Tuch an den Holmen
-          for (const x of [0.4, 0.31]) b.cyl(0.0055, 0.004, 0xd0a23a, [shift + s * x, y + (y > 0 ? 0.023 : 0), z + (y > 0 ? 0 : Math.sign(z) * 0.023)], y > 0 ? [-90, 0, 0] : z > 0 ? undefined : [0, 180, 0], { seg: 12 });
-        }
-      }
-      // Zusammengelegtes Tuch zwischen den Holmen und die Lage, die in der Mitte außen herumliegt
-      cloth(b, [0.84, 0.085, 0.052], 0x979d88, [0, 0, 0]);
-      cloth(b, [0.8, 0.034, 0.075], CANVAS, [0.01, 0.046, 0.002]);
-      cloth(b, [0.38, 0.118, 0.118], CANVAS, [-0.015, 0.0, 0]);
-      for (const [x, y, w] of [[-0.17, 0.018, 0.11], [-0.03, -0.022, 0.13], [0.05, 0.028, 0.1]]) b.line([x, y, 0.0605], [x + w, y + 0.012, 0.0605], edge);
-      for (const [x, w] of [[-0.36, 0.13], [0.2, 0.16]]) b.line([x, 0.064, 0.012], [x + w, 0.063, -0.008], edge);
-      // Zwei schwarze Gurte mit Klemmschnalle, die Enden hängen lose herab
-      for (const x of [-0.14, 0.11]) {
-        const loop = [[0, 0.065, 0.045], [0, 0.045, 0.063], [0, -0.045, 0.063], [0, -0.065, 0.045], [0, -0.065, -0.045], [0, -0.045, -0.063], [0, 0.045, -0.063], [0, 0.065, -0.045], [0, 0.065, 0.045]].map(([, y, z]) => [x, y, z]);
-        for (let i = 1; i < loop.length; i++) {
-          const [p, q] = [loop[i - 1], loop[i]];
-          b.box(0.042, 0.005, Math.hypot(q[1] - p[1], q[2] - p[2]) + 0.004, DARK, [x, (p[1] + q[1]) / 2, (p[2] + q[2]) / 2], [Math.atan2(p[1] - q[1], q[2] - p[2]) / DEG, 0, 0]);
-        }
-        b.box(0.05, 0.034, 0.006, COLORS.steel, [x, 0.012, 0.068]).box(0.036, 0.008, 0.008, COLORS.grey, [x, 0.02, 0.071]).box(0.036, 0.007, 0.008, COLORS.black, [x, 0.004, 0.071]);
-        band(b, [[x, 0.0, 0.072], [x + 0.004, -0.04, 0.078], [x + 0.014, -0.085, 0.072], [x + 0.01, -0.1, 0.076]], 0.03, 0.004, COLORS.black);
-      }
-      // Eingeklappte Füße: schwarze Bügel unter den Holmen
-      for (const x of [-0.34, 0.33]) for (const z of [-0.03, 0.03]) {
-        for (const s of [-1, 1]) b.box(0.008, 0.044, 0.026, DARK, [x + s * 0.024, -0.071, z]);
-        b.box(0.056, 0.008, 0.026, DARK, [x, -0.093, z]).box(0.056, 0.008, 0.03, COLORS.steel, [x, -0.055, z]);
-      }
+    // Krankentrage, in der Mitte geklappt: zwei Lagen übereinander, Füße oben; im Vorschaubild eine Lage wie im 41/1
+    'stretcher-folded'(b, preview = false) {
+      if (preview) { greyStretcher(b, 0.42); return; }
+      greyStretcher(b, 0.475, { y: -0.046, feet: false });
+      greyStretcher(b, 0.475, { y: 0.046 });
     },
 
-    // Zwei Kupplungsschlüssel: Hakenbogen und schwarzer Griff; im Vorschaubild einer
-    'coupling-wrenches-2'(b, preview = false) {
+    // Kupplungsschlüssel: Hakenbogen und schwarzer Griff
+    'coupling-wrench'(b) {
       const arc = (r, from, to, n) => Array.from({ length: n }, (_, i) => { const a = (from + (to - from) * i / (n - 1)) * DEG; return [-0.1 + Math.cos(a) * r, -0.035 + Math.sin(a) * r]; });
-      for (const z of preview ? [0] : [-0.038, 0.038]) {
-        plate(b, [...arc(0.078, 10, 172, 14), [-0.188, -0.045], [-0.165, -0.05], ...arc(0.052, 168, 30, 12), [-0.045, -0.035], [-0.02, -0.03], [0.2, -0.03], [0.2, 0.002], [0.02, 0.002]], 0.01, COLORS.steel, [0, 0, z]);
-        for (const [x, y] of [[-0.158, -0.02], [-0.1, 0.012]]) b.box(0.016, 0.016, 0.01, COLORS.steel, [x, y, z], [0, 0, 30]);
-        plate(b, rounded([[0.06, -0.034], [0.215, -0.034], [0.215, 0.006], [0.06, 0.006]], 0.008), 0.018, DARK, [0, 0, z]);
-      }
+      plate(b, [...arc(0.078, 10, 172, 14), [-0.188, -0.045], [-0.165, -0.05], ...arc(0.052, 168, 30, 12), [-0.045, -0.035], [-0.02, -0.03], [0.2, -0.03], [0.2, 0.002], [0.02, 0.002]], 0.01, COLORS.steel);
+      for (const [x, y] of [[-0.158, -0.02], [-0.1, 0.012]]) b.box(0.016, 0.016, 0.01, COLORS.steel, [x, y, 0], [0, 0, 30]);
+      plate(b, rounded([[0.06, -0.034], [0.215, -0.034], [0.215, 0.006], [0.06, 0.006]], 0.008), 0.018, DARK);
+    },
+
+    // Zwei Kupplungsschlüssel; im Vorschaubild einer
+    'coupling-wrenches-2'(b, preview = false) {
+      for (const z of preview ? [0] : [-0.038, 0.038]) b.model('coupling-wrench', [0, 0, z]);
     },
 
     // Schlüssel für Unterflurhydranten: Quergriff mit flach geschmiedeter, schräg abgebogener Spitze zum Anheben des Deckels, langer Schaft, unten Vierkanthülse
@@ -688,13 +683,9 @@
       for (const x of [-0.09, 0.09]) b.merge(lamp, [x, 0, 0], [-90, 0, 72]);
     },
 
-    // Zwei Reserveflaschen übereinander, liegen entlang z: dunkelblauer Überzug, Ventil mit blauem Handrad vorn; im Vorschaubild eine
+    // Zwei Reserveflaschen übereinander, liegen entlang z; im Vorschaubild eine
     'spare-bottles-2'(b, preview = false) {
-      for (const y of preview ? [0] : [-0.1225, 0.1225]) {
-        airBottle(b, 0.082, 0.51, [0, y, 0.235], [-90, 0, 0]);
-        b.box(0.022, 0.003, 0.3, COLORS.white, [0, y + 0.0825, -0.03]);
-        b.cyl(0.018, 0.05, COLORS.steel, [0, y, 0.24]).cyl(0.013, 0.045, COLORS.steel, [0.026, y, 0.245], [0, 90, 0]).cyl(0.03, 0.03, BLUE, [0, y, 0.275], undefined, { front: 0.026, seg: 8 }).cyl(0.012, 0.003, COLORS.red, [0, y, 0.2915]);
-      }
+      for (const y of preview ? [0] : [-0.1225, 0.1225]) spareBottle(b, 0, y);
     },
 
     // Ausgießer für den Kraftstoffkanister: schwarzer Kopf mit Klemmhebel, biegsames Rohr aus Metall, Messingspitze

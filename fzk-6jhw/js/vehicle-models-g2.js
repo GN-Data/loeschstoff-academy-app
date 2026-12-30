@@ -3,15 +3,13 @@
  * Aufbau und Regeln: siehe Kopf von js/vehicle-models-rc4.js.
  */
 (function() {
-  const { COLORS, DEG, plate, chequer } = window.Vehicle3D.kit;
+  const { COLORS, DEG, plate, chequer, squeegeeHead } = window.Vehicle3D.kit;
   const EXTINGUISHER = 0xd8281f;
   const CASE = 0xf2c81b; // Gelb des Stromerzeugers
   const BLUE = 0x1f6fe0;
   const AMBER = 0xffa51e;
-  const RUST = 0xa8432c; // Rotbraun der Absperrstangen und Tüllen
   const WOOD = 0xb98a55;
   const GREEN = 0x4f8a3c;
-  const OLIVE = 0x4c5b3a;
   const PAINT = 0xd62b20; // Rot des Fahrzeugs
   const DARK = 0x3a424c;
 
@@ -38,11 +36,14 @@
     b.add(new b.T.SphereGeometry(radius, 12, 8), color, [x, y0, z], undefined, false);
   }
 
-  // Feuerpatsche: Stiel unten, oben Tülle mit Gummilappen
-  function beater(b, x, z) {
-    pole(b, 0.015, -0.5, 0.24, WOOD, x, z);
-    b.cyl(0.021, 0.1, RUST, [x, 0.25, z], [90, 0, 0], { seg: 14 }).box(0.09, 0.03, 0.022, RUST, [x, 0.305, z]);
-    for (const i of [-1, 0, 1]) b.box(0.07, 0.2, 0.007, COLORS.black, [x + i * 0.034, 0.4, z + i * 0.006], [0, 0, -i * 8]);
+  // Feuerpatsche: Fächer aus Gummilappen oben, rote Tülle, Holzstiel unten
+  function beater(b, low = -0.95) {
+    pole(b, 0.016, low, 0.42, WOOD);
+    b.cyl(0.024, 0.13, COLORS.red, [0, 0.45, 0], [90, 0, 0], { seg: 16 }).box(0.05, 0.035, 0.03, COLORS.red, [0.02, 0.45, 0.02]).cyl(0.012, 0.05, COLORS.steel, [0.02, 0.45, 0.04]);
+    plate(b, [[-0.03, 0.5], [0.03, 0.5], [0.08, 0.62], [-0.08, 0.62]], 0.014, COLORS.red);
+    const fan = Array.from({ length: 13 }, (_, i) => { const a = (62 + i * 56 / 12) * DEG; return [Math.cos(a) * 0.56, 0.44 + Math.sin(a) * 0.56]; });
+    plate(b, [[-0.075, 0.6], [0.075, 0.6], ...fan], 0.007, 0x3a3533, [0, 0, -0.004]);
+    for (let i = 1; i < 12; i++) { const a = (62 + i * 56 / 12) * DEG; b.line([Math.cos(a) * 0.2, 0.44 + Math.sin(a) * 0.2, 0.001], [Math.cos(a) * 0.55, 0.44 + Math.sin(a) * 0.55, 0.001], COLORS.black); }
   }
 
   // Schaufel: Holzstiel unten, dunkles spitzes Blatt oben
@@ -60,12 +61,6 @@
     b.box(0.42, 0.045, 0.085, COLORS.red, [0, y, z]).box(0.4, 0.07, 0.075, COLORS.darkRed, [0, y - 0.055, z], undefined);
     for (let i = 0; i < 22; i++) b.line([-0.195 + i * 0.0186, y - 0.025, z + 0.039], [-0.197 + i * 0.0188, y - 0.09, z + 0.041], 0xff8a7c);
     b.cyl(0.024, 0.055, COLORS.red, [0, y + 0.04, z], [55, 0, 0], { seg: 16 }).cyl(0.016, 0.057, COLORS.black, [0, y + 0.041, z + 0.001], [55, 0, 0], { seg: 16 });
-  }
-
-  // Wasserabzieher ohne Stiel: weiße Schiene mit Tülle und heller Gummilippe
-  function squeegeeHead(b, y, z) {
-    b.box(0.46, 0.03, 0.03, COLORS.white, [0, y, z]).box(0.47, 0.03, 0.012, 0xc9d1d8, [0, y - 0.028, z]);
-    b.cyl(0.02, 0.08, COLORS.white, [0, y + 0.045, z + 0.01], [70, 0, 0], { seg: 14 }).cyl(0.013, 0.082, COLORS.black, [0, y + 0.0455, z + 0.0105], [70, 0, 0], { seg: 14 });
   }
 
   // Stütze des Stab-Fast-Systems: gelbes Rohr, unten Kralle, oben schwenkbare Fußplatte; daneben Ratsche und Gurt in der Farbe color
@@ -118,7 +113,7 @@
     chequer(b, 0.88, 0.2, (s, t) => [s - 0.6, 0.022, t + 0.36]);
     if (front) bayFront(b);
   }
-  Object.assign(window.Vehicle3D.kit, { bayFrame, extinguisher, sticker, cone }); // auch für js/vehicle-models-g1.js und js/vehicle-models-mzf.js
+  Object.assign(window.Vehicle3D.kit, { bayFrame, extinguisher, sticker, cone, beater }); // auch für js/vehicle-models-g1.js und js/vehicle-models-mzf.js
 
   window.Vehicle3D.addModels({
     // Innenausbau des G2: Profile, Böden, Auszüge und die rote Verkleidung unten rechts; front zeichnet Trittklappe und Rollladenkasten dazu
@@ -248,8 +243,11 @@
 
     // Vier Feuerpatschen; im Vorschaubild eine
     'fire-beaters'(b, preview = false) {
-      if (preview) beater(b, 0, 0);
-      else for (let i = 0; i < 4; i++) beater(b, (i % 2 - 0.5) * 0.09, (i < 2 ? -1 : 1) * 0.022);
+      for (let i = 0; i < (preview ? 1 : 4); i++) {
+        const part = b.empty();
+        beater(part, preview ? 0.05 : -0.1);
+        b.merge(part, preview ? [0, 0, 0] : [(i % 2 - 0.5) * 0.03, -0.45, (i - 1.5) * 0.012]);
+      }
     },
 
     // Drei Schaufeln; im Vorschaubild eine
@@ -275,7 +273,11 @@
 
     // Drei Wasserabzieher ohne Stiel übereinander
     'squeegee-heads'(b, preview = false) {
-      for (const i of preview ? [0] : [-1, 0, 1]) squeegeeHead(b, i * 0.1, 0);
+      for (const i of preview ? [0] : [-1, 0, 1]) {
+        const part = b.empty();
+        squeegeeHead(part);
+        b.merge(part, [0, i * 0.1, 0], [0, 0, 180]);
+      }
     },
 
     // Vier rote Besenköpfe ohne Stiel; im Vorschaubild einer
@@ -327,14 +329,6 @@
       for (const py of [-0.09, -0.16]) b.box(0.045, 0.04, 0.01, COLORS.black, [0.2, py, f + 0.004]);
       b.box(0.075, 0.045, 0.003, COLORS.white, [-0.01, -0.17, f + 0.002]);
       for (const px of [-0.22, 0.22]) b.box(0.05, 0.03, d - 0.05, COLORS.black, [px, -y - 0.015, 0]);
-    },
-
-    // Ausgießer für den Kanister: olivgrüner Anschluss mit biegsamem Metallrohr
-    'fuel-spout'(b) {
-      b.cyl(0.034, 0.045, OLIVE, [0, 0.12, 0], [90, 0, 0]).box(0.03, 0.05, 0.02, OLIVE, [0.035, 0.145, 0], [0, 0, -20]).cyl(0.016, 0.05, OLIVE, [0, 0.075, 0], [90, 0, 0]);
-      b.tube([[0, 0.06, 0], [0.005, -0.02, 0], [0.03, -0.09, 0], [0.07, -0.14, 0]], 0.011, COLORS.steel);
-      for (let i = 0; i < 8; i++) b.ring(0.012, 0.003, COLORS.grey, [0.002 + i * i * 0.0009, 0.045 - i * 0.021, 0], [90, 0, 0]);
-      b.cyl(0.013, 0.04, OLIVE, [0.08, -0.155, 0], [60, 90, 0]);
     },
 
     // Fünf ineinander gesteckte Leitkegel; im Vorschaubild einer

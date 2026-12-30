@@ -3,7 +3,7 @@
  * Maße der Kabine: x längs, vorn negativ, y ab Kabinenboden, z Fahrerseite positiv. Aufbau und Regeln: siehe Kopf von js/vehicle-models-rc4.js.
  */
 (function() {
-  const { COLORS, DEG, plate, chequer, rounded, loft, lettering, cloth, cabSeat, handset, digitalRadio, vest, ropeBag, redRopeBag, mask, woolBlanket, openSign, part, block } = window.Vehicle3D.kit;
+  const { COLORS, DEG, plate, chequer, rounded, loft, lettering, cloth, cabSeat, handset, digitalRadio, vest, ropeBag, redRopeBag, handLamp, mask, woolBlanket, openSign, part, block } = window.Vehicle3D.kit;
   const DARK = 0x2b323b;
   const TRIM = 0x4a545f; // Verkleidung der Kabine
   const SEAT = 0x3b444f;
@@ -14,7 +14,6 @@
   const RED = 0xd62b20;
   const VEST_RED = 0xc62a2f;
   const BLUE = 0x2563c9;
-  const LAMP = 0xf2c81e;
   const OVERALL = 0xf08a3c;
   const LEATHER = 0xdcdad3; // Arbeitshandschuhe
   const LEATHER_LIGHT = 0xded6c2; // Hülle der Faltsignale
@@ -254,28 +253,6 @@
     b.tube([[0.055, 0.22, 0.01], [0.085, 0.16, 0.03], [0.08, 0.07, 0.05], [0.06, 0.13, 0.05]], 0.005, COLORS.black);
   }
 
-  // Gelbe LED-Handlampe mit schwarzem Gummiband, Ursprung unten in der Mitte; tilt dreht den Kopf: 0 leuchtet nach oben, 90 nach vorn (+z)
-  function handLamp(b, tilt = 0) {
-    const ring = (w, d, y, r = 0.016) => rounded([[-w / 2, -d / 2], [w / 2, -d / 2], [w / 2, d / 2], [-w / 2, d / 2]], r).map(([x, z]) => [x, y, z]);
-    const circle = (r, y, n = 12) => Array.from({ length: n }, (_, i) => [Math.sin((i + 0.5) / n * Math.PI * 2) * r, y, Math.cos((i + 0.5) / n * Math.PI * 2) * r]);
-    // Griff mit Griffmulden, unten rund, Gummiband und Aufkleberfeld
-    loft(b, [ring(0.052, 0.044, 0), ring(0.062, 0.054, 0.008), ring(0.062, 0.054, 0.15), ring(0.05, 0.05, 0.175)], LAMP);
-    loft(b, [ring(0.066, 0.058, 0.058), ring(0.068, 0.06, 0.064), ring(0.068, 0.06, 0.092), ring(0.066, 0.058, 0.098)], COLORS.black);
-    plate(b, [[-0.02, 0.045], [0.02, 0.045], [0.012, 0.112], [-0.012, 0.112]], 0.006, COLORS.black, [0, 0, 0.031]);
-    b.box(0.034, 0.03, 0.002, COLORS.white, [0, 0.028, 0.0275]);
-    for (const s of [-1, 1]) for (const y of [0.11, 0.13, 0.15]) b.box(0.003, 0.012, 0.03, 0xd9ae12, [s * 0.0315, y, 0]);
-    // Gelenk mit schwarzen Kappen
-    b.cyl(0.02, 0.058, LAMP, [0, 0.178, 0], [0, 90, 0], { seg: 20 });
-    for (const s of [-1, 1]) b.cyl(0.015, 0.006, COLORS.black, [s * 0.031, 0.178, 0], [0, 90, 0], { seg: 18 });
-    // Kopf: schwarzer Kragen mit Schalter, kantiger gelber Ring und Glas
-    part(b, [0, 0.178, 0], [tilt, 0, 0], (g) => {
-      loft(g, [circle(0.024, 0.012), circle(0.045, 0.028), circle(0.053, 0.05), circle(0.053, 0.056)], COLORS.black);
-      loft(g, [circle(0.055, 0.054), circle(0.06, 0.062), circle(0.058, 0.088), circle(0.052, 0.098)], LAMP);
-      g.cyl(0.046, 0.004, COLORS.white, [0, 0.099, 0], [-90, 0, 0], { seg: 28 }).cyl(0.022, 0.002, 0xfff3bf, [0, 0.102, 0], [-90, 0, 0], { seg: 20 }).ring(0.034, 0.0015, COLORS.grey, [0, 0.102, 0], [90, 0, 0]);
-      g.cyl(0.014, 0.012, LAMP, [0.052, 0.038, 0], [0, 90, 0], { seg: 16 }).cyl(0.009, 0.018, COLORS.black, [0.053, 0.038, 0], [0, 90, 0], { seg: 14 });
-    });
-  }
-
   // Handlampe in ihrer schwarzen, vorn abgeschrägten Ladestation
   function chargedLamp(b, z) {
     part(b, [0, 0, z], [0, 0, 0], (g) => {
@@ -364,7 +341,6 @@
     if (label) b.box(0.17, 0.003, 0.2, COLORS.white, [-0.02, y + 0.026, 0], [0, 6, 0]).box(0.168, 0.004, 0.05, BLUE, [-0.03, y + 0.026, -0.07], [0, 6, 0]).box(0.05, 0.004, 0.07, OVERALL, [0.0, y + 0.0265, 0.03], [0, 6, 0]);
   }
 
-  Object.assign(window.Vehicle3D.kit, { handLamp }); // für die Handlampen der anderen Fahrzeuge
 
   window.Vehicle3D.addModels({
     // Ganze Kabine, wie man sie durch die Türen sieht, mit geschlossenen Bänken
@@ -445,7 +421,7 @@
 
     // Drei Handlampen hintereinander in ihren Ladestationen; im Vorschaubild eine
     'hand-lamps-charger-3'(b, preview = false) {
-      if (preview) part(b, [0, 0, 0], [0, -62, 0], (g) => handLamp(g, 80));
+      if (preview) b.merge(handLamp(b.empty(), 80), [0, 0, 0], [0, -62, 0]);
       else for (const z of [-0.13, 0, 0.13]) chargedLamp(b, z);
     },
 
@@ -562,11 +538,6 @@
     // Wolldecke, zusammengelegt
     'wool-blanket'(b) {
       woolBlanket(b, 0, 0);
-    },
-
-    // Breite gelbe Klebebandrolle
-    'chemical-tape-1'(b) {
-      b.cyl(0.06, 0.05, RAIL, [0, 0, 0], undefined, { seg: 32 }).cyl(0.04, 0.052, COLORS.foil, [0, 0, 0], undefined, { seg: 28 }).cyl(0.036, 0.054, DARK, [0, 0, 0], undefined, { seg: 28 }).sheen(0.04, 0.05, [0.01, 0.02, 0.062], [-20, 0, 0]);
     },
 
     // Offener Karton mit FFP2-Masken
