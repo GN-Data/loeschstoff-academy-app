@@ -133,7 +133,7 @@
     const introPages = proto.getIntroPages;
     proto.getIntroPages = function () {
       return introPages.call(this)
-        .filter((page) => page.title !== 'App installieren')
+        .filter((page) => !['App installieren', 'Profil sichern'].includes(page.title))
         .map((page) => ({ ...page, html: page.html.replace(' Einzelne Dokumente kannst du offline speichern.', '') }));
     };
     const renderDocuments = proto.renderDocumentsView;
@@ -141,6 +141,16 @@
       return renderDocuments.call(this)
         .replace(/ℹ️ <strong>Hinweis:<\/strong> Die gezielte Offline-Speicherung[^]*?(?=<\/div>)/, 'ℹ️ In der Testversion lassen sich Dokumente nur online öffnen.');
     };
+  }
+
+  // Gibt das feste Profil „Tester“ vor und blendet die Profilverwaltung aus; ein schon angelegtes Profil bleibt
+  function useFixedProfile() {
+    const storage = window.appStorage;
+    if (storage.getProfiles().length === 0) storage.createProfile('Tester');
+    window.FeuerwehrApp.prototype.openProfileMenu = () => {};
+    const style = document.createElement('style');
+    style.textContent = `.nav-btn[onclick*="'profiles'"], .profile-caret { display: none !important; } .profile-pill { pointer-events: none; }`;
+    document.head.appendChild(style);
   }
 
   // Startet die App ohne PIN: gibt das Gerät nur im eigenen Speicher des Testlinks frei
@@ -153,6 +163,7 @@
     localStorage.setItem(TESTLINK.speicher + 'install_hint_seen_v1', '1');
     await Promise.all(TESTLINK.skripte.map(loadScript));
     removeOfflineFeatures();
+    useFixedProfile();
     // Die App wartet auf dieses Ereignis; das echte ist beim Nachladen schon vorbei
     window.dispatchEvent(new Event('DOMContentLoaded'));
   }
