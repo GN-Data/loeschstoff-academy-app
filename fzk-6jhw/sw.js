@@ -5,7 +5,7 @@
 // damit sich Produktiv-App und Vorschau auf derselben Domain nicht gegenseitig die Caches löschen.
 const CACHE_PREFIX = 'loeschstoff-academy-fzk-v';
 // Nach jeder Änderung an Skripten, Styles oder Daten hochzählen, damit installierte Apps die neue Version laden
-const CACHE_NAME = 'loeschstoff-academy-fzk-v222';
+const CACHE_NAME = 'loeschstoff-academy-fzk-v223';
 // Eigener Cache für PDFs ("Offline speichern" in js/app.js); passt nicht zum Präfix und bleibt bei Updates erhalten
 const PDF_CACHE_NAME = 'loeschstoff-academy-fzk-pdfs-v1';
 // Dateien, die beim Installieren vorab gespeichert werden (neue Dateien hier ergänzen).
@@ -32,7 +32,7 @@ const ASSETS_TO_CACHE = [
   './data/vehicle-hab-g2.js?v=3',
   './data/vehicle-hab-kabine.js?v=1',
   './data/vehicle-hab-aussen.js?v=2',
-  './data/vehicle-mzf-kabine.js?v=4',
+  './data/vehicle-mzf-kabine.js?v=5',
   './data/vehicle-klappfach.js?v=3',
   './data/vehicle-lf-g1.js?v=8',
   './data/vehicle-lf-g3.js?v=7',
@@ -72,7 +72,7 @@ const ASSETS_TO_CACHE = [
   './js/vehicle-models-g1.js?v=9',
   './js/vehicle-models-kabine.js?v=10',
   './js/vehicle-models-lf.js?v=2',
-  './js/vehicle-models-mzf-kabine.js?v=4',
+  './js/vehicle-models-mzf-kabine.js?v=5',
   './js/vehicle-models-hab.js?v=14',
   './js/vehicle-models-lf-links.js?v=9',
   './js/vehicle-models-lf-rechts.js?v=10',
@@ -81,7 +81,7 @@ const ASSETS_TO_CACHE = [
   './js/vehicle-logo.js?v=1',
   './js/vehicle-models-lf-kabine.js?v=7',
   './js/vehicle-body-gw.js?v=12',
-  './js/vehicle-body-mzf.js?v=5',
+  './js/vehicle-body-mzf.js?v=6',
   './js/vehicle-body-hab.js?v=7',
   './js/vehicle-body-lf.js?v=10',
   './js/app-vehicles.js?v=56',

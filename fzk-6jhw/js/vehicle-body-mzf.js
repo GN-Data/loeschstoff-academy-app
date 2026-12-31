@@ -515,8 +515,41 @@
     target.merge(b, hinge.map((value) => -value), [0, 0, 0]);
   }
 
-  // Tür zum Fahrerraum mit Scheibe, Spiegel und Schrift, Ursprung ist hinge; an der Beifahrertür stecken zwei Westen in der Tasche
-  function drawCabDoor(target, z, hinge = [0, 0, 0]) {
+  // Innenseite der Tür zum Fahrerraum: schwarze Verkleidung mit Griff, Lautsprecher, Ablage und Klappe; negatives off liegt weiter innen
+  function drawCabLining(b, z) {
+    const at = (x, y, off) => [x, y, z * (half(x, y) + off)];
+    const [TRIM, RAISED, GRIP] = [COLORS.black, 0x424c58, 0x20262d];
+    // Scheibe mit Gummirand und Steg zum Dreiecksfenster
+    panel(b, z, rounded([[-1.6, 1.35], [-1.14, 1.97], [-0.73, 1.97], [-0.73, 1.42]], 0.06), DARK, { off: -0.046, thick: 0.008 });
+    panel(b, z, rounded([[-1.53, 1.41], [-1.275, 1.745], [-1.275, 1.41]], 0.03), GLASS, { off: -0.05, thick: 0.008 });
+    panel(b, z, rounded([[-1.235, 1.41], [-1.235, 1.8], [-1.13, 1.935], [-0.765, 1.935], [-0.765, 1.45]], 0.04), GLASS, { off: -0.05, thick: 0.008 });
+    // Verkleidung, unten vorn für den Radlauf ausgeschnitten, darüber der gewölbte obere Teil
+    panel(b, z, rounded([[-1.38, 0.53], [-0.72, 0.53], [-0.7, 1.4], [-1.59, 1.33], [-1.57, 0.98], [-1.46, 0.78]], 0.05), TRIM, { off: -0.046, thick: 0.012 });
+    panel(b, z, rounded([[-1.6, 1.12], [-1.27, 1.11], [-0.69, 1.25], [-0.69, 1.45], [-1.6, 1.36]], 0.03), RAISED, { off: -0.05, thick: 0.045 });
+    seam(b, z, [[-1.03, 1.24], [-0.96, 1.29], [-0.86, 1.32], [-0.7, 1.335]], -0.098);
+    // Zuziehgriff mit Türöffner in der Mulde
+    panel(b, z, rounded([[-1.38, 1.24], [-1.17, 1.22], [-1.15, 1.32], [-1.36, 1.345]], 0.03), GRIP, { off: -0.094, thick: 0.006 });
+    b.tube([[-1.01, 1.185, -0.085], [-1.1, 1.27, -0.145], [-1.17, 1.33, -0.13], [-1.27, 1.345, -0.115], [-1.37, 1.325, -0.11], [-1.36, 1.25, -0.11], [-1.25, 1.235, -0.11], [-1.14, 1.25, -0.125]].map((p) => at(...p)), 0.014, GRIP);
+    b.box(0.09, 0.022, 0.014, COLORS.steel, at(-1.28, 1.29, -0.108));
+    // Lautsprecher
+    b.cyl(0.078, 0.014, RAISED, at(-1.47, 0.99, -0.062)).cyl(0.066, 0.018, GRIP, at(-1.47, 0.99, -0.064));
+    for (const q of [-0.045, -0.0225, 0, 0.0225, 0.045]) {
+      const h = Math.sqrt(0.064 ** 2 - q * q);
+      seam(b, z, [[-1.47 + q, 0.99 - h], [-1.47 + q, 0.99 + h]], -0.076, COLORS.grey);
+      seam(b, z, [[-1.47 - h, 0.99 + q], [-1.47 + h, 0.99 + q]], -0.076, COLORS.grey);
+    }
+    // Ablage: Vorderwand, Boden und Enden
+    panel(b, z, rounded([[-1.36, 0.73], [-0.715, 0.8], [-0.715, 0.99], [-1.36, 0.9]], 0.02), RAISED, { off: -0.17, thick: 0.012 });
+    panel(b, z, [[-1.36, 0.73], [-0.715, 0.8], [-0.715, 0.812], [-1.36, 0.742]], RAISED, { off: -0.056, thick: 0.12 });
+    panel(b, z, [[-1.36, 0.73], [-1.345, 0.732], [-1.345, 0.902], [-1.36, 0.9]], RAISED, { off: -0.056, thick: 0.12 });
+    panel(b, z, [[-0.73, 0.8], [-0.715, 0.8], [-0.715, 0.99], [-0.73, 0.988]], RAISED, { off: -0.056, thick: 0.12 });
+    // Klappe darunter mit zwei Drehverschlüssen
+    panel(b, z, rounded([[-1.34, 0.55], [-0.735, 0.55], [-0.735, 0.775], [-1.34, 0.71]], 0.04), RAISED, { off: -0.056, thick: 0.012 });
+    for (const [x, y] of [[-1.25, 0.665], [-0.82, 0.71]]) b.cyl(0.022, 0.008, GRIP, at(x, y, -0.071)).box(0.008, 0.036, 0.008, COLORS.grey, at(x, y, -0.077));
+  }
+
+  // Tür zum Fahrerraum mit Scheibe, Spiegel und Schrift, Ursprung ist hinge; vests: beim Beifahrer stecken zwei Westen in der Ablage
+  function drawCabDoor(target, z, hinge = [0, 0, 0], vests = z < 0) {
     const b = target.empty();
     panel(b, z, cabDoor(0.006), RED, { off: 0.004, thick: 0.05 });
     pane(b, z, [[-1.6, 1.37], [-1.6, 1.44], [-1.13, 1.99], [-0.72, 1.99], [-0.72, 1.37]], [[-1.16, 0.1], [-1.03, 0.035]]);
@@ -533,16 +566,12 @@
       }
     };
     b.decal(0.46, 0.1, doorText, [-1.24, 1.08, z * 0.974], [0, z > 0 ? 0 : 180, 0]);
-    // Innenseite: Verkleidung, Scheibe, Armlehne und Türtasche
-    panel(b, z, rounded([[-1.44, 0.52], [-0.7, 0.52], [-0.7, 1.33], [-1.6, 1.33], [-1.6, 1.0]], 0.05), COLORS.crate, { off: -0.05, thick: 0.01 });
-    panel(b, z, rounded([[-1.54, 1.41], [-1.12, 1.94], [-0.76, 1.94], [-0.76, 1.41]], 0.05), GLASS, { off: -0.05, thick: 0.01 });
-    const inner = (reach) => z * (0.9 - reach);
-    b.box(0.5, 0.05, 0.07, DARK, [-1.1, 1.07, inner(0.03)]).box(0.1, 0.035, 0.02, COLORS.steel, [-1.4, 1.18, inner(0)]);
-    b.box(0.7, 0.15, 0.012, DARK, [-1.08, 0.68, inner(0.115)]).box(0.7, 0.012, 0.11, DARK, [-1.08, 0.61, inner(0.06)]);
-    for (const x of [-1.43, -0.73]) b.box(0.012, 0.15, 0.11, DARK, [x, 0.68, inner(0.06)]);
-    if (z < 0) b.model('vest-platoon-leader', [-0.93, 0.73, inner(0.06)], [0, 0, 0]).model('vest-breathing-control', [-1.24, 0.73, inner(0.06)], [0, 0, 0]);
+    drawCabLining(b, z);
+    if (vests) b.model('vest-platoon-leader', [-0.89, 0.93, z * 0.86], [0, 0, 0]).model('vest-breathing-control', [-1.19, 0.89, z * 0.86], [0, 0, 0]);
     target.merge(b, hinge.map((value) => -value), [0, 0, 0]);
   }
+
+  Object.assign(window.Vehicle3D.kit, { drawCabDoorMzf: drawCabDoor }); // auch für js/vehicle-models-mzf-kabine.js
 
   const DOORS = {
     // Beide Türen des Fahrerraums gehen zusammen auf

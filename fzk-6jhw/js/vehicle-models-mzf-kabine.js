@@ -200,16 +200,11 @@
     b.tube([[-1.37, 0.5, 0.13], [-1.28, 0.56, 0.12]], 0.012, DARK).cyl(0.024, 0.05, COLORS.black, [-1.27, 0.57, 0.12], [90, 0, 0], { seg: 16 });
   }
 
-  // Geöffnete Beifahrertür mit Fenster, Armlehne und Türtasche; Innenseite zeigt nach hinten
+  // Geöffnete Beifahrertür wie am Fahrzeug, die Westen darin sind eigene Geräte; Innenseite zeigt nach hinten
   function drawDoor(b) {
     const part = b.empty();
-    part.box(1, 0.78, 0.05, PAINT, [0, 0.26, 0]).box(0.94, 0.7, 0.02, TRIM, [0, 0.28, 0.03]);
-    for (const x of [-0.475, 0.475]) part.box(0.05, 0.72, 0.05, PAINT, [x, 1.0, 0]);
-    part.box(1, 0.05, 0.05, PAINT, [0, 1.36, 0]).box(0.9, 0.68, 0.01, GLASS, [0, 1.0, 0]);
-    part.box(0.5, 0.05, 0.07, DARK, [0.1, 0.44, 0.06]).box(0.1, 0.035, 0.02, COLORS.steel, [0.32, 0.55, 0.045]).cyl(0.09, 0.012, DARK, [-0.3, 0.26, 0.042], undefined, { seg: 26 });
-    part.box(0.62, 0.15, 0.012, TRIM, [0.12, 0.09, 0.15]).box(0.62, 0.012, 0.11, TRIM, [0.12, 0.02, 0.1]);
-    for (const x of [-0.19, 0.43]) part.box(0.012, 0.15, 0.11, TRIM, [x, 0.09, 0.1]);
-    b.merge(part, [-1.36, 0, -1.42], [0, 90, 0]);
+    window.Vehicle3D.kit.drawCabDoorMzf(part, -1, [-1.64, 0.63, -0.95], false);
+    b.merge(part, [-1.36, 0, -0.92], [0, 90, 0]);
   }
 
   // ---------- Geräte ----------

@@ -36,14 +36,14 @@
       ]
     },
     {
-      id: 'MZF-Kabine_3', name: 'Beifahrertür', onDoor: true, face: 'D', at: 2.76, opening: [1.95, 2.7, 0, 0.24], view: [2.28, 0.4, 0.55, 22],
+      id: 'MZF-Kabine_3', name: 'Beifahrertür', onDoor: true, face: 'D', at: 2.76, opening: [1.95, 2.7, 0.1, 0.4], view: [2.28, 0.55, 0.55, 22],
       items: [
         { name: 'Weste Zugführer', count: 1, model: 'vest-platoon-leader',
           info: 'Die rote Weste kennzeichnet den Zugführer.',
-          rest: [2.58, 0.13, 2.81, 0, 0, 0], out: [2.56, 0.42, 2.45, 10, 15, 0] },
+          rest: [2.58, 0.3, 2.81, 0, 0, 0], out: [2.56, 0.59, 2.45, 10, 15, 0] },
         { name: 'Weste Atemschutzüberwachung', count: 1, model: 'vest-breathing-control',
           info: 'Die weiße Weste kennzeichnet die Person, die die Atemschutzüberwachung übernimmt.',
-          rest: [2.28, 0.13, 2.81, 0, 0, 0], out: [2.16, 0.42, 2.45, 10, 15, 0] }
+          rest: [2.28, 0.26, 2.81, 0, 0, 0], out: [2.16, 0.59, 2.45, 10, 15, 0] }
       ]
     },
     {
