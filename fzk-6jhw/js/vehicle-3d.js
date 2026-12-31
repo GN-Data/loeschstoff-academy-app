@@ -2106,15 +2106,14 @@
       group.add(group.veil);
     }
 
-    // Ruft action auf, wenn innerhalb von ms Millisekunden count Tipps kommen
-    quickTaps(count, ms, action) {
-      let taps = [];
+    // Ruft action auf, wenn zwei Tipps innerhalb einer halben Sekunde kommen
+    doubleTap(action) {
+      let last = -Infinity;
       return () => {
         const now = performance.now();
-        taps = [...taps.filter((time) => now - time < ms), now];
-        if (taps.length < count) return;
-        taps = [];
-        action();
+        const second = now - last < 500;
+        last = second ? -Infinity : now;
+        if (second) action();
       };
     }
 
@@ -2122,7 +2121,7 @@
     buildRig({ nodes, move, seconds, mastAt, legsBox, box }, group) {
       const { T } = this;
       this.rig = { t: 0, open: false, hurry: false, move, seconds, mastAt, legsBox, box, nodes: new Map(), live: [], touch: [] };
-      const tap = this.quickTaps(2, 500, () => this.setRig(!this.rig.open));
+      const tap = this.doubleTap(() => this.setRig(!this.rig.open));
       for (const { id, parent, at = [0, 0, 0], turn = 0, draw, touch, live } of nodes) {
         const object = group(draw);
         object.position.set(...at);
@@ -2203,10 +2202,10 @@
       }
     }
 
-    // Verstecktes Extra: Dreimal schnell auf das Blaulicht tippen schaltet es ein und aus
+    // Verstecktes Extra: Ein Doppeltipp auf das Blaulicht schaltet es ein und aus
     buildBeacons(lamps) {
       const { T } = this;
-      const tap = this.quickTaps(3, 1200, () => this.setBeacons(!this.beaconTimer));
+      const tap = this.doubleTap(() => this.setBeacons(!this.beaconTimer));
       this.beacons = lamps.map((entry) => {
         const light = this.lamp(entry);
         light.turn = entry.turn;
@@ -2261,7 +2260,7 @@
       if (on) this.beaconTimer = setInterval(flash, 170);
     }
 
-    // Verstecktes Extra: Dreimal schnell auf die Frontscheibe tippen zeigt die winkende Besatzung.
+    // Verstecktes Extra: Ein Doppeltipp auf die Frontscheibe zeigt die winkende Besatzung.
     // Die Scheibe ist ein Fenster in einen eigenen Innenraum, weil das Vorderteil der Fahrzeuge massiv gezeichnet ist:
     // Die Maske merkt sich, wo die Scheibe zu sehen ist. Nur dort wird die Tiefe geleert, die Besatzung gezeichnet und zuletzt klares Glas davorgesetzt.
     buildScreen({ screen, at, scale, ...place }) {

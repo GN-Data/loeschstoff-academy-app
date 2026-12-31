@@ -1387,19 +1387,18 @@ class VehicleOverview extends VehicleTrainer {
     this.app.openVehicleTrainer(id, this.unit.id, running, area.bay?.unit);
   }
 
-  // Verstecktes Extra: Dreimal schnell auf die Frontscheibe zeigt die winkende Besatzung.
-  // Bei weniger Tipps öffnet sich nach einer kurzen Pause die Kabine wie an der übrigen Front.
+  // Verstecktes Extra: Ein Doppeltipp auf die Frontscheibe zeigt die winkende Besatzung.
+  // Bei einem einzelnen Tipp öffnet sich nach einer kurzen Pause die Kabine wie an der übrigen Front.
   tapScreen(id) {
     clearTimeout(this.screenWait);
     if (this.stage.crew.open) return;
-    this.screenTaps = (this.screenTaps || 0) + 1;
-    if (this.screenTaps === 3) {
-      this.screenTaps = 0;
+    this.screenTapped = !this.screenTapped;
+    if (!this.screenTapped) {
       this.stage.showCrew();
       return;
     }
     this.screenWait = setTimeout(() => {
-      this.screenTaps = 0;
+      this.screenTapped = false;
       if (this.mode === 'view' && !this.selected && !this.allOpen && !this.ghost) this.pickArea(id);
     }, VEHICLE_TAP_PAUSE);
   }
@@ -1407,7 +1406,7 @@ class VehicleOverview extends VehicleTrainer {
   // Am 3D-Modell angetippt: Rollcontainer oder Bereich.
   // Ein Tipp ins Freie schließt den offenen Bereich, ohne offenen Bereich alles, was offen steht.
   // Manche Stellen gehören zu einem bestimmten Fach (comp), das danach gleich aufgeht; ohne Bereich ist comp true, wenn der Tipp das Fahrzeug getroffen hat.
-  // Am geschlossenen Fahrzeug zählt tapScreen die Tipps auf die Frontscheibe (screen); beim Üben gehört sie nur zur Kabine.
+  // Am geschlossenen Fahrzeug wertet tapScreen die Tipps auf die Frontscheibe (screen) aus; beim Üben gehört sie nur zur Kabine.
   pickOnStage(id, comp, { screen } = {}) {
     if (this.mode !== 'view') this.answerOnStage(id);
     else if (screen && !this.selected && !this.allOpen && !this.ghost) this.tapScreen(id);
