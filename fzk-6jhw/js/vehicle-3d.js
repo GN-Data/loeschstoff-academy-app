@@ -25,6 +25,9 @@
   const PART_SHARE = 0.3; // so groß ist jedes Zubehörteil im Vergleich zu seinem Gerät mindestens
   const MAX_PART_SCALE = 2.4; // stärker wird ein Teil dafür nicht vergrößert
 
+  const CREW_SECONDS = 3; // so lange winkt die Besatzung hinter der klaren Frontscheibe
+  const CREW_WIPE = 0.45; // Sekunden, bis die Scheibe frei gewischt ist
+
   let threePromise = null;
 
   // Lädt Three.js genau einmal; nach einem Fehler ist ein neuer Versuch möglich
@@ -526,6 +529,14 @@
   // Nimmt die Zeichnung eines ganzen Fahrzeugs auf
   function addVehicle(name, parts) {
     VEHICLES[name] = parts;
+  }
+
+  // Besatzung hinter der Frontscheibe, gefüllt von js/vehicle-crew.js
+  let crewParts = null;
+
+  // Nimmt die Zeichnung der Besatzung auf
+  function addCrew(parts) {
+    crewParts = parts;
   }
 
   // Nimmt Geräte in die Sammlung auf; jeder Name darf nur einmal vorkommen
@@ -1942,7 +1953,8 @@
       this.base = group(parts.base);
       this.cladding = group(parts.cladding);
       this.lining = parts.lining ? group(parts.lining) : null; // nicht an jedem Fahrzeug
-      root.add(this.base, this.shell, this.cladding, this.inside);
+      this.shine = group(parts.crew.shine); // Glanz auf der dunklen Frontscheibe
+      root.add(this.base, this.shell, this.cladding, this.shine, this.inside);
       if (this.lining) root.add(this.lining);
       this.lift = null; // Ladebordwand, nicht an jedem Fahrzeug
       if (parts.lift) {
@@ -1982,6 +1994,7 @@
       }));
       unit.areas.filter((area) => !area.planes).forEach((area) => this.planes.push(...this.touchBoxes(area.id)));
       this.buildBeacons(parts.beacons);
+      this.buildScreen(parts.crew);
       this.rig = null; // Stützen und Mast, nicht an jedem Fahrzeug
       if (parts.rig) this.buildRig(parts.rig, group);
       this.containers = new Map();
@@ -2161,9 +2174,149 @@
       if (on) this.beaconTimer = setInterval(flash, 170);
     }
 
-    // Beim Wechsel in ein Gerätefach und beim Schließen geht das Blaulicht aus, Stützen und Mast stehen in Fahrstellung
+    // Verstecktes Extra: Dreimal schnell auf die Frontscheibe tippen zeigt die winkende Besatzung.
+    // Die Scheibe ist ein Fenster in einen eigenen Innenraum, weil das Vorderteil der Fahrzeuge massiv gezeichnet ist:
+    // Die Maske merkt sich, wo die Scheibe zu sehen ist. Nur dort wird die Tiefe geleert, die Besatzung gezeichnet und zuletzt klares Glas davorgesetzt.
+    buildScreen({ screen, at, scale, ...place }) {
+      const { T, style } = this;
+      const b = new ModelBuilder(T, style);
+      screen(b);
+      const shape = new T.BufferGeometry();
+      shape.setIndex(b.idx);
+      shape.setAttribute('position', new T.Float32BufferAttribute(b.pos, 3));
+      shape.computeBoundingBox();
+      const { min, max } = shape.boundingBox;
+      const uniforms = { wipe: { value: 0 }, low: { value: min.y }, side: { value: new T.Vector2(min.z, max.z) } };
+      // Punkt der Scheibe an die Fragmente weitergeben; far schiebt ihn ganz nach hinten
+      const vertex = (far) => `varying vec3 vPos; void main() {
+        vPos = position;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        ${far ? 'gl_Position.z = gl_Position.w * 0.99999;' : ''}
+      }`;
+      const inside = { transparent: true, stencilWrite: true, stencilRef: 1, stencilFunc: T.EqualStencilFunc };
+      const layer = (order, options) => {
+        const mesh = new T.Mesh(shape, new T.ShaderMaterial({ transparent: true, stencilWrite: true, stencilRef: 1, ...options }));
+        mesh.renderOrder = order;
+        return mesh;
+      };
+      const group = new T.Group();
+      group.visible = false;
+      group.add(
+        // Wischt schräg über die Scheibe, dahinter wird sie klar
+        layer(-9, {
+          uniforms, colorWrite: false, depthWrite: false, stencilZPass: T.ReplaceStencilOp, vertexShader: vertex(false),
+          fragmentShader: `uniform float wipe; uniform float low; uniform vec2 side; varying vec3 vPos; void main() {
+            if ((vPos.z - side.x + (vPos.y - low) * 0.5) / (side.y - side.x + 0.5) > wipe) discard;
+            gl_FragColor = vec4(1.0);
+          }`
+        }),
+        layer(-8, { ...inside, colorWrite: false, depthFunc: T.AlwaysDepth, vertexShader: vertex(true), fragmentShader: 'void main() { gl_FragColor = vec4(1.0); }' }),
+        // Klares Glas mit zwei Glanzstreifen; es stellt die Tiefe der Scheibe wieder her
+        layer(-5, {
+          ...inside, uniforms, depthFunc: T.AlwaysDepth, vertexShader: vertex(false),
+          fragmentShader: `uniform float low; uniform vec2 side; varying vec3 vPos;
+          float stripe(float q, float from, float to) { return step(from, q) * step(q, to); }
+          void main() {
+            float q = (vPos.z - (vPos.y - low) * 0.35 - side.x) / (side.y - side.x);
+            float glint = max(stripe(q, 0.80, 0.85), max(stripe(q, 0.87, 0.885), stripe(q, 0.08, 0.10)));
+            gl_FragColor = vec4(mix(vec3(0.62, 0.78, 0.88), vec3(1.0), glint), 0.07 + glint * 0.24);
+          }`
+        })
+      );
+      this.root.add(group);
+      // Tippfläche mit der Form der Scheibe, zählt als Kabine
+      this.screen = new T.Mesh(shape, new T.MeshBasicMaterial({ visible: false }));
+      this.screen.userData = { id: this.unit.areas.find((area) => area.id === 'Kabine').id, screen: true };
+      this.root.add(this.screen);
+      this.crew = { t: 0, open: false, time: 0, group, wipe: uniforms.wipe, inside, at, scale, place, people: null };
+    }
+
+    // Zeichnet Innenraum und Besatzung, erst beim ersten Mal
+    buildCrew() {
+      const { T, style, crew } = this;
+      const cabin = new T.Group();
+      cabin.position.set(...crew.at);
+      cabin.rotation.y = -Math.PI / 2; // schaut zur Front
+      cabin.scale.setScalar(crew.scale);
+      const hull = Object.assign(style.hull.clone(), crew.inside);
+      const add = (parent, draw, outline = true) => {
+        const b = new ModelBuilder(T, style);
+        draw(b);
+        const part = b.build({ outline });
+        Object.assign(part.fill.material, crew.inside);
+        Object.assign(part.lines.material, crew.inside);
+        part.fill.renderOrder = -7;
+        part.lines.renderOrder = -6;
+        if (part.hull) Object.assign(part.hull, { material: hull, renderOrder: -7 });
+        parent.add(part);
+        return part;
+      };
+      add(cabin, (b) => crewParts.room(b, crew.place), false);
+      crew.people = crewParts.people.map((person, i) => {
+        const body = add(cabin, person.body);
+        body.position.x = crew.place.seats[i];
+        const [head, arm] = [add(body, person.head), add(body, person.arm)];
+        arm.position.set(...person.elbow);
+        return { ...person, body, head, arm };
+      });
+      crew.group.add(cabin);
+    }
+
+    // Zeigt die Besatzung für CREW_SECONDS; die Kamera fährt vor die Frontscheibe und danach zurück, außer jemand hat inzwischen selbst gedreht
+    showCrew() {
+      const { crew } = this;
+      if (crew.open) return;
+      const { yaw, pitch } = this.goal;
+      crew.view = { yaw, pitch };
+      const { min, max } = this.screen.geometry.boundingBox;
+      this.look(null, { yaw: -Math.PI / 2 + 0.22, pitch: 0.12, box: [min.x, max.x, min.y - 0.35, max.y + 0.65, min.z - 0.15, max.z + 0.15] });
+      this.setCrew(true);
+    }
+
+    // Beendet das Winken nach Ablauf der Zeit
+    endCrew() {
+      this.setCrew(false);
+      if (this.untouched) this.look(null, this.crew.view);
+    }
+
+    // Macht die Frontscheibe klar oder wieder dunkel
+    setCrew(open) {
+      const { crew } = this;
+      if (crew.open === open) return;
+      clearTimeout(crew.timer);
+      crew.timer = null;
+      if (open && !crew.people) this.buildCrew();
+      crew.open = open;
+      this.wake();
+    }
+
+    // Wischt die Scheibe frei und lässt beide winken; true, solange sich etwas bewegt. Bei reduzierter Bewegung halten sie nur die Hand hoch
+    moveCrew(dt) {
+      const { crew } = this;
+      if (!crew.open && crew.t === 0) return false;
+      const step = this.reduceMotion ? 1 : dt / CREW_WIPE;
+      crew.t = crew.open ? Math.min(1, crew.t + step) : Math.max(0, crew.t - step);
+      if (crew.open && crew.t === 1) crew.timer ??= setTimeout(() => this.endCrew(), CREW_SECONDS * 1000); // die Zeit zählt erst, wenn die Scheibe frei ist
+      crew.wipe.value = crew.t;
+      crew.group.visible = crew.t > 0;
+      this.shine.visible = !crew.group.visible; // Glanz der dunklen Scheibe
+      if (!this.reduceMotion) crew.time += dt;
+      for (const { wave, beat, head, arm, body } of crew.people) {
+        const phase = crew.time * 7.5 + beat;
+        arm.rotation.set(0.1, 0, (-wave * 4 + Math.sin(phase) * 19) * DEG);
+        head.rotation.set(0, Math.sin(phase * 0.25) * 6 * DEG, Math.sin(phase * 0.5) * 5 * DEG);
+        body.position.y = Math.abs(Math.sin(phase * 0.5)) * 0.008;
+      }
+      return !this.reduceMotion;
+    }
+
+    // Beim Wechsel in ein Gerätefach und beim Schließen geht das Blaulicht aus, Stützen und Mast stehen in Fahrstellung, die Frontscheibe ist wieder dunkel
     pause() {
       this.setBeacons(false);
+      this.setCrew(false);
+      this.crew.t = 0;
+      this.crew.group.visible = false;
+      this.shine.visible = true;
       if (this.rig?.t) {
         Object.assign(this.rig, { t: 0, open: false });
         this.placeRig();
@@ -2212,7 +2365,7 @@
       ];
       const next = () => {
         if (this.disposed || jobs.length === 0) return;
-        if (!this.front.frame) jobs.shift()();
+        if (!this.front.frame || this.crew.open) jobs.shift()(); // die Besatzung winkt ohne Pause
         setTimeout(next, 16);
       };
       setTimeout(next, 16);
@@ -2305,6 +2458,7 @@
       this.shields.forEach((mesh, id) => { mesh.visible = id === asked; });
       const area = this.unit.areas.find((a) => a.id === areaId);
       const all = this.wideOpen = Boolean(this.allOpen && !area);
+      if (area || all || ghost) this.setCrew(false);
       if (this.lift) this.lift.open = Boolean(area?.lift) || all;
       if (this.rig && (area || all)) Object.assign(this.rig, { open: false, hurry: true }); // Fächer öffnen sich nur in Fahrstellung
       if (this.lift?.open || ghost) this.unit.areas.forEach((a) => a.units.forEach((place) => this.buildContainer(place)));
@@ -2339,6 +2493,7 @@
     // Öffnet oder schließt alles, was sich von außen öffnen lässt; show setzt es um. Die Kamera zeigt das ganze Fahrzeug von etwas weiter oben
     setAllOpen(on) {
       this.allOpen = on;
+      this.setCrew(false);
       if (this.rig && on) this.rig.open = false;
       this.look(null);
     }
@@ -2405,6 +2560,9 @@
         const found = this.pickOpen(clientX, clientY);
         if (found) return found;
       }
+      // Frontscheibe und Blaulicht, wenn nichts davor steht; von vorn läge sonst die Tippfläche der Kabine darüber
+      const front = this.hit(clientX, clientY, [this.screen, this.base.fill, this.cladding.fill, ...this.planes.filter((plane) => plane.userData.tap)])?.object;
+      if (front?.userData.screen || front?.userData.tap) return front.userData;
       const visible = this.lift?.open && (this.ghostGoal || Math.sin(this.view.yaw) > 0.3);
       return ((visible && this.hit(clientX, clientY, [...this.containers.values()].map((object) => object.fill)))
         || this.hit(clientX, clientY, [...this.planes, ...(anyOpen ? [] : this.rig?.touch || [])]))?.object.userData;
@@ -2428,13 +2586,13 @@
     // Alles, was die Beladung verdeckt: Wände, Verkleidung, Türen, Rollläden, Klappen und Ladebordwand
     ghostGroups() {
       const leaves = [...this.doors.values()].flatMap((door) => door.leaves.filter((leaf) => !leaf.solid).map((leaf) => leaf.object));
-      return [this.shell, this.cladding, this.lining, this.lift?.object, ...leaves].filter(Boolean);
+      return [this.shell, this.cladding, this.shine, this.lining, this.lift?.object, ...leaves].filter(Boolean);
     }
 
     // Zusätzlich zu Kamera und Türen bewegen sich Stützen und Mast
     update(dt) {
       const moving = super.update(dt);
-      return this.moveRig(dt) || moving;
+      return [this.moveRig(dt), this.moveCrew(dt), moving].some(Boolean);
     }
 
     // Bewegt Ladebordwand, Rollläden und Klappen; der Innenraum wird nur gezeichnet, wenn man hineinsehen kann
@@ -2528,6 +2686,7 @@
     preview,
     addModels,
     addVehicle,
+    addCrew,
     kit: { COLORS, DEG, coil, windings, plate, chequer, cloth, clip, rounded, loft, lettering, dot, tire, truckWheel }, // Hilfen zum Zeichnen der Geräte und Fahrzeuge
     get modelNames() { return Object.keys(MODELS); },
     get vehicleNames() { return Object.keys(VEHICLES); },

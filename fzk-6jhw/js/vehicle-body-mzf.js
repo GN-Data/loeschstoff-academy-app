@@ -228,6 +228,18 @@
   // Umriss dieser Tür, um d kleiner
   const cabDoor = (d = 0) => [[-1.48 + d, 0.46 + d], [-0.68 - d, 0.46 + d], [-0.64 - d, 0.5 + d], ...[...CAB_TOP].reverse().map(([x, y], i) => [x + (i < 2 ? -d : d), y - d]), [-1.66 + d, 0.98], [-1.59 + d, 0.76]];
 
+  // Umriss der Windschutzscheibe, um d kleiner
+  function screen(d) {
+    const [low, high] = [-1.82 + d * 0.7, -1.225 - d * 0.7];
+    const [wide, narrow] = [half(low, shoulder(low)) - 0.05 - d, half(high, shoulder(high)) - 0.055 - d];
+    return rounded([[low, -wide], [low, wide], [high, narrow], [high, -narrow]], 0.08);
+  }
+
+  // Glanzstreifen auf der Frontscheibe
+  function drawShine(b) {
+    for (const [z, w] of [[0.38, 0.1], [0.2, 0.035], [-0.42, 0.06]]) cover(b, [[-1.7, z], [-1.7, z + w], [-1.34, z + w + 0.14], [-1.34, z + 0.14]], GLINT, { off: 0.018, thick: 0.004 });
+  }
+
   // Haube, Scheibe und Dach des Fahrerraums, seitlich mit den Öffnungen für die Türen
   function drawNose(b) {
     const stations = [...new Set([...knots(TOP, INSET).filter((x) => x <= PILLAR), COWL, -1.65, -1.5])].sort((p, q) => p - q);
@@ -236,15 +248,9 @@
     const sunk = (x, y0) => section(x, y0).map(([px, y, z]) => [px, y - 0.003, z - Math.sign(z) * 0.003]);
     smooth(b, [...stations.filter((x) => x <= COWL).map((x) => section(x, 0.8)), sunk(COWL + 0.02, 0.8)], RED);
     smooth(b, [sunk(COWL - 0.02, roofEdge(COWL)), ...stations.filter((x) => x >= COWL).map((x) => section(x, roofEdge(x)))], RED);
-    // Windschutzscheibe mit Gummirand, Glanz und Wischern
-    const screen = (d) => {
-      const [low, high] = [-1.82 + d * 0.7, -1.225 - d * 0.7];
-      const [wide, narrow] = [half(low, shoulder(low)) - 0.05 - d, half(high, shoulder(high)) - 0.055 - d];
-      return rounded([[low, -wide], [low, wide], [high, narrow], [high, -narrow]], 0.08);
-    };
+    // Windschutzscheibe mit Gummirand und Wischern
     cover(b, screen(0), DARK, { off: 0.008, thick: 0.02 });
     cover(b, screen(0.035), SCREEN, { off: 0.014, thick: 0.02 });
-    for (const [z, w] of [[0.38, 0.1], [0.2, 0.035], [-0.42, 0.06]]) cover(b, [[-1.7, z], [-1.7, z + w], [-1.34, z + w + 0.14], [-1.34, z + 0.14]], GLINT, { off: 0.018, thick: 0.004 });
     for (const z of [-0.32, 0.36]) b.tube([[-1.85, 1.47, z - 0.28], [-1.8, top(-1.8, z) + 0.035, z - 0.1], [-1.77, top(-1.77, z) + 0.035, z + 0.32]], 0.009, DARK);
     cover(b, rounded([[-1.985, -0.43], [-1.985, 0.43], [-1.9, 0.43], [-1.9, -0.43]], 0.03), DARK, { off: 0.008, thick: 0.02 });
     for (let z = -0.38; z < 0.4; z += 0.04) b.line([-1.97, top(-1.97, z) + 0.01, z], [-1.915, top(-1.915, z) + 0.01, z], COLORS.grey);
@@ -271,7 +277,7 @@
       panel(b, z, [[-2.5, 0.9], [-2.5, 1.02], [-2.455, 1.02], [-2.46, 0.93]], AMBER, { off: 0.019, thick: 0.004 });
     }
     slanted(b, 1.26, 0.2, lettering('FEUERWEHR', PRINT, '900'), -2.27, 0, 0.02);
-    slanted(b, 0.19, 0.08, lettering('11/1', PRINT, '800'), -1.36, -0.56, 0.02);
+    slanted(b, 0.19, 0.08, lettering('11/1', PRINT, '800'), -1.36, -0.56, 0.032);
   }
 
   // Aufkleber auf Haube oder Scheibe, von vorn lesbar
@@ -599,13 +605,21 @@
     { at: [2.38, 2.485, 0], size: [0.1, 0.12, 0.1], shine: 0.9, ...BLINK, tap: true, offset: 0.02 }
   ];
 
-  window.Vehicle3D.addVehicle('mzf', { doors: DOORS, beacons: BEACONS, base: drawBase, cladding: drawNose, shell: drawShell, inside: drawInside, lining: drawLining });
+  // Frontscheibe, hinter der nach einem Tipp die Besatzung winkt: Form, Glanz der dunklen Scheibe, Platz zwischen den Schultern, Größe und Innenraum
+  const CREW = {
+    screen: (b) => cover(b, screen(0.035), SCREEN, { off: 0.026, thick: 0.004 }),
+    shine: drawShine,
+    at: [-1.02, 1.63, 0], scale: 0.9, seats: [0.46, -0.46], half: 0.98, low: -0.4, high: 0.75, front: 0.9
+  };
+
+  window.Vehicle3D.addVehicle('mzf', { crew: CREW, doors: DOORS, beacons: BEACONS, base: drawBase, cladding: drawNose, shell: drawShell, inside: drawInside, lining: drawLining });
 
   // Ganzes Fahrzeug mit geschlossenen Türen, nur für das Vorschaubild in der Auswahl
   window.Vehicle3D.addModels({
     'vehicle-mzf'(b) {
       drawBase(b);
       drawNose(b);
+      drawShine(b);
       drawShell(b);
       drawSlidingDoor(b);
       for (const z of [1, -1]) drawCabDoor(b, z);

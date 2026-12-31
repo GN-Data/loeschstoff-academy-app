@@ -181,12 +181,16 @@
     b.box(0.08, 0.26, 0.16, COLORS.white, [CAB_REAR + 0.05, 1.42, CAB - 0.12]).cyl(0.03, 0.05, BLUE, [CAB_REAR + 0.05, 1.42, CAB - 0.02]);
   }
 
+  // Glanzstreifen auf der Frontscheibe
+  function drawShine(b) {
+    for (const [z, w] of [[0.45, 0.13], [0.24, 0.04], [-0.6, 0.07]]) b.box(0.03, 0.64, w, GLINT, [-4.562, 2.1, z], [16, 0, -9]);
+  }
+
   // Front mit Scheibe, Wischern, Grill, Schriftzug und Scheinwerfern hinter Gittern
   function drawFront(b) {
     const facing = [0, -90, 0];
     b.box(0.05, 0.74, 2.2, RED, [-4.575, 1.34, 0]);
     b.box(0.03, 0.72, 2.24, DARK, [-4.545, 2.1, 0], [0, 0, -9]).box(0.03, 0.66, 2.1, GLASS, [-4.557, 2.1, 0], [0, 0, -9]);
-    for (const [z, w] of [[0.45, 0.13], [0.24, 0.04], [-0.6, 0.07]]) b.box(0.03, 0.64, w, GLINT, [-4.562, 2.1, z], [16, 0, -9]);
     for (const z of [-0.55, 0.45]) b.box(0.02, 0.028, 0.86, DARK, [-4.625, 1.82, z], [5, 0, -9]).box(0.03, 0.2, 0.035, DARK, [-4.625, 1.76, z + 0.34], [-30, 0, 0]);
     b.decal(1.7, 0.17, lettering('FEUERWEHR', PALE), [-4.608, 1.605, 0], facing);
 
@@ -814,13 +818,21 @@
     ...[0.55, 0.3].map((q) => ({ at: [BOX1 + 0.05, BOX_TOP - 0.03, z * q], ...REARWARD }))
   ]);
 
-  window.Vehicle3D.addVehicle('hab', { doors: DOORS, beacons: BEACONS, rig: RIG, base: drawBase, cladding: drawCladding, shell: drawShell, inside: drawInside, lining: drawLining });
+  // Frontscheibe, hinter der nach einem Tipp die Besatzung winkt: Form, Glanz der dunklen Scheibe, Platz zwischen den Schultern, Größe und Innenraum
+  const CREW = {
+    screen: (b) => b.box(0.03, 0.66, 2.1, GLASS, [-4.567, 2.1, 0], [0, 0, -9]),
+    shine: drawShine,
+    at: [-4.08, 1.96, 0], scale: 1, seats: [0.52, -0.52], half: 1.14, low: -0.55, high: 0.65
+  };
+
+  window.Vehicle3D.addVehicle('hab', { crew: CREW, doors: DOORS, beacons: BEACONS, rig: RIG, base: drawBase, cladding: drawCladding, shell: drawShell, inside: drawInside, lining: drawLining });
 
   // Ganzes Fahrzeug mit geschlossenen Türen, nur für das Vorschaubild in der Auswahl
   window.Vehicle3D.addModels({
     'vehicle-hab'(b) {
       drawBase(b);
       drawCladding(b);
+      drawShine(b);
       drawRig(b);
       drawShell(b);
       b.model('bay-hab-outside', [0, 0, 0]);

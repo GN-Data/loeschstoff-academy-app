@@ -228,6 +228,11 @@
     sideDecal(b, 0.3, 0.05, lettering('TGL 12.250', '#E6EAEE'), -2.52, 1.52, CAB + 0.006);
   }
 
+  // Glanzstreifen auf der Frontscheibe
+  function drawShine(b) {
+    for (const [z, w] of [[0.4, 0.12], [0.2, 0.04], [-0.6, 0.06]]) b.box(0.03, 0.53, w, GLINT, [-3.637, 2.05, z], [16, 0, -10]);
+  }
+
   // Front mit Scheibe, Wischern, Grill, Stoßstange und Scheinwerfern hinter Gittern
   function drawFront(b) {
     const facing = [0, -90, 0];
@@ -237,7 +242,6 @@
     b.box(0.04, 0.17, 2.24, DARK, [-3.67, 1.705, 0]);
     for (const z of [-0.62, 0.62]) b.box(0.03, 0.07, 0.42, COLORS.black, [-3.695, 1.69, z]).box(0.03, 0.025, 0.32, DARK, [-3.715, 1.7, z]);
     b.box(0.03, 0.6, 2.24, DARK, [-3.62, 2.05, 0], tilt).box(0.03, 0.54, 2.1, GLASS, [-3.632, 2.05, 0], tilt);
-    for (const [z, w] of [[0.4, 0.12], [0.2, 0.04], [-0.6, 0.06]]) b.box(0.03, 0.53, w, GLINT, [-3.637, 2.05, z], [16, 0, -10]);
     for (const z of [-0.55, 0.45]) {
       b.box(0.02, 0.028, 0.86, DARK, [-3.69, 1.81, z], [5, 0, -10]).box(0.03, 0.24, 0.035, DARK, [-3.7, 1.73, z + 0.34], [-30, 0, 0]);
     }
@@ -622,8 +626,15 @@
     ];
   });
 
+  // Frontscheibe, hinter der nach einem Tipp die Besatzung winkt: Form, Glanz der dunklen Scheibe, Platz zwischen den Schultern, Größe und Innenraum
+  const CREW = {
+    screen: (b) => b.box(0.03, 0.54, 2.1, GLASS, [-3.641, 2.05, 0], [0, 0, -10]),
+    shine: drawShine,
+    at: [-3.17, 1.93, 0], scale: 0.92, seats: [0.56, -0.56], half: 1.22, low: -0.55, high: 0.62
+  };
+
   window.Vehicle3D.addVehicle('gw', {
-    doors: DOORS, beacons: BEACONS, base: drawBase, cladding: drawCladding, shell: drawShell, title: drawTitle, inside: drawInside, lift: drawLift, hinge: [REAR + 0.02, FLOOR, 0], floor: FLOOR + 0.01
+    crew: CREW, doors: DOORS, beacons: BEACONS, base: drawBase, cladding: drawCladding, shell: drawShell, title: drawTitle, inside: drawInside, lift: drawLift, hinge: [REAR + 0.02, FLOOR, 0], floor: FLOOR + 0.01
   });
 
   // Ganzes Fahrzeug mit geschlossener Ladebordwand, nur für das Vorschaubild in der Auswahl
@@ -631,6 +642,7 @@
     'vehicle-gw'(b) {
       drawBase(b);
       drawCladding(b);
+      drawShine(b);
       drawShell(b);
       drawTitle(b);
       for (const side of [1, -1]) {

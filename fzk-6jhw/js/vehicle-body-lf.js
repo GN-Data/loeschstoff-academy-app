@@ -211,21 +211,28 @@
     for (const y of [1.2, 1.35, 1.5, 2.2, 2.35, 2.5]) b.line([CAB_REAR + 0.003, y, -1.0], [CAB_REAR + 0.003, y, 1.0]);
   }
 
+  const [SCREEN_AT, SCREEN_TILT] = [[-4.19, 2.2, 0], [0, 0, -12.4]]; // Mitte und Neigung der Frontscheibe
+
+  // Dunkler Streifen oben und Glanzstreifen auf der Frontscheibe
+  function drawShine(b) {
+    const g = b.empty();
+    cross(g, rounded(rect(-1.09, 1.09, 0.2, 0.37), 0.08), -0.016, 0.016, SEAT);
+    for (const [z, w] of [[0.5, 0.15], [0.26, 0.045], [-0.62, 0.08]]) g.box(0.02, 0.5, w, GLINT, [-0.022, -0.08, z], [16, 0, 0]);
+    b.merge(g, SCREEN_AT, SCREEN_TILT);
+  }
+
   // Front mit Scheibe, drei Wischern, Grill mit Frontblitzern und weißer Stoßstange
   function drawFront(b) {
     const facing = [0, -90, 0];
-    const slope = -12.4;
-    // Große Frontscheibe mit schwarzem Rand, dunklem Streifen oben und Glanzstreifen
+    // Große Frontscheibe mit schwarzem Rand
     const screen = b.empty();
     cross(screen, rounded(rect(-1.15, 1.15, -0.4, 0.42), 0.13), 0, 0.02, DARK);
     cross(screen, rounded(rect(-1.09, 1.09, -0.35, 0.37), 0.1), -0.012, 0.016, GLASS);
-    cross(screen, rounded(rect(-1.09, 1.09, 0.2, 0.37), 0.08), -0.016, 0.016, SEAT);
-    for (const [z, w] of [[0.5, 0.15], [0.26, 0.045], [-0.62, 0.08]]) screen.box(0.02, 0.5, w, GLINT, [-0.022, -0.08, z], [16, 0, 0]);
-    screen.decal(0.3, 0.12, lettering('41/1', PRINT, '800'), [-0.036, 0.275, -0.86], facing);
+    screen.decal(0.3, 0.12, lettering('41/1', PRINT, '800'), [-0.047, 0.275, -0.86], facing);
     for (const z of [-0.95, -0.2, 0.52]) {
       screen.box(0.02, 0.022, 0.62, DARK, [-0.04, -0.3, z + 0.2], [7, 0, 0]).box(0.025, 0.03, 0.34, DARK, [-0.045, -0.39, z + 0.42], [14, 0, 0]);
     }
-    b.merge(screen, [-4.19, 2.2, 0], [0, 0, slope]);
+    b.merge(screen, SCREEN_AT, SCREEN_TILT);
     // Rote Front: Fuge unter der Scheibe, Klappenscharniere, Schriftzug
     b.box(0.03, 0.05, 2.3, 0xb9231a, [-4.275, 1.765, 0]);
     for (const z of [-0.5, 0.75]) b.box(0.04, 0.07, 0.3, DARK, [-4.29, 1.765, z]);
@@ -667,13 +674,25 @@
     { at: [REAR - 0.14, TOP + 0.155, 0], size: [0.2, 0.2, 0.2], shine: 1.4, ...BLINK, tap: true, offset: 0.05 }
   ];
 
-  window.Vehicle3D.addVehicle('lf', { doors: DOORS, beacons: BEACONS, base: drawBase, cladding: drawCladding, shell: drawShell, title: drawTitle, inside: drawInside, lining: drawLining });
+  // Frontscheibe, hinter der nach einem Tipp die Besatzung winkt: Form, Glanz der dunklen Scheibe, Platz zwischen den Schultern, Größe und Innenraum
+  const CREW = {
+    screen: (b) => {
+      const g = b.empty();
+      cross(g, rounded(rect(-1.09, 1.09, -0.35, 0.37), 0.1), -0.03, 0.014, GLASS);
+      b.merge(g, SCREEN_AT, SCREEN_TILT);
+    },
+    shine: drawShine,
+    at: [-3.66, 2.05, 0], scale: 1.05, seats: [0.52, -0.52], half: 1.12, low: -0.55, high: 0.62
+  };
+
+  window.Vehicle3D.addVehicle('lf', { crew: CREW, doors: DOORS, beacons: BEACONS, base: drawBase, cladding: drawCladding, shell: drawShell, title: drawTitle, inside: drawInside, lining: drawLining });
 
   // Ganzes Fahrzeug mit geschlossenen Türen, nur für das Vorschaubild in der Auswahl
   window.Vehicle3D.addModels({
     'vehicle-lf'(b) {
       drawBase(b);
       drawCladding(b);
+      drawShine(b);
       drawShell(b);
       drawTitle(b);
       for (const leaves of Object.values(DOORS)) for (const { draw, hinge } of leaves) {

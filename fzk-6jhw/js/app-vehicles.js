@@ -14,6 +14,7 @@ const VEHICLE_DIRECTIONS = [['mixed', 'Gemischt'], ['where', 'Wo liegt …?'], [
 const VEHICLE_MODES = [['view', '🔍 Erkunden'], ['practice', '🎯 Üben'], ['exam', '🎓 Prüfung']];
 const VEHICLE_SHORT_ROUNDS = [20, 10, 4]; // Fragen einer kurzen Runde über das ganze Fahrzeug, bei weniger Geräten die nächstkleinere
 const VEHICLE_OPEN_DELAY = 800; // so lange (ms) ist der aufgehende Rollladen zu sehen, bevor die Beladung kommt
+const VEHICLE_TAP_PAUSE = 450; // Millisekunden, die nach einem Tipp auf die Frontscheibe auf den nächsten gewartet wird
 const VEHICLE_DIVE_DELAY = 350; // Millisekunden bis zur eigenen Ansicht der Kabine, mitten in der Kamerafahrt
 const VEHICLE_PANEL_MIN = 110; // Höhe in Pixeln, die der Bereich unter dem Modell mindestens behält
 const VEHICLE_STAGE_MIN = 160;
@@ -1340,6 +1341,7 @@ class VehicleOverview extends VehicleTrainer {
 
   close() {
     clearTimeout(this.opening);
+    clearTimeout(this.screenWait);
     super.close();
   }
 
@@ -1367,11 +1369,30 @@ class VehicleOverview extends VehicleTrainer {
     this.app.openVehicleTrainer(id, this.unit.id, running, area.bay?.unit);
   }
 
+  // Verstecktes Extra: Dreimal schnell auf die Frontscheibe zeigt die winkende Besatzung.
+  // Bei weniger Tipps öffnet sich nach einer kurzen Pause die Kabine wie an der übrigen Front.
+  tapScreen(id) {
+    clearTimeout(this.screenWait);
+    if (this.stage.crew.open) return;
+    this.screenTaps = (this.screenTaps || 0) + 1;
+    if (this.screenTaps === 3) {
+      this.screenTaps = 0;
+      this.stage.showCrew();
+      return;
+    }
+    this.screenWait = setTimeout(() => {
+      this.screenTaps = 0;
+      if (this.mode === 'view' && !this.selected && !this.allOpen && !this.ghost) this.pickArea(id);
+    }, VEHICLE_TAP_PAUSE);
+  }
+
   // Am 3D-Modell angetippt: Rollcontainer oder Bereich.
   // Ein Tipp ins Freie schließt den offenen Bereich, ohne offenen Bereich alles, was offen steht.
   // Manche Stellen gehören zu einem bestimmten Fach (comp), das danach gleich aufgeht; ohne Bereich ist comp true, wenn der Tipp das Fahrzeug getroffen hat.
-  pickOnStage(id, comp) {
+  // Am geschlossenen Fahrzeug zählt tapScreen die Tipps auf die Frontscheibe (screen); beim Üben gehört sie nur zur Kabine.
+  pickOnStage(id, comp, { screen } = {}) {
     if (this.mode !== 'view') this.answerOnStage(id);
+    else if (screen && !this.selected && !this.allOpen && !this.ghost) this.tapScreen(id);
     else if (id === null) {
       if (this.selected) this.pickArea(null);
       else if (this.allOpen && !comp) this.act('unfold');
