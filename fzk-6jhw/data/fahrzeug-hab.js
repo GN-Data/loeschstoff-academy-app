@@ -7,8 +7,8 @@
   body: 'hab',
   size: { width: 9.3, height: 3.45, depth: 2.51 },
   signs: [
-    { text: 'G1', face: 'A', u: 5.9, v: 1.5, scale: 2 },
-    { text: 'G2', face: 'B', u: 3.4, v: 1.5, scale: 2 }
+    { text: 'G1', face: 'A' },
+    { text: 'G2', face: 'B' }
   ],
   areas: [
     {

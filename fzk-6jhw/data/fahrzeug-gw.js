@@ -4,7 +4,7 @@
 //
 // name:   Zugehörigkeit; Bereiche in data/vehicle-*.js mit demselben Wert in „vehicle“ gehören zu diesem Fahrzeug
 // body:   Zeichnung aus js/vehicle-body-*.js
-// signs:  Schilder am Fahrzeug: [Text, Seite, u, v, Vergrößerung]
+// signs:  Kennungen, die groß auf dem Rollladen stehen: Bereich und Seite
 // areas:  Bereiche in der Reihenfolge der Liste
 //   locker: true bei den Gerätefächern, die in der Fahrzeugauswahl gezählt werden
 //   outside: true, wenn man das Fach von außen öffnet; zählt beim Üben zu „Nur außen“
@@ -29,8 +29,8 @@
   body: 'gw',
   size: { width: 7.4, height: 3.35, depth: 2.5 },
   signs: [
-    { text: 'G1', face: 'A', u: 3.42, v: 1.12, scale: 2 },
-    { text: 'G2', face: 'B', u: 3.34, v: 1.12, scale: 2 }
+    { text: 'G1', face: 'A' },
+    { text: 'G2', face: 'B' }
   ],
   areas: [
     {

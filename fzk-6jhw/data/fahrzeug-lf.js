@@ -8,13 +8,13 @@
   body: 'lf',
   size: { width: 8.68, height: 3.35, depth: 2.53 },
   signs: [
-    { text: 'G1', face: 'A', u: 4.33, v: 1.45, scale: 2 },
-    { text: 'G3', face: 'A', u: 5.77, v: 1.45, scale: 2 },
-    { text: 'G5', face: 'A', u: 7.03, v: 1.45, scale: 2 },
-    { text: 'G2', face: 'B', u: 4.35, v: 1.45, scale: 2 },
-    { text: 'G4', face: 'B', u: 2.91, v: 1.45, scale: 2 },
-    { text: 'G6', face: 'B', u: 1.65, v: 1.45, scale: 2 },
-    { text: 'GR', face: 'D', u: 1.265, v: 1.45, scale: 2, d: 0.98 }
+    { text: 'G1', face: 'A' },
+    { text: 'G3', face: 'A' },
+    { text: 'G5', face: 'A' },
+    { text: 'G2', face: 'B' },
+    { text: 'G4', face: 'B' },
+    { text: 'G6', face: 'B' },
+    { text: 'GR', face: 'D' }
   ],
   areas: [
     {

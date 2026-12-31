@@ -814,8 +814,8 @@
       return b;
     }
 
-    // Weißes Schild mit einer Kennung, größer als am Original; scale vergrößert es weiter
-    sign(text, face, u, v, scale = 1) {
+    // Weißes Schild mit einer Kennung, größer als am Original
+    sign(text, face, u, v) {
       const { T } = this;
       const c = document.createElement('canvas');
       c.width = 256;
@@ -834,7 +834,7 @@
       const texture = new T.CanvasTexture(c);
       texture.colorSpace = T.SRGBColorSpace;
       texture.anisotropy = 4;
-      const label = new T.Mesh(new T.PlaneGeometry(0.2 * scale, 0.056 * scale), new T.MeshBasicMaterial({ map: texture }));
+      const label = new T.Mesh(new T.PlaneGeometry(0.2, 0.056), new T.MeshBasicMaterial({ map: texture }));
       label.position.copy(this.toLocal(face, u, v, -0.014));
       label.rotation.y = FACE_YAW[face];
       return label;
@@ -2058,13 +2058,20 @@
           if (lamps.length > 0) object.add(...object.lamps);
           object.position.set(...hinge);
           root.add(object);
-          return { object, move, load, solid };
+          return { object, move, load, solid, hinge };
         })
       }]));
-      for (const { text, face, u, v, scale, d = 0 } of unit.signs) {
-        const sign = this.sign(text, face, u, v, scale).translateZ(0.02 - d); // vor die Rillen der Rollläden
+      this.signs = new Map(); // Bereich -> Kennung auf dem Rollladen
+      for (const { text, face } of unit.signs) {
+        const spot = this.doorPlane(text, face);
+        const sign = this.lettering(text, Math.min(spot.geometry.parameters.width * 0.8, 0.95));
+        sign.position.copy(spot.position);
+        sign.rotation.copy(spot.rotation);
+        sign.translateZ(0.03); // vor die Rillen der Rollläden
+        sign.renderOrder = 9; // nach den Tuschestrichen, sonst laufen die Rillen durch die Buchstaben
         root.add(sign);
-        this.doors.get(text)?.leaves[0].object.attach(sign);
+        this.doors.get(text).leaves[0].object.attach(sign);
+        this.signs.set(text, sign);
       }
       this.planes = unit.areas.flatMap((area) => (area.planes || []).map(([face, u0, u1, v0, v1, d = 0, comp]) => {
         const plane = new T.Mesh(new T.PlaneGeometry(u1 - u0, v1 - v0), new T.MeshBasicMaterial({ visible: false }));
@@ -2542,6 +2549,7 @@
       const askedArea = this.unit.areas.find((a) => a.id === asked);
       if (askedArea && !this.shields.has(asked)) this.shields.set(asked, this.buildAskedShield(askedArea));
       this.shields.forEach((mesh, id) => { mesh.visible = id === asked; });
+      this.signs.forEach((sign, id) => { sign.visible = id !== asked && !ghost; }); // sonst schimmert die Kennung durch das Gelb oder verdeckt bei „Durchblick“ die Beladung
       const area = this.unit.areas.find((a) => a.id === areaId);
       const all = this.wideOpen = Boolean(this.allOpen && !area);
       if (area || all || ghost) this.setCrew(false);
@@ -2565,11 +2573,55 @@
       this.setGhost(ghost);
     }
 
-    // Gelbe Fläche mit Fragezeichen auf der Tippfläche, die im Blick des Bereichs am größten zu sehen ist
+    // Fläche in der Größe des geschlossenen Rollladens, der Klappe oder der Flügeltüren eines Bereichs, außen auf der Seite face
+    doorPlane(id, face) {
+      const { T } = this;
+      const signed = this.unit.signs.some(({ text }) => text === id);
+      const box = new T.Box3();
+      this.doors.get(id).leaves.filter((leaf, i) => !leaf.load && (!signed || i === 0)).forEach(({ object, hinge }) => { // am Rollladen ohne Griffstange und Trittklappe
+        object.fill.geometry.computeBoundingBox();
+        box.union(object.fill.geometry.boundingBox.clone().translate(new T.Vector3(...hinge)));
+      });
+      const [size, middle] = [box.getSize(new T.Vector3()), box.getCenter(new T.Vector3())];
+      const side = face === 'A' || face === 'B';
+      const plane = new T.Mesh(new T.PlaneGeometry(side ? size.x : size.z, size.y));
+      plane.position.copy(middle);
+      if (side) plane.position.z = face === 'A' ? box.max.z : box.min.z;
+      else plane.position.x = face === 'D' ? box.max.x : box.min.x;
+      plane.rotation.y = FACE_YAW[face];
+      return plane;
+    }
+
+    // Kennung in weißen Buchstaben mit Tuscherand, ohne Hintergrund; width ist die Breite der Fläche in Metern
+    lettering(text, width) {
+      const { T } = this;
+      const c = document.createElement('canvas');
+      c.width = 512;
+      c.height = 320;
+      const g = c.getContext('2d');
+      g.font = '900 290px system-ui, sans-serif';
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.lineJoin = 'round';
+      g.lineWidth = 30;
+      g.strokeStyle = '#1B2430';
+      g.strokeText(text, 256, 172, 470);
+      g.fillStyle = '#FFFFFF';
+      g.fillText(text, 256, 172, 470);
+      const texture = new T.CanvasTexture(c);
+      texture.colorSpace = T.SRGBColorSpace;
+      texture.anisotropy = 4;
+      return new T.Mesh(new T.PlaneGeometry(width, width * 0.625), new T.MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false }));
+    }
+
+    // Gelbe Fläche mit Fragezeichen auf Rollladen, Klappe oder Hecktüren; ohne sie auf der Tippfläche, die im Blick des Bereichs am größten zu sehen ist
     buildAskedShield({ id, view: { yaw, pitch }, bay }) {
       const sight = new this.T.Vector3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
       const seen = ({ quaternion, geometry: { parameters: p } }) => new this.T.Vector3(0, 0, 1).applyQuaternion(quaternion).dot(sight) * p.width * p.height;
-      const mesh = this.buildShield(this.planes.filter((plane) => plane.userData.id === id).reduce((best, plane) => (seen(plane) > seen(best) ? plane : best)), 0.03, true);
+      const best = this.planes.filter((plane) => plane.userData.id === id).reduce((a, b) => (seen(b) > seen(a) ? b : a));
+      const face = Object.keys(FACE_YAW).find((key) => FACE_YAW[key] === best.rotation.y);
+      const hasDoor = !best.rotation.x && !bay.alone && this.doors.get(id).leaves.length > 0;
+      const mesh = this.buildShield(hasDoor ? this.doorPlane(id, face) : best, 0.03, true);
       if (bay.alone) mesh.scale.setScalar(0.6); // Kabine: nur ein Schild auf der schrägen Seite
       if (mesh.rotation.x && Math.cos(yaw) < 0) mesh.rotateZ(Math.PI); // auf dem Dach steht das Fragezeichen aus dem Blick der Kamera richtig herum
       this.bringForward(mesh);
