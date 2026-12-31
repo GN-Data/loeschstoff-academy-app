@@ -25,7 +25,7 @@
   const PART_SHARE = 0.3; // so groß ist jedes Zubehörteil im Vergleich zu seinem Gerät mindestens
   const MAX_PART_SCALE = 2.4; // stärker wird ein Teil dafür nicht vergrößert
 
-  const CREW_SECONDS = 3; // so lange winkt die Besatzung hinter der klaren Frontscheibe
+  const CREW_SECONDS = 1.5; // so lange winkt die Besatzung hinter der klaren Frontscheibe
   const CREW_WIPE = 0.45; // Sekunden, bis die Scheibe frei gewischt ist
 
   let threePromise = null;
@@ -2313,10 +2313,10 @@
       this.shine.visible = !crew.group.visible; // Glanz der dunklen Scheibe
       if (!this.reduceMotion) crew.time += dt;
       for (const { wave, beat, head, arm, body } of crew.people) {
-        const phase = crew.time * 7.5 + beat;
+        const phase = crew.time * 12 + beat; // knapp zweimal hin und her je Sekunde, damit man das Winken in der kurzen Zeit erkennt
         arm.rotation.set(0.1, 0, (-wave * 4 + Math.sin(phase) * 19) * DEG);
-        head.rotation.set(0, Math.sin(phase * 0.25) * 6 * DEG, Math.sin(phase * 0.5) * 5 * DEG);
-        body.position.y = Math.abs(Math.sin(phase * 0.5)) * 0.008;
+        head.rotation.set(0, Math.sin(phase * 0.15) * 6 * DEG, Math.sin(phase * 0.3) * 5 * DEG);
+        body.position.y = Math.abs(Math.sin(phase * 0.3)) * 0.008;
       }
       return !this.reduceMotion;
     }
