@@ -6,7 +6,7 @@
  * inside (Innenraum), lining (Verkleidung innen), doors (Türen des Fahrerraums, Schiebetür und Hecktüren).
  */
 (function() {
-  const { COLORS, DEG, plate, chequer, clip, rounded, loft, lettering, dot, tire } = window.Vehicle3D.kit;
+  const { COLORS, DEG, plate, chequer, clip, rounded, loft, lettering, dot, tire, rect, cross } = window.Vehicle3D.kit;
   const RED = 0xd62b20;
   const YELLOW = 0xffc91c; // Streifen an den Seiten
   const LIME = 0xe6ee2a; // Warnstreifen am Heck
@@ -189,14 +189,6 @@
       }
     });
   }
-
-  // Platte quer zum Fahrzeug, Punkte in z/y, von x aus um thick nach vorn
-  function cross(b, points, x, thick, color) {
-    const shape = new b.T.Shape(points.map(([z, y]) => new b.T.Vector2(z, y)));
-    return b.add(new b.T.ExtrudeGeometry(shape, { depth: thick, bevelEnabled: false }), color, [x, 0, 0], [0, -90, 0]);
-  }
-
-  const rect = (x0, x1, y0, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
 
   // Halbkreis des Radlaufs um die Achse, von vorn nach hinten oder zurück
   function archLine(axle, radius, y0, back = false) {

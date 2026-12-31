@@ -3,7 +3,7 @@
  * Aufbau und Regeln: siehe Kopf von js/vehicle-models-rc4.js.
  */
 (function() {
-  const { COLORS, DEG, coil, plate, chequer, cloth, rounded, loft, band, standingLight, coupling, hoseRoll, spareBottle, greyStretcher } = window.Vehicle3D.kit;
+  const { COLORS, DEG, coil, plate, chequer, cloth, rounded, loft, band, standingLight, coupling, hoseRoll, spareBottle, greyStretcher, block } = window.Vehicle3D.kit;
   const DARK = 0x2b323b;
   const RED = 0xd62b20;
   const CRIMSON = 0xa81f2e; // rotes Nylon der Taschen
@@ -27,9 +27,6 @@
   const HANDLE_BLUE = 0x2f86d6; // Handräder der Atemluftflaschen
 
   // ---------- Bausteine ----------
-
-  // Kasten aus seinen Grenzen in x, y und z
-  const block = (b, [x0, x1], [y0, y1], [z0, z1], color) => b.box(x1 - x0, y1 - y0, z1 - z0, color, [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2]);
 
   // Abgerundetes Rechteck w × h mit Mitte (x, y)
   const round = (w, h, r, x = 0, y = 0) => rounded([[x - w / 2, y - h / 2], [x + w / 2, y - h / 2], [x + w / 2, y + h / 2], [x - w / 2, y + h / 2]], r);
@@ -366,7 +363,7 @@
     }
   }
 
-  Object.assign(window.Vehicle3D.kit, { part, block, slide, latch, openBox, recessedGrip, beltFront, beltMark, flapFloor, hollowNozzle }); // auch für js/vehicle-models-lf-rechts.js
+  Object.assign(window.Vehicle3D.kit, { part, slide, latch, openBox, recessedGrip, beltFront, beltMark, flapFloor, hollowNozzle }); // auch für js/vehicle-models-lf-rechts.js
 
   window.Vehicle3D.addModels({
     // ---------- Bauformen, Ursprung in der Fahrzeugmitte auf der Straße ----------

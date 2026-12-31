@@ -423,6 +423,20 @@
     return out;
   }
 
+  // Rechteck aus seinen Grenzen als Vieleck
+  const rect = (x0, x1, y0, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
+
+  // Kasten aus seinen Grenzen in x, y und z
+  function block(b, [x0, x1], [y0, y1], [z0, z1], color) {
+    return b.box(x1 - x0, y1 - y0, z1 - z0, color, [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2]);
+  }
+
+  // Platte quer zum Fahrzeug, Punkte in z/y, von x aus um thick nach vorn
+  function cross(b, points, x, thick, color) {
+    const shape = new b.T.Shape(points.map(([z, y]) => new b.T.Vector2(z, y)));
+    return b.add(new b.T.ExtrudeGeometry(shape, { depth: thick, bevelEnabled: false }), color, [x, 0, 0], [0, -90, 0]);
+  }
+
   // Umriss mit runden Ecken, r ist der größte Radius
   function rounded(points, r) {
     const out = [];
@@ -1266,7 +1280,39 @@
       // Ausschnitt aus der Größe des Fachs, bei langen oder vielen Geräten aus den Daten
       const [u, v, radius, turn = 0.5 / DEG, pitch = 0.16] = view || comp.view || [(u0 + u1) / 2, (v0 + v1) / 2 + 0.2, 0.32 + (u1 - u0) * 0.55];
       const p = this.toLocal(comp.face, u, v, at - 0.28);
-      this.moveTo({ yaw: FACE_YAW[comp.face] + turn * DEG, pitch, x: p.x, y: p.y, z: p.z, dist: this.fitDistance(radius), ...clip(at - 0.28) });
+      const goal = { yaw: FACE_YAW[comp.face] + turn * DEG, pitch, x: p.x, y: p.y, z: p.z, dist: this.fitDistance(radius), ...clip(at - 0.28) };
+      this.moveTo({ ...goal, ...this.fitOut(goal, this.parts.get(id).items) });
+    }
+
+    // Mitte und Abstand, bei denen alle herausgezogenen Geräte ganz im Bild sind; passt schon alles, bleibt der Blick
+    fitOut({ yaw, pitch, x, y, z, dist }, items) {
+      const { T } = this;
+      const [right, up, toward] = [[1, 0, 0], [0, 1, 0], [0, 0, 1]].map((axis) => new T.Vector3(...axis).applyQuaternion(turned(T, yaw, -pitch)));
+      const center = new T.Vector3(x, y, z);
+      const tall = Math.tan(this.camera.fov * DEG / 2);
+      const half = [tall * this.camera.aspect, tall]; // halbe Breite und Höhe des Bildes im Abstand 1
+      const reach = half.map(() => ({ max: -Infinity, min: Infinity }));
+      const v = new T.Vector3();
+      for (const { object, out } of items) {
+        const matrix = new T.Matrix4().compose(out.p, out.q, object.scale);
+        const { position } = object.fill.geometry.attributes;
+        for (let i = 0; i < position.count; i++) {
+          v.fromBufferAttribute(position, i).applyMatrix4(matrix).add(this.root.position).sub(center);
+          const near = v.dot(toward); // was näher an der Kamera ist, braucht mehr Platz
+          [right, up].forEach((axis, k) => {
+            const side = v.dot(axis);
+            reach[k].max = Math.max(reach[k].max, side + near * half[k]);
+            reach[k].min = Math.min(reach[k].min, side - near * half[k]);
+          });
+        }
+      }
+      if (reach.every(({ max, min }, k) => max <= dist * half[k] && -min <= dist * half[k])) return {};
+      const room = [half[0] * 0.96, half[1] * 0.92]; // Rand, unten steht der Name
+      const far = Math.max(dist, ...reach.map(({ max, min }, k) => (max - min) / 2 / room[k]));
+      // So wenig wie möglich zur Seite und nach oben oder unten rücken
+      const shift = reach.map(({ max, min }, k) => Math.max(max - far * room[k], Math.min(0, min + far * room[k])));
+      center.addScaledVector(right, shift[0]).addScaledVector(up, shift[1]);
+      return { x: center.x, y: center.y, z: center.z, dist: far };
     }
 
     // Ganzer Container von schräg vorn, ein Gerätefach am Fahrzeug wie dort
@@ -1848,6 +1894,7 @@
     // Setzt die Namen an die ausgefahrenen Geräte
     placeCallouts() {
       const { T } = this;
+      const labels = [];
       const view = new T.Vector3(Math.sin(this.view.yaw), 0, Math.cos(this.view.yaw));
       const openCount = [...this.parts.values()].filter((part) => part.open).length;
       this.parts.forEach((part) => {
@@ -1862,24 +1909,53 @@
           const unpacked = this.laid > 0 && this.unpacked === entry;
           const named = this.laid ? unpacked || entry.object.halo.visible : facing && (crowded ? entry === part.items[0] : single);
           const show = !this.covers[part.comp.id] && part.open && entry.t > 0.8 && named;
-          this.placeCallout(entry, show, crowded && !this.laid ? part.comp.name || part.comp.id : entry.text, this.laid ? entry.laidDrop : entry.drop);
-          entry.parts?.forEach((piece) => this.placeCallout(piece, show && unpacked && entry.partsT > 0.8, piece.text, piece.laidDrop));
+          labels.push(this.placeCallout(entry, show, crowded && !this.laid ? part.comp.name || part.comp.id : entry.text, this.laid ? entry.laidDrop : entry.drop));
+          entry.parts?.forEach((piece) => labels.push(this.placeCallout(piece, show && unpacked && entry.partsT > 0.8, piece.text, piece.laidDrop)));
         });
       });
+      const shown = labels.filter(Boolean);
+      this.spreadCallouts(shown);
+      shown.forEach(({ callout, x, y }) => { callout.style.transform = `translate(-50%, 0) translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`; });
     }
 
-    // Setzt einen Namen um drop unter das Gerät oder blendet ihn aus
+    // Schiebt Namen auseinander, die sich überdecken: jeweils beide gleich weit auf dem kürzeren Weg, nie aus dem Bild
+    spreadCallouts(labels) {
+      const GAP = 2;
+      for (let round = 0, moved = true; moved && round < 60; round++) {
+        moved = false;
+        labels.forEach((a, i) => labels.slice(i + 1).forEach((b) => {
+          const wide = (a.width + b.width) / 2 + GAP - Math.abs(a.x - b.x);
+          const high = (a.height + b.height) / 2 + GAP - Math.abs(a.y + a.height / 2 - b.y - b.height / 2);
+          if (wide < 0.5 || high < 0.5) return;
+          moved = true;
+          const [key, by] = wide < high ? ['x', wide / 2] : ['y', high / 2];
+          const sign = (key === 'x' ? a.x - b.x : a.y + a.height / 2 - b.y - b.height / 2) < 0 ? -1 : 1;
+          this.keepInside(a, key, a[key] + sign * by);
+          this.keepInside(b, key, b[key] - sign * by);
+        }));
+      }
+    }
+
+    // Setzt einen Namen auf eine Stelle, höchstens bis an den Bildrand; x ist seine Mitte, y seine Oberkante
+    keepInside(label, key, value) {
+      const { clientWidth, clientHeight } = this.host;
+      const half = label.width / 2 + 4;
+      label[key] = key === 'x' ? Math.max(half, Math.min(clientWidth - half, value)) : Math.max(4, Math.min(clientHeight - label.height - 4, value));
+    }
+
+    // Liefert Größe und Stelle für einen Namen um drop unter dem Gerät oder blendet ihn aus
     placeCallout({ object, callout }, show, text, drop) {
       callout.hidden = !show;
-      if (!show) return;
+      if (!show) return null;
       const { clientWidth: w, clientHeight: h } = this.host;
       callout.textContent = text;
       const p = object.getWorldPosition(new this.T.Vector3());
       p.y -= drop;
       p.project(this.camera);
-      const half = callout.offsetWidth / 2 + 4;
-      const px = Math.max(half, Math.min(w - half, (p.x + 1) / 2 * w));
-      callout.style.transform = `translate(-50%, 0) translate(${px.toFixed(1)}px, ${Math.min(h - callout.offsetHeight - 4, (1 - p.y) / 2 * h).toFixed(1)}px)`;
+      const label = { callout, width: callout.offsetWidth, height: callout.offsetHeight };
+      this.keepInside(label, 'x', (p.x + 1) / 2 * w);
+      this.keepInside(label, 'y', (1 - p.y) / 2 * h);
+      return label;
     }
 
     // Gibt Grafikspeicher und Beobachter frei
@@ -2698,7 +2774,7 @@
     addModels,
     addVehicle,
     addCrew,
-    kit: { COLORS, DEG, coil, windings, plate, chequer, cloth, clip, rounded, loft, lettering, dot, tire, truckWheel }, // Hilfen zum Zeichnen der Geräte und Fahrzeuge
+    kit: { COLORS, DEG, coil, windings, plate, chequer, cloth, clip, rounded, loft, lettering, dot, tire, truckWheel, rect, block, cross }, // Hilfen zum Zeichnen der Geräte und Fahrzeuge
     get modelNames() { return Object.keys(MODELS); },
     get vehicleNames() { return Object.keys(VEHICLES); },
     // Lädt Three.js bei Bedarf und baut die Bühne im Element host auf; unit ist ein Rollcontainer oder ein ganzes Fahrzeug

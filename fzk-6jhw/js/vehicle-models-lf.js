@@ -3,7 +3,7 @@
  * Aufbau und Regeln: siehe Kopf von js/vehicle-models-rc4.js.
  */
 (function() {
-  const { COLORS, DEG, plate, chequer, cloth, rounded, loft, lettering, beater, squeegee, clothesPack } = window.Vehicle3D.kit;
+  const { COLORS, DEG, plate, chequer, cloth, rounded, loft, lettering, beater, squeegee, clothesPack, rect } = window.Vehicle3D.kit;
   const DARK = 0x2b323b;
   const RED = 0xd62b20;
   const BRICK = 0xc4553f; // Borsten der Kehrbesen
@@ -11,8 +11,6 @@
   const ZINC = 0xaab5be;
   const BLUE = 0x2f73c4;
   const RUST = 0x7a4a3c; // Grundierung der Abschleppstange
-
-  const rect = (x0, x1, y0, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
 
   // ---------- Leitern ----------
 

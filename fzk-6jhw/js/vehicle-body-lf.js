@@ -6,7 +6,7 @@
  * inside (leere Gerätefächer und Kabine), lining (Verkleidung innen), doors (Kabinentüren, Rollläden und Klappen).
  */
 (function() {
-  const { COLORS, DEG, plate, clip, rounded, loft, lettering, dot, truckWheel } = window.Vehicle3D.kit;
+  const { COLORS, DEG, plate, clip, rounded, loft, lettering, dot, truckWheel, rect, block, cross } = window.Vehicle3D.kit;
   const RED = 0xd62b20;
   const LIME = 0xf0ee22; // Leuchtgelb der Streifen und Schriftzüge
   const WHITE = 0xf1f4f6;
@@ -52,13 +52,6 @@
 
   // ---------- Hilfen ----------
 
-  const rect = (x0, x1, y0, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
-
-  // Kasten aus seinen Grenzen in x, y und z
-  function block(b, [x0, x1], [y0, y1], [z0, z1], color) {
-    return b.box(x1 - x0, y1 - y0, z1 - z0, color, [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2]);
-  }
-
   // Kurze schräge Striche wie auf Riffelblech
   function tread(b, w, h, at, step = 0.1, color = COLORS.aluDark) {
     const [n, m] = [Math.max(1, Math.round(w / step)), Math.max(1, Math.round(h / step))];
@@ -66,12 +59,6 @@
       const [s, t, d] = [(i + 0.5) * w / n, (j + 0.5) * h / m, (i + j) % 2 ? 0.02 : -0.02];
       b.line(at(s - 0.02, t - d), at(s + 0.02, t + d), color);
     }
-  }
-
-  // Platte quer zum Fahrzeug, Punkte in z/y, von x aus um thick nach vorn
-  function cross(b, points, x, thick, color) {
-    const shape = new b.T.Shape(points.map(([z, y]) => new b.T.Vector2(z, y)));
-    return b.add(new b.T.ExtrudeGeometry(shape, { depth: thick, bevelEnabled: false }), color, [x, 0, 0], [0, -90, 0]);
   }
 
   // Aufkleber auf beiden Seiten an derselben Stelle, überall von links nach rechts lesbar

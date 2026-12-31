@@ -880,7 +880,7 @@ class VehicleTrainer {
     };
     return `
       <div class="vehicle-card-nav">
-        ${step(-1, (name) => `←&nbsp;${name}`)}<button type="button" data-act="shut">Schließen</button>${step(1, (name) => `${name}&nbsp;→`)}
+        ${step(-1, (name) => `←<span>${name}</span>`)}<button type="button" data-act="shut">Schließen</button>${step(1, (name) => `<span>${name}</span>→`)}
       </div>
     `;
   }

@@ -6,7 +6,7 @@
  * shell (Wände und Dach des Geräteaufbaus), inside (Innenräume), lining (Verkleidung innen), doors (Fahrerhaustüren und Rollläden).
  */
 (function() {
-  const { COLORS, DEG, plate, clip, rounded, loft, windings, lettering, dot, truckWheel } = window.Vehicle3D.kit;
+  const { COLORS, DEG, plate, clip, rounded, loft, windings, lettering, dot, truckWheel, rect, block, cross } = window.Vehicle3D.kit;
   const RED = 0xd62b20;
   const YELLOW = 0xffc91c;
   const LIME = 0xe6ee2a; // Warnstreifen an Stützen und Korb
@@ -41,13 +41,6 @@
 
   // ---------- Hilfen ----------
 
-  const rect = (x0, x1, y0, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
-
-  // Kasten aus seinen Grenzen in x, y und z
-  function block(b, [x0, x1], [y0, y1], [z0, z1], color) {
-    return b.box(x1 - x0, y1 - y0, z1 - z0, color, [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2]);
-  }
-
   // Kurze schräge Striche wie auf Riffelblech, gröber als chequer, weil die Flächen groß sind
   function tread(b, w, h, at, step = 0.1) {
     const [n, m] = [Math.max(1, Math.round(w / step)), Math.max(1, Math.round(h / step))];
@@ -69,12 +62,6 @@
   // Aufkleber auf beiden Seiten an derselben Stelle, überall von links nach rechts lesbar; tilt ist die Neigung auf der Fahrerseite
   function sideDecal(b, w, h, paint, x, y, half, tilt = 0) {
     b.decal(w, h, paint, [x, y, half], [0, 0, tilt]).decal(w, h, paint, [x, y, -half], [0, 180, -tilt]);
-  }
-
-  // Platte quer zum Fahrzeug, Punkte in z/y, von x aus um thick nach vorn
-  function cross(b, points, x, thick, color) {
-    const shape = new b.T.Shape(points.map(([z, y]) => new b.T.Vector2(z, y)));
-    return b.add(new b.T.ExtrudeGeometry(shape, { depth: thick, bevelEnabled: false }), color, [x, 0, 0], [0, -90, 0]);
   }
 
   // Schräge gelbe Streifen in einem Rechteck; draw zeichnet jedes Vieleck, lean ist die Neigung
