@@ -309,11 +309,7 @@ class VehicleTrainer {
       part: () => this.togglePart(Number(value)),
       shut: () => this.shutCompartment(),
       detail: () => this.openDetail(value),
-      below: () => {
-        const { app } = this;
-        this.act('back');
-        app.vehicleTrainer.act('pick', value);
-      },
+      below: () => this.switchArea(value),
       zoom: () => { this.zoom = value || null; },
       theme: () => this.app.setTheme(this.isDark() ? 'light' : 'dark'),
       ghost: () => { this.ghost = !this.ghost; },
@@ -584,10 +580,12 @@ class VehicleTrainer {
   // Am 3D-Modell angetippt: herausgezogenes Gerät oder Fach; ein Tipp ins Freie legt beim Erkunden alles zurück.
   // Ist schon alles eingeräumt, führt er zurück wie der Zurückpfeil. In einer eigenen Ansicht (Kabine, Rollcontainer, Haspel)
   // zählt das nur neben dem Modell; index ist ohne Fach true, wenn der Tipp das Modell getroffen hat.
-  // Ein zweiter Eingang (only) schließt sich nur durch einen Tipp auf seine Tür.
-  pickOnStage(id, index, { part, door } = {}) {
+  // Ein zweiter Eingang (only) schließt sich nur durch einen Tipp auf seine Tür oder auf einen anderen Bereich.
+  // Ein Tipp auf einen anderen Bereich des Fahrzeugs (area) schließt das Fach und öffnet gleich den neuen.
+  pickOnStage(id, index, { part, door, area, comp } = {}) {
     if (id === null) {
       if (this.mode !== 'view') return;
+      if (area) { this.switchArea(area, comp); return; }
       const { only } = this.running?.area.bay || {};
       if (only && door) { this.act('back'); return; }
       if (!this.exploded && !this.selected) {
@@ -605,6 +603,13 @@ class VehicleTrainer {
     if (part === undefined) this.toggleItem(id, index);
     else this.togglePart(part);
     this.draw();
+  }
+
+  // Wechselt vom offenen Gerätefach direkt in einen anderen Bereich des Fahrzeugs, comp öffnet dort gleich ein Fach
+  switchArea(id, comp) {
+    const { app } = this;
+    this.act('back');
+    app.vehicleTrainer.pickArea(id, comp);
   }
 
   // Fach angetippt, am 3D-Modell oder in der Liste: alle Geräte kommen heraus, beim nächsten Tipp gehen sie zurück

@@ -1549,7 +1549,7 @@
       return this.laid && entry === this.unpacked ? entry.parts : [];
     }
 
-    // Gerät oder Fach unter dem Finger als { id, index }, beim Zubehör mit part, die offene Tür am Fahrzeug als { id: null, door: true }. Ein Gerät zählt, wenn es zu sehen ist, auch in seinem Fach;
+    // Gerät oder Fach unter dem Finger als { id, index }, beim Zubehör mit part, die offene Tür am Fahrzeug als { id: null, door: true }, ein anderer Bereich wie in pickNeighbour. Ein Gerät zählt, wenn es zu sehen ist, auch in seinem Fach;
     // knapp daneben reicht, weil manche Geräte schmal sind. Bei Geräten, die draußen sind, zählt der ganze Rahmen samt Lücken.
     pick(clientX, clientY) {
       const parts = [...this.parts.values()];
@@ -1571,7 +1571,18 @@
       const framed = this.hit(clientX, clientY, [...frames, ...crates, ...walls])?.object.userData;
       if (framed?.id || crate) return framed?.id ? framed : crate;
       if (this.laid) return undefined; // neben den Geräten liegt nur das Tuch
-      return this.hit(clientX, clientY, parts.flatMap((part) => [...part.planes, ...(part.touch ? [part.touch] : [])]))?.object.userData;
+      const own = this.hit(clientX, clientY, parts.flatMap((part) => [...part.planes, ...(part.touch ? [part.touch] : [])]));
+      return this.pickNeighbour(clientX, clientY, own?.distance) || own?.object.userData;
+    }
+
+    // Anderer Bereich des Fahrzeugs unter dem Finger als { id: null, area, comp }, wenn davor nichts vom offenen Fach liegt; before: Abstand zum Fach dahinter
+    pickNeighbour(clientX, clientY, before = Infinity) {
+      if (!this.vehicle) return null;
+      const { id: open } = this.around.area;
+      const leaves = this.vehicle.doors.get(open).leaves.map(({ object }) => object.fill);
+      const found = this.hit(clientX, clientY, [...this.vehicle.planes, ...leaves, this.body.fill]);
+      const { id, index } = found?.object.userData || {};
+      return id && id !== open && found.distance < before ? { id: null, area: id, comp: index } : null;
     }
 
     // true, wenn in einer eigenen Ansicht ohne Fahrzeug die Kabine, der Container oder die Haspel unter dem Finger liegt
