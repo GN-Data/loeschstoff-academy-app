@@ -57,7 +57,7 @@
           rest: [0.922, 1.265, 0.224, -90, 0, 0], out: [0.9, 1.56, -0.42, -8, 14, 0] },
         { name: 'Spülmittel', count: 1, model: 'dish-soap-bottle',
           rest: [0.822, 1.105, 0.2, 0, 0, 0], out: [0.74, 1.12, -0.56, 0, 14, 0] },
-        { name: 'Mülltüten 120 L (Rolle)', count: 1, model: 'bin-bags',
+        { name: 'Mülltüten 120\u00a0L (Rolle)', count: 1, model: 'bin-bags',
           rest: [1.023, 1.03, 0.2, 0, 90, 0], out: [1.1, 1.22, -0.56, 0, 14, 0] }
       ]
     },

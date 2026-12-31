@@ -28,7 +28,7 @@
     {
       id: 'HAB-Aussen_2', name: 'Kasten neben dem G2', face: 'B', at: 1.05, opening: [4.24, 4.6, 1.34, 2.06], view: [4.45, 1.8, 0.85, 22, 0.3],
       items: [
-        { name: 'Feuerlöscher Schaum 6\u00a0l', count: 1, model: 'extinguisher-foam',
+        { name: 'Feuerlöscher Schaum 6\u00a0L', count: 1, model: 'extinguisher-foam',
           info: 'Löscht Brände von festen Stoffen und Flüssigkeiten (Brandklassen A und B). Er steckt im rot-schwarzen Kasten an der Stirnwand des Aufbaus.',
           rest: [4.4, 1.66, 1.205, 0, 0, 0], out: [4.75, 1.85, 0.3, 0, 10, 0] }
       ]
@@ -36,7 +36,7 @@
     {
       id: 'HAB-Aussen_3', name: 'Unter der Plattform', face: 'B', at: 0.02, opening: [6.28, 6.74, 0.5, 0.98], view: [6.5, 0.85, 0.8, 14, 0.2],
       items: [
-        { name: 'Kraftstoffkanister 10\u00a0l', count: 1, model: 'fuel-canister',
+        { name: 'Kraftstoffkanister 10\u00a0L', count: 1, model: 'fuel-canister',
           info: 'Kraftstoff für den Stromerzeuger. Der Ausgießer dazu liegt im G2.',
           rest: [6.51, 0.64, 0.27, -75, 0, 0], out: [6.45, 0.85, -0.45, 0, 12, 0] }
       ]

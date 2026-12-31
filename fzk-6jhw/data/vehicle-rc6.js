@@ -100,13 +100,13 @@
           parts: [
             { name: 'Seil mit Karabiner', count: 4, model: 'basin-ropes-4' }
           ] },
-        { name: 'Plastikeimer 10 L blau', count: 3, model: 'buckets',
+        { name: 'Plastikeimer 10\u00a0L blau', count: 3, model: 'buckets',
           rest: [0.7, 0.72, 0.235, 0, 0, 90], out: [0.44, 0.99, -0.45, 14, 0, 0] },
-        { name: 'Mülltüten 120 L (Rolle)', count: 1, model: 'bin-bags',
+        { name: 'Mülltüten 120\u00a0L (Rolle)', count: 1, model: 'bin-bags',
           rest: [0.7, 0.61, 0.09, 0, 0, 0], out: [0.44, 0.66, -0.5, 0, 20, 0] },
         { name: 'Chemikalien-Schutzhandschuhe (Paar)', count: 5, model: 'chemical-gloves',
           rest: [0.945, 0.715, 0.1, 0, 0, 0], out: [0.83, 0.57, -0.55, 0, 0, 0] },
-        { name: 'Handspülmittel 1 L', count: 5, model: 'dish-soap',
+        { name: 'Handspülmittel 1\u00a0L', count: 5, model: 'dish-soap',
           rest: [0.95, 0.69, 0.252, 0, 90, 0], out: [1.22, 0.67, -0.5, 0, -15, 0] },
         { name: 'Handbesen und Kehrschaufel', count: 1, model: 'dustpan-set',
           rest: [0.72, 0.72, 0.235, 0, 0, 90], out: [0.83, 1.2, -0.45, 0, 15, 0] },

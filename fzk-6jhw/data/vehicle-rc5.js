@@ -31,7 +31,7 @@
       id: 'RC5_2', face: 'A', opening: [0.79, 1.14, 0.08, 0.6275], label: [0.965, 0.04],
       alsoOn: [['D', 0.06, 0.26, 0.08, 0.6275]],
       items: [
-        { name: 'Kraftstoffkanister 20 L', count: 1, model: 'fuel-can',
+        { name: 'Kraftstoffkanister 20\u00a0L', count: 1, model: 'fuel-can',
           info: 'Vorrat an Kraftstoff für den Stromerzeuger. Zum Nachtanken den Motor abstellen und Zündquellen fernhalten.',
           rest: [0.965, 0.31, 0.145, 0, 0, 0], out: [0.965, 0.36, -0.45, 0, -28, 0] }
       ]

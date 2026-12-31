@@ -83,7 +83,7 @@
         { name: 'Kabeltrommel 50 m', count: 2, model: 'cable-reels-blue-2',
           info: 'Bringt Strom vom Stromerzeuger zum Gerät. Eine Trommel hat eine fest verbaute Deltabox. Das Kabel immer ganz abrollen, sonst kann es zu heiß werden.',
           rest: [4.84, 1.39, 0.44, 0, 0, 0], out: [4.95, 1.6, -0.85, 0, -25, 0] },
-        { name: 'Kraftstoffkanister 10 L', count: 2, model: 'fuel-canisters-2',
+        { name: 'Kraftstoffkanister 10\u00a0L', count: 2, model: 'fuel-canisters-2',
           info: 'Vorrat an Kraftstoff für den Stromerzeuger und die Motorgeräte. Zum Nachtanken den Motor abstellen und Zündquellen fernhalten.',
           rest: [3.83, 1.4, 0.75, 0, 0, 0], out: [3.65, 1.95, -0.75, 0, 20, 0] },
         { name: 'Ausgießer für den Kraftstoffkanister', count: 1, model: 'canister-spout',

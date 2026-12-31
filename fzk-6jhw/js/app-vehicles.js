@@ -101,6 +101,18 @@ const VehicleQuiz = {
 
   isCorrect(question, answer) {
     return question.correct.includes(answer);
+  },
+
+  // Fach eines Geräts: das Fach mit der Kennung asked, wenn es dort liegt, sonst das erste
+  compartmentOf(compartments, name, asked = null) {
+    const holding = compartments.filter((comp) => comp.items.some((item) => item.name === name));
+    return holding.find((comp) => comp.id === asked) || holding[0];
+  },
+
+  // Anzahl zur Frage „Wo liegt …?“; null, wenn sie je Fach verschieden ist
+  commonCount(compartments, name) {
+    const counts = new Set(compartments.flatMap((comp) => comp.items).filter((item) => item.name === name).map((item) => item.count));
+    return counts.size === 1 ? [...counts][0] : null;
   }
 };
 
@@ -942,10 +954,10 @@ class VehicleTrainer {
     return '';
   }
 
-  // „Fach:Stelle“ des ersten Geräts mit diesem Namen, für Bild und Vergrößerung
-  placeOf(name) {
-    const holds = (c) => c.items.some((i) => i.name === name);
-    const comp = this.unit.compartments.find(holds) || this.neighbours().flatMap((unit) => unit.compartments).find(holds); // falsche Antworten kommen auch von nebenan
+  // „Fach:Stelle“ des Geräts mit diesem Namen, für Bild, Anzahl und Vergrößerung; liegt es in mehreren Fächern, zählt das Fach asked
+  placeOf(name, asked) {
+    const comp = VehicleQuiz.compartmentOf(this.unit.compartments, name, asked)
+      || VehicleQuiz.compartmentOf(this.neighbours().flatMap((unit) => unit.compartments), name); // falsche Antworten kommen auch von nebenan
     const index = comp.items.findIndex((i) => i.name === name);
     return { value: `${comp.id}:${index}`, item: comp.items[index] };
   }
@@ -1016,13 +1028,14 @@ class VehicleTrainer {
     }
     const { value, item } = this.placeOf(q.name);
     const name = this.app.escapeHtml(q.name);
+    const count = VehicleQuiz.commonCount(this.unit.compartments, q.name);
     return `
       <div class="vehicle-prompt">
         <div class="vehicle-kicker">${kicker}</div>
         <h2>Wo befindet sich dieses Gerät?</h2>
         <div class="vehicle-asked">
           <button type="button" class="vehicle-thumb" data-act="zoom" data-value="${value}" aria-label="Bild vergrößern: ${name}">${this.deviceImage(item)}</button>
-          <div><strong>${name}</strong>${item.count ? `<div class="vehicle-meta"><span>Anzahl: ${item.count}×</span></div>` : ''}</div>
+          <div><strong>${name}</strong>${count ? `<div class="vehicle-meta"><span>Anzahl: ${count}×</span></div>` : ''}</div>
         </div>
       </div>
     `;
@@ -1048,7 +1061,7 @@ class VehicleTrainer {
     return `
       <div class="vehicle-choices" role="group" aria-label="Antworten">
         ${q.options.map((name, i) => {
-          const { item } = this.placeOf(name);
+          const { item } = this.placeOf(name, q.compartment);
           return button(name, 'answer', i, `<span class="vehicle-choice-image">${this.deviceImage(item)}</span><span>${this.app.escapeHtml(name)}${item.count ? `<small>${item.count}×</small>` : ''}</span>`);
         }).join('')}
       </div>

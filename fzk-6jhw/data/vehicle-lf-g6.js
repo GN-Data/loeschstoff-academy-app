@@ -52,7 +52,7 @@
     {
       id: 'LF-G6_4', name: 'Auszug Feuerlöscher', face: 'B', at: 0.04, opening: [1.65, 1.89, 1.09, 1.96], box: 0.6, carrier: 'slide-lf-g6-extinguishers', pull: 0.5, view: [1.8, 1.55, 1.1, 22, 0.15],
       items: [
-        { name: 'Feuerlöscher AB Schaum 6 l', count: 1, model: 'extinguisher-foam',
+        { name: 'Feuerlöscher AB Schaum 6\u00a0L', count: 1, model: 'extinguisher-foam',
           info: 'Für brennbare feste Stoffe wie Holz und Papier (Brandklasse A) und für brennbare Flüssigkeiten (Brandklasse B).',
           rest: [1.765, 1.31, 0.2, 0, 0, 0], out: [1.6, 1.5, -0.95, 0, 0, 0] },
         { name: 'Feuerlöscher ABC Pulver 6 kg', count: 1, model: 'extinguisher-powder',

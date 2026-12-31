@@ -1,5 +1,5 @@
 // Fahrzeugkunde: Klappfach des Gerätewagens 59/1 hinter dem rechten Hinterrad. Format und Maße: siehe Kopf von data/vehicle-rc4.js.
-// Mit nur drei Geräten lassen sich keine Fragen mit vier Antworten bilden, deshalb quiz: false.
+// quiz: false, weil diese Geräte schon über „Nur außen“ und „Ganzes Fahrzeug“ abgefragt werden (entschieden, 31.12.2026).
 (window.DEFAULT_VEHICLE_UNITS = window.DEFAULT_VEHICLE_UNITS || []).push({
   id: 'Klappfach',
   title: 'Klappfach rechts',

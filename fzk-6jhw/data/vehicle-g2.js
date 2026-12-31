@@ -18,7 +18,7 @@
     {
       id: 'G2_1', name: 'Auszug oben links', face: 'A', opening: [0.05, 0.49, 1.1, 1.66], view: [0.55, 1.42, 0.86, 17],
       items: [
-        { name: 'Feuerlöscher AB Schaum 6 l', count: 1, model: 'extinguisher-foam',
+        { name: 'Feuerlöscher AB Schaum 6\u00a0L', count: 1, model: 'extinguisher-foam',
           info: 'Für brennbare feste Stoffe wie Holz und Papier (Brandklasse A) und für brennbare Flüssigkeiten (Brandklasse B).',
           rest: [0.4, 1.3, 0.28, 0, -70, 0], out: [0.42, 1.32, -0.5, 0, 0, 0] },
         { name: 'Feuerlöscher ABC Pulver 6 kg', count: 1, model: 'extinguisher-powder',
@@ -133,7 +133,7 @@
         { name: 'Stromerzeuger', count: 1, model: 'generator-case',
           info: 'Ein Motor treibt einen Generator an. Er liefert Strom für Beleuchtung und Geräte und sitzt auf einem Auszug. Wegen der Abgase läuft er nur im Freien. Verbraucher erst einschalten, wenn der Motor läuft. Vor dem Abstellen alle Verbraucher ausschalten.',
           rest: [0.62, 0.34, 0.42, 0, 0, 0], out: [0.72, 0.42, -0.55, 0, -14, 0] },
-        { name: 'Kraftstoffkanister 20 L', count: 1, model: 'fuel-can',
+        { name: 'Kraftstoffkanister 20\u00a0L', count: 1, model: 'fuel-can',
           info: 'Vorrat an Kraftstoff für den Stromerzeuger. Zum Nachtanken den Motor abstellen und Zündquellen fernhalten.',
           rest: [0.2, 0.26, 0.3, 0, 90, 0], out: [0.05, 0.42, -0.5, 0, 30, 0] },
         { name: 'Ausgießer für Kraftstoffkanister', count: 1, model: 'canister-spout',
